@@ -19,8 +19,9 @@ class SearchQuery extends Notifier<String> {
   void set(String query) => state = query;
 }
 
-final historyProvider =
-    AsyncNotifierProvider<HistoryController, List<ClipEntry>>(HistoryController.new);
+final historyProvider = AsyncNotifierProvider<HistoryController, List<ClipEntry>>(
+  HistoryController.new,
+);
 
 /// The visible history list (filtered by the search box) and the actions on it.
 class HistoryController extends AsyncNotifier<List<ClipEntry>> {

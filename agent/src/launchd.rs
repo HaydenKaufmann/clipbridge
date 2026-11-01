@@ -13,20 +13,32 @@ mod imp {
     const LABEL: &str = "com.clipbridge.agent";
 
     fn home() -> Result<PathBuf> {
-        std::env::var_os("HOME").map(PathBuf::from).context("HOME is not set")
+        std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .context("HOME is not set")
     }
 
     fn plist_path() -> Result<PathBuf> {
-        Ok(home()?.join("Library/LaunchAgents").join(format!("{LABEL}.plist")))
+        Ok(home()?
+            .join("Library/LaunchAgents")
+            .join(format!("{LABEL}.plist")))
     }
 
     fn domain() -> Result<String> {
-        let out = Command::new("id").arg("-u").output().context("can't run id -u")?;
-        Ok(format!("gui/{}", String::from_utf8_lossy(&out.stdout).trim()))
+        let out = Command::new("id")
+            .arg("-u")
+            .output()
+            .context("can't run id -u")?;
+        Ok(format!(
+            "gui/{}",
+            String::from_utf8_lossy(&out.stdout).trim()
+        ))
     }
 
     fn xml_escape(s: &str) -> String {
-        s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
     }
 
     pub fn install() -> Result<()> {
@@ -64,7 +76,9 @@ mod imp {
         let path = plist_path()?;
         std::fs::create_dir_all(path.parent().unwrap())?;
         // Replace any older install so the new path takes effect.
-        let _ = Command::new("launchctl").args(["bootout", &format!("{}/{LABEL}", domain()?)]).output();
+        let _ = Command::new("launchctl")
+            .args(["bootout", &format!("{}/{LABEL}", domain()?)])
+            .output();
         std::fs::write(&path, plist)?;
 
         let status = Command::new("launchctl")
@@ -80,7 +94,9 @@ mod imp {
 
     pub fn uninstall() -> Result<()> {
         let path = plist_path()?;
-        let _ = Command::new("launchctl").args(["bootout", &format!("{}/{LABEL}", domain()?)]).output();
+        let _ = Command::new("launchctl")
+            .args(["bootout", &format!("{}/{LABEL}", domain()?)])
+            .output();
         if path.exists() {
             std::fs::remove_file(&path)?;
             println!("Uninstalled: the agent is stopped and won't start at login.");

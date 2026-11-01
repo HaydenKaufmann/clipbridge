@@ -97,17 +97,21 @@ class ClipBridgeWriteException implements Exception {
     badFormat: 'The dongle rejected a malformed message.',
     usbNotConnected: 'The dongle isn\'t plugged into a computer.',
     queueFull: 'The dongle is still typing. Try again in a moment.',
-    pairingNotOpen: 'Hold the dongle\'s BOOT button for 2 seconds until the light blinks, then try again.',
+    pairingNotOpen:
+        'Hold the dongle\'s BOOT button for 2 seconds until the light blinks, then try again.',
     pairingSequence: 'Pairing got out of step. Start again.',
     needsAgent: 'Images need the ClipBridge agent running on your computer.',
-    tooLongToType: 'That\'s too long to type. Run the ClipBridge agent on your computer to send it.',
+    tooLongToType:
+        'That\'s too long to type. Run the ClipBridge agent on your computer to send it.',
     tooLarge: 'That\'s too large for the dongle (4 MB max).',
     transferFailed: 'The transfer was interrupted. Try again.',
   };
 
   /// For codes that arrive in a Transfer Control notification rather than a failed write.
-  factory ClipBridgeWriteException.code(int code) =>
-      ClipBridgeWriteException(code, _messages[code] ?? 'The dongle reported error 0x${code.toRadixString(16)}.');
+  factory ClipBridgeWriteException.code(int code) => ClipBridgeWriteException(
+    code,
+    _messages[code] ?? 'The dongle reported error 0x${code.toRadixString(16)}.',
+  );
 
   factory ClipBridgeWriteException.from(Object e) {
     final code = e is FlutterBluePlusException ? e.code : null;
@@ -123,6 +127,7 @@ class ClipBridgeDevice {
   /// Firmware rejects single writes larger than this (CB_MAX_WRITE); bigger
   /// messages go as a chunked transfer.
   static const maxWrite = 512;
+
   /// Firmware's PSRAM transfer limit (TRANSFER_MAX_BYTES).
   static const maxTransfer = 4 * 1024 * 1024;
 
@@ -161,13 +166,13 @@ class ClipBridgeDevice {
     final cb = ClipBridgeDevice._(device);
     final services = await device.discoverServices();
     BluetoothService svc(Guid id) => services.firstWhere(
-          (s) => s.uuid == id,
-          orElse: () => throw StateError('service $id not found — is the firmware up to date?'),
-        );
+      (s) => s.uuid == id,
+      orElse: () => throw StateError('service $id not found — is the firmware up to date?'),
+    );
     BluetoothCharacteristic chr(BluetoothService s, Guid id) => s.characteristics.firstWhere(
-          (c) => c.uuid == id,
-          orElse: () => throw StateError('characteristic $id not found'),
-        );
+      (c) => c.uuid == id,
+      orElse: () => throw StateError('characteristic $id not found'),
+    );
 
     final clip = svc(ClipBridgeUuids.service);
     cb._clipboard = chr(clip, ClipBridgeUuids.clipboardWrite);
@@ -192,11 +197,9 @@ class ClipBridgeDevice {
   /// Raw notifications from Transfer Control (firmware acks are [0xAC, opcode]).
   Stream<List<int>> get controlNotifications => _control.onValueReceived;
 
-  Stream<DeviceStatus> get statusUpdates =>
-      _status.onValueReceived.map(DeviceStatus.fromBytes);
+  Stream<DeviceStatus> get statusUpdates => _status.onValueReceived.map(DeviceStatus.fromBytes);
 
-  Future<DeviceStatus> readStatus() async =>
-      DeviceStatus.fromBytes(await _status.read());
+  Future<DeviceStatus> readStatus() async => DeviceStatus.fromBytes(await _status.read());
 
   Stream<PairingStatus> get pairingUpdates =>
       _pairingStatus.onValueReceived.map(PairingStatus.fromBytes);
@@ -213,8 +216,7 @@ class ClipBridgeDevice {
     return Uint8List.fromList(v.sublist(1, 1 + ClipBridgeCrypto.keyLength));
   }
 
-  Future<Uint8List> readKeyExchange() async =>
-      Uint8List.fromList(await _keyExchange.read());
+  Future<Uint8List> readKeyExchange() async => Uint8List.fromList(await _keyExchange.read());
 
   Future<void> writeKeyExchange(List<int> value) async {
     try {
@@ -250,19 +252,21 @@ class ClipBridgeDevice {
   /// Remote-control input: lowest latency, no reply. The dongle reports
   /// problems through Device Status instead.
   Future<void> sendInput(Uint8List ops) => _serial(() async {
-        final key = _sessionKey;
-        if (key == null) throw StateError('not paired');
-        final msg = await ClipBridgeCrypto.encrypt(
-            key, _nextCounter++, ClipBridgeCrypto.encodePayload('x-cb/input', ops));
-        if (msg.length <= mtu - 3) {
-          await _clipboard.write(msg, withoutResponse: true);
-        } else {
-          await _clipboard.write(msg, allowLongWrite: true); // e.g. a long TEXT op
-        }
-      });
+    final key = _sessionKey;
+    if (key == null) throw StateError('not paired');
+    final msg = await ClipBridgeCrypto.encrypt(
+      key,
+      _nextCounter++,
+      ClipBridgeCrypto.encodePayload('x-cb/input', ops),
+    );
+    if (msg.length <= mtu - 3) {
+      await _clipboard.write(msg, withoutResponse: true);
+    } else {
+      await _clipboard.write(msg, allowLongWrite: true); // e.g. a long TEXT op
+    }
+  });
 
-  Future<void> _sendPayload(
-      String mime, List<int> data, void Function(double)? onProgress) async {
+  Future<void> _sendPayload(String mime, List<int> data, void Function(double)? onProgress) async {
     final key = _sessionKey;
     if (key == null) throw StateError('not paired');
     final plaintext = ClipBridgeCrypto.encodePayload(mime, data);
@@ -280,7 +284,10 @@ class ClipBridgeDevice {
   }
 
   Future<void> _sendMessage(
-      SecretKey key, List<int> plaintext, void Function(double)? onProgress) async {
+    SecretKey key,
+    List<int> plaintext,
+    void Function(double)? onProgress,
+  ) async {
     final msg = await ClipBridgeCrypto.encrypt(key, _nextCounter++, plaintext);
     if (msg.length <= maxWrite) {
       try {
@@ -316,10 +323,12 @@ class ClipBridgeDevice {
       for (var off = 0; off < msg.length; off += chunk) {
         final end = min(off + chunk, msg.length);
         final offset = ByteData(4)..setUint32(0, off);
-        await _clipboard.write(
-          [_frameChunk, ...idBytes, ...offset.buffer.asUint8List(), ...msg.sublist(off, end)],
-          withoutResponse: true,
-        );
+        await _clipboard.write([
+          _frameChunk,
+          ...idBytes,
+          ...offset.buffer.asUint8List(),
+          ...msg.sublist(off, end),
+        ], withoutResponse: true);
         onProgress?.call(end / msg.length);
       }
 

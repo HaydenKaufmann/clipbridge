@@ -54,17 +54,16 @@ class DongleState {
     double? progress,
     bool clearProgress = false,
     List<String>? log,
-  }) =>
-      DongleState(
-        connection: connection ?? this.connection,
-        device: clearDevice ? null : (device ?? this.device),
-        status: clearDevice ? null : (status ?? this.status),
-        pairing: clearDevice ? null : (pairing ?? this.pairing),
-        checkingPairing: checkingPairing ?? this.checkingPairing,
-        paired: clearDevice ? false : (paired ?? this.paired),
-        progress: clearProgress ? null : (progress ?? this.progress),
-        log: log ?? this.log,
-      );
+  }) => DongleState(
+    connection: connection ?? this.connection,
+    device: clearDevice ? null : (device ?? this.device),
+    status: clearDevice ? null : (status ?? this.status),
+    pairing: clearDevice ? null : (pairing ?? this.pairing),
+    checkingPairing: checkingPairing ?? this.checkingPairing,
+    paired: clearDevice ? false : (paired ?? this.paired),
+    progress: clearProgress ? null : (progress ?? this.progress),
+    log: log ?? this.log,
+  );
 }
 
 final dongleProvider = NotifierProvider<DongleController, DongleState>(DongleController.new);
@@ -108,7 +107,8 @@ class DongleController extends Notifier<DongleState> {
   void _log(String line) {
     if (!ref.mounted) return;
     final now = DateTime.now();
-    final t = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:'
+    final t =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:'
         '${now.second.toString().padLeft(2, '0')}';
     state = state.copyWith(log: ['$t  $line', ...state.log].take(_maxLog).toList());
   }
@@ -154,12 +154,16 @@ class DongleController extends Notifier<DongleState> {
   Future<BluetoothDevice?> _find() async {
     final lastId = await _keys.lastDeviceId();
     final found = <ScanResult>[];
-    final sub = FlutterBluePlus.onScanResults.listen((rs) => found
-      ..clear()
-      ..addAll(rs));
+    final sub = FlutterBluePlus.onScanResults.listen(
+      (rs) => found
+        ..clear()
+        ..addAll(rs),
+    );
     try {
       await FlutterBluePlus.startScan(
-          withServices: [ClipBridgeUuids.service], timeout: _scanTimeout);
+        withServices: [ClipBridgeUuids.service],
+        timeout: _scanTimeout,
+      );
       // Stop as soon as the remembered dongle shows up, or any dongle after a moment.
       final deadline = DateTime.now().add(_scanTimeout);
       while (DateTime.now().isBefore(deadline) && FlutterBluePlus.isScanningNow) {
@@ -183,23 +187,32 @@ class DongleController extends Notifier<DongleState> {
     state = state.copyWith(device: cb, connection: DongleConnection.connected);
     _log('Connected, MTU ${cb.mtu}');
 
-    _deviceSubs.add(cb.connectionState.listen((s) {
-      if (s == BluetoothConnectionState.disconnected && state.device == cb) {
-        _log('Disconnected');
-        _dropDevice();
-        _scheduleRetry();
-      }
-    }));
-    _deviceSubs.add(cb.statusUpdates.listen((s) {
-      if (ref.mounted) state = state.copyWith(status: s);
-    }));
+    _deviceSubs.add(
+      cb.connectionState.listen((s) {
+        if (s == BluetoothConnectionState.disconnected && state.device == cb) {
+          _log('Disconnected');
+          _dropDevice();
+          _scheduleRetry();
+        }
+      }),
+    );
+    _deviceSubs.add(
+      cb.statusUpdates.listen((s) {
+        if (ref.mounted) state = state.copyWith(status: s);
+      }),
+    );
     _deviceSubs.add(cb.pairingUpdates.listen(_onPairingUpdate));
-    _deviceSubs.add(cb.controlNotifications
-        .where((v) => v.isNotEmpty && v[0] == 0xAC) // ping replies; transfer events are noisy
-        .listen((v) => _log('Ping reply')));
-    cb.readStatus().then((s) {
-      if (ref.mounted && state.device == cb) state = state.copyWith(status: s);
-    }).catchError((Object e) => _log('Status read failed: $e'));
+    _deviceSubs.add(
+      cb.controlNotifications
+          .where((v) => v.isNotEmpty && v[0] == 0xAC) // ping replies; transfer events are noisy
+          .listen((v) => _log('Ping reply')),
+    );
+    cb
+        .readStatus()
+        .then((s) {
+          if (ref.mounted && state.device == cb) state = state.copyWith(status: s);
+        })
+        .catchError((Object e) => _log('Status read failed: $e'));
   }
 
   void _cancelDeviceSubs() {
@@ -212,7 +225,8 @@ class DongleController extends Notifier<DongleState> {
   void _dropDevice() {
     _cancelDeviceSubs();
     if (!ref.mounted) return;
-    final wasConnected = state.connection == DongleConnection.connected ||
+    final wasConnected =
+        state.connection == DongleConnection.connected ||
         state.connection == DongleConnection.connecting;
     state = state.copyWith(
       clearDevice: true,
@@ -297,16 +311,22 @@ class DongleController extends Notifier<DongleState> {
     final watch = Stopwatch()..start();
     state = state.copyWith(progress: 0);
     try {
-      await cb.sendPayload(mime, data, onProgress: (p) {
-        if (ref.mounted) state = state.copyWith(progress: p);
-      });
+      await cb.sendPayload(
+        mime,
+        data,
+        onProgress: (p) {
+          if (ref.mounted) state = state.copyWith(progress: p);
+        },
+      );
     } finally {
       if (ref.mounted) state = state.copyWith(clearProgress: true);
     }
     final kb = data.length / 1024;
     final secs = watch.elapsedMilliseconds / 1000;
-    _log('Sent $mime, ${kb.toStringAsFixed(1)} KB in ${secs.toStringAsFixed(1)} s'
-        '${kb > 8 ? ' (${(kb / secs).toStringAsFixed(0)} KB/s)' : ''}');
+    _log(
+      'Sent $mime, ${kb.toStringAsFixed(1)} KB in ${secs.toStringAsFixed(1)} s'
+      '${kb > 8 ? ' (${(kb / secs).toStringAsFixed(0)} KB/s)' : ''}',
+    );
   }
 
   /// Remote-control input (see remote/input_ops.dart). Fire-and-forget.

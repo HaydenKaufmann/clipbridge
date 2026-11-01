@@ -15,12 +15,12 @@
 
 static const char *TAG = "usb";
 
-#define TYPE_QUEUE_SIZE     8192
-#define EVENT_QUEUE_LEN     64
-#define CHARS_PER_TURN      8      /* typed between checks for mouse/key events */
-#define TYPER_TASK_CORE     1
-#define HID_READY_TIMEOUT   pdMS_TO_TICKS(100)
-#define BOOTLOADER_BAUD     1200
+#define TYPE_QUEUE_SIZE   8192
+#define EVENT_QUEUE_LEN   64
+#define CHARS_PER_TURN    8 /* typed between checks for mouse/key events */
+#define TYPER_TASK_CORE   1
+#define HID_READY_TIMEOUT pdMS_TO_TICKS(100)
+#define BOOTLOADER_BAUD   1200
 
 /* ---------- Descriptors ---------- */
 
@@ -40,10 +40,10 @@ enum {
     STR_CDC,
 };
 
-#define EP_HID_IN       0x81
-#define EP_CDC_NOTIF    0x82
-#define EP_CDC_OUT      0x03
-#define EP_CDC_IN       0x83
+#define EP_HID_IN    0x81
+#define EP_CDC_NOTIF 0x82
+#define EP_CDC_OUT   0x03
+#define EP_CDC_IN    0x83
 
 #define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_CDC_DESC_LEN)
 
@@ -61,26 +61,23 @@ static const uint8_t s_hid_report_desc[] = {
 
 static const uint8_t s_config_desc[] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, 0, 100),
-    TUD_HID_DESCRIPTOR(ITF_NUM_HID, STR_HID, HID_ITF_PROTOCOL_NONE,
-                       sizeof(s_hid_report_desc), EP_HID_IN, 16, 1),
+    TUD_HID_DESCRIPTOR(ITF_NUM_HID, STR_HID, HID_ITF_PROTOCOL_NONE, sizeof(s_hid_report_desc),
+                       EP_HID_IN, 16, 1),
     TUD_CDC_DESCRIPTOR(ITF_NUM_CDC, STR_CDC, EP_CDC_NOTIF, 8, EP_CDC_OUT, EP_CDC_IN, 64),
 };
 
 static const char *s_strings[] = {
-    [STR_LANGID]       = (const char[]){ 0x09, 0x04 },
+    [STR_LANGID] = (const char[]){ 0x09, 0x04 },
     [STR_MANUFACTURER] = "ClipBridge",
-    [STR_PRODUCT]      = "ClipBridge Dongle",
-    [STR_SERIAL]       = NULL, /* filled from the chip MAC by esp_tinyusb */
-    [STR_HID]          = "ClipBridge Keyboard and Mouse",
-    [STR_CDC]          = "ClipBridge Serial",
+    [STR_PRODUCT] = "ClipBridge Dongle",
+    [STR_SERIAL] = NULL, /* filled from the chip MAC by esp_tinyusb */
+    [STR_HID] = "ClipBridge Keyboard and Mouse",
+    [STR_CDC] = "ClipBridge Serial",
 };
 
 /* ---------- TinyUSB HID callbacks ---------- */
 
-uint8_t const *tud_hid_descriptor_report_cb(uint8_t instance)
-{
-    return s_hid_report_desc;
-}
+uint8_t const *tud_hid_descriptor_report_cb(uint8_t instance) { return s_hid_report_desc; }
 
 uint16_t tud_hid_get_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_t report_type,
                                uint8_t *buffer, uint16_t reqlen)
@@ -101,7 +98,7 @@ typedef enum { EV_KEY, EV_CHAR, EV_MOUSE, EV_RELEASE_ALL } event_type_t;
 typedef struct {
     uint8_t type;
     uint8_t mods;
-    uint8_t code;      /* HID keycode (EV_KEY) or ASCII (EV_CHAR) */
+    uint8_t code; /* HID keycode (EV_KEY) or ASCII (EV_CHAR) */
     uint8_t buttons;
     int16_t dx, dy;
     int8_t wheel, pan;
@@ -117,10 +114,7 @@ static usb_cdc_rx_cb_t s_on_cdc_rx;
 static esp_timer_handle_t s_bootloader_timer;
 static esp_timer_handle_t s_console_timer;
 
-bool usb_keyboard_mounted(void)
-{
-    return s_mounted;
-}
+bool usb_keyboard_mounted(void) { return s_mounted; }
 
 size_t usb_keyboard_type(const uint8_t *utf8, size_t len)
 {
@@ -150,14 +144,11 @@ bool usb_hid_char(uint8_t mods, char c)
 
 bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan)
 {
-    return post(&(hid_event_t){ .type = EV_MOUSE, .buttons = buttons,
-                                .dx = dx, .dy = dy, .wheel = wheel, .pan = pan });
+    return post(&(hid_event_t){
+        .type = EV_MOUSE, .buttons = buttons, .dx = dx, .dy = dy, .wheel = wheel, .pan = pan });
 }
 
-void usb_hid_release_all(void)
-{
-    post(&(hid_event_t){ .type = EV_RELEASE_ALL });
-}
+void usb_hid_release_all(void) { post(&(hid_event_t){ .type = EV_RELEASE_ALL }); }
 
 static void usb_event(tinyusb_event_t *event, void *arg)
 {
@@ -280,8 +271,8 @@ static bool mouse_move(uint8_t buttons, int dx, int dy, int8_t wheel, int8_t pan
 static void handle_event(const hid_event_t *ev)
 {
     switch (ev->type) {
-    case EV_KEY:   tap_key(ev->mods, ev->code); break;
-    case EV_CHAR:  tap_char(ev->mods, ev->code); break;
+    case EV_KEY: tap_key(ev->mods, ev->code); break;
+    case EV_CHAR: tap_char(ev->mods, ev->code); break;
     case EV_MOUSE: mouse_move(ev->buttons, ev->dx, ev->dy, ev->wheel, ev->pan); break;
     case EV_RELEASE_ALL:
         /* e.g. the phone disconnected mid-drag: don't leave a button held down */

@@ -14,18 +14,18 @@
 static const char *TAG = "pairing";
 
 /* XIAO ESP32-S3: BOOT button on GPIO0 (active low), user LED on GPIO21 (active low). */
-#define BUTTON_GPIO         GPIO_NUM_0
-#define LED_GPIO            GPIO_NUM_21
+#define BUTTON_GPIO GPIO_NUM_0
+#define LED_GPIO    GPIO_NUM_21
 
-#define POLL_MS             20
-#define LONG_PRESS_MS       2000
-#define SHORT_PRESS_MAX_MS  1000
-#define WINDOW_MS           60000
+#define POLL_MS            20
+#define LONG_PRESS_MS      2000
+#define SHORT_PRESS_MAX_MS 1000
+#define WINDOW_MS          60000
 
-#define NVS_NAMESPACE       "cbpair"
-#define NVS_DEV_PRIV        "dev_priv"
-#define NVS_PEER_PUB        "peer_pub"
-#define NVS_COUNTER         "counter"   /* counter reservation, not the last value */
+#define NVS_NAMESPACE "cbpair"
+#define NVS_DEV_PRIV  "dev_priv"
+#define NVS_PEER_PUB  "peer_pub"
+#define NVS_COUNTER   "counter" /* counter reservation, not the last value */
 
 /*
  * The replay counter is persisted in blocks: flash only gets written when the
@@ -34,7 +34,7 @@ static const char *TAG = "pairing";
  * so old messages still can't be replayed. Keeps 60 Hz mouse input from
  * wearing out the flash.
  */
-#define COUNTER_BLOCK       1000
+#define COUNTER_BLOCK 1000
 
 typedef enum {
     PHASE_IDLE,
@@ -48,20 +48,20 @@ static pairing_callbacks_t s_cb;
 static nvs_handle_t s_nvs;
 
 /* Long-term state */
-static uint8_t  s_dev_priv[CBC_KEY_LEN];
-static uint8_t  s_dev_pub[CBC_KEY_LEN];
-static bool     s_paired;
-static uint8_t  s_peer_pub[CBC_KEY_LEN];
-static uint8_t  s_session_key[CBC_KEY_LEN];
-static uint64_t s_counter;   /* last accepted */
-static uint64_t s_reserved;  /* persisted upper bound; s_counter <= s_reserved */
+static uint8_t s_dev_priv[CBC_KEY_LEN];
+static uint8_t s_dev_pub[CBC_KEY_LEN];
+static bool s_paired;
+static uint8_t s_peer_pub[CBC_KEY_LEN];
+static uint8_t s_session_key[CBC_KEY_LEN];
+static uint64_t s_counter;  /* last accepted */
+static uint64_t s_reserved; /* persisted upper bound; s_counter <= s_reserved */
 
 /* In-progress pairing */
-static phase_t    s_phase = PHASE_IDLE;
+static phase_t s_phase = PHASE_IDLE;
 static TickType_t s_deadline;
-static uint8_t    s_pending_app_pub[CBC_KEY_LEN];
-static uint8_t    s_nd[CBC_NONCE_LEN];
-static uint8_t    s_commit[CBC_HASH_LEN];
+static uint8_t s_pending_app_pub[CBC_KEY_LEN];
+static uint8_t s_nd[CBC_NONCE_LEN];
+static uint8_t s_commit[CBC_HASH_LEN];
 
 /* ---------- Status ---------- */
 
@@ -69,10 +69,10 @@ static uint8_t    s_commit[CBC_HASH_LEN];
 static void build_status(uint8_t out[CB_PAIR_STATUS_LEN])
 {
     switch (s_phase) {
-    case PHASE_WINDOW:           out[0] = CB_PAIR_WINDOW_OPEN; break;
-    case PHASE_COMMITTED:        out[0] = CB_PAIR_EXCHANGING; break;
+    case PHASE_WINDOW: out[0] = CB_PAIR_WINDOW_OPEN; break;
+    case PHASE_COMMITTED: out[0] = CB_PAIR_EXCHANGING; break;
     case PHASE_AWAITING_CONFIRM: out[0] = CB_PAIR_AWAITING_CONFIRM; break;
-    default:                     out[0] = s_paired ? CB_PAIR_PAIRED : CB_PAIR_UNPAIRED; break;
+    default: out[0] = s_paired ? CB_PAIR_PAIRED : CB_PAIR_UNPAIRED; break;
     }
     if (s_paired) {
         cbc_fingerprint(s_peer_pub, out + 1);
@@ -242,9 +242,9 @@ int pairing_decrypt(const uint8_t *msg, size_t len, uint8_t *out, size_t *out_le
                 nvs_commit(s_nvs);
             }
             break;
-        case CBC_ERR_AUTH:   rc = CB_ATT_ERR_AUTH_FAILED; break;
+        case CBC_ERR_AUTH: rc = CB_ATT_ERR_AUTH_FAILED; break;
         case CBC_ERR_FORMAT: rc = CB_ATT_ERR_BAD_FORMAT; break;
-        default:             rc = CB_ATT_ERR_BAD_FORMAT; break;
+        default: rc = CB_ATT_ERR_BAD_FORMAT; break;
         }
     }
     xSemaphoreGive(s_lock);
@@ -257,10 +257,7 @@ int pairing_decrypt(const uint8_t *msg, size_t len, uint8_t *out, size_t *out_le
 
 /* ---------- Button, LED, timeouts ---------- */
 
-static void set_led(bool on)
-{
-    gpio_set_level(LED_GPIO, on ? 0 : 1);
-}
+static void set_led(bool on) { gpio_set_level(LED_GPIO, on ? 0 : 1); }
 
 static void button_task(void *arg)
 {
@@ -308,10 +305,10 @@ static void button_task(void *arg)
 
         /* LED: slow blink = window open, fast blink = exchanging, solid = confirm. */
         switch (s_phase) {
-        case PHASE_WINDOW:           set_led((tick / 25) % 2); break;
-        case PHASE_COMMITTED:        set_led((tick / 5) % 2); break;
+        case PHASE_WINDOW: set_led((tick / 25) % 2); break;
+        case PHASE_COMMITTED: set_led((tick / 5) % 2); break;
         case PHASE_AWAITING_CONFIRM: set_led(true); break;
-        default:                     set_led(false); break;
+        default: set_led(false); break;
         }
 
         uint64_t counter = s_counter;
@@ -362,8 +359,8 @@ static void load_pairing(void)
 
     uint8_t fp[CBC_FINGERPRINT_LEN];
     cbc_fingerprint(s_peer_pub, fp);
-    ESP_LOGI(TAG, "paired with app %02x%02x%02x%02x..., counter %llu",
-             fp[0], fp[1], fp[2], fp[3], (unsigned long long)s_counter);
+    ESP_LOGI(TAG, "paired with app %02x%02x%02x%02x..., counter %llu", fp[0], fp[1], fp[2], fp[3],
+             (unsigned long long)s_counter);
 }
 
 void pairing_init(const pairing_callbacks_t *cb)

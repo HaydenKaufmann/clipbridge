@@ -2,8 +2,8 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 /// Must match firmware/main/ble_clipboard.c.
 /// Base UUID 7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60, XXXX = short id.
-Guid _cbUuid(int shortId) => Guid(
-    '7a1c${shortId.toRadixString(16).padLeft(4, '0')}-5e2b-4c6d-9f3a-1b2c3d4e5f60');
+Guid _cbUuid(int shortId) =>
+    Guid('7a1c${shortId.toRadixString(16).padLeft(4, '0')}-5e2b-4c6d-9f3a-1b2c3d4e5f60');
 
 class ClipBridgeUuids {
   static final service = _cbUuid(0x1000);

@@ -41,9 +41,8 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
           children: [
             Text(
               '${code.substring(0, 3)} ${code.substring(3)}',
-              style: Theme.of(ctx).textTheme.displayMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+              style: Theme.of(ctx).textTheme.displayMedium
+                  ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
             ),
             const SizedBox(height: 16),
             const Text(
@@ -59,8 +58,11 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
       ),
     );
     if (match != true) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Pairing cancelled. The dongle gives up on its own after a minute.')));
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Pairing cancelled. The dongle gives up on its own after a minute.'),
+        ),
+      );
       return false;
     }
 
@@ -70,11 +72,13 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
       context: context,
       barrierDismissible: false,
       builder: (_) => const AlertDialog(
-        content: Row(children: [
-          CircularProgressIndicator(),
-          SizedBox(width: 20),
-          Expanded(child: Text('Press BOOT once on the dongle…')),
-        ]),
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 20),
+            Expanded(child: Text('Press BOOT once on the dongle…')),
+          ],
+        ),
       ),
     );
     try {

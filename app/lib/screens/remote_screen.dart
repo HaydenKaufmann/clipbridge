@@ -112,9 +112,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
                 color: Colors.orange.withValues(alpha: 0.15),
                 child: const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text(
-                    'Connect to a paired dongle to use the trackpad.',
-                  ),
+                  child: Text('Connect to a paired dongle to use the trackpad.'),
                 ),
               ),
             // Offscreen field that receives the iOS keyboard's input.
@@ -137,11 +135,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
                 ),
               ),
             ),
-            _KeyBar(
-              mods: _mods,
-              onToggleMod: (m) => setState(() => _mods ^= m),
-              onKey: _special,
-            ),
+            _KeyBar(mods: _mods, onToggleMod: (m) => setState(() => _mods ^= m), onKey: _special),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -157,19 +151,11 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: _MouseButton(
-                      input: _input,
-                      button: MouseButton.left,
-                      label: 'Left',
-                    ),
+                    child: _MouseButton(input: _input, button: MouseButton.left, label: 'Left'),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _MouseButton(
-                      input: _input,
-                      button: MouseButton.right,
-                      label: 'Right',
-                    ),
+                    child: _MouseButton(input: _input, button: MouseButton.right, label: 'Right'),
                   ),
                 ],
               ),
@@ -187,11 +173,7 @@ class _Trackpad extends StatefulWidget {
   final bool enabled;
   final Color color;
 
-  const _Trackpad({
-    required this.input,
-    required this.enabled,
-    required this.color,
-  });
+  const _Trackpad({required this.input, required this.enabled, required this.color});
 
   @override
   State<_Trackpad> createState() => _TrackpadState();
@@ -231,14 +213,10 @@ class _TrackpadState extends State<_Trackpad> {
   void _up(PointerEvent e) {
     _pointers.remove(e.pointer);
     if (_pointers.isNotEmpty || !widget.enabled) return;
-    final quick =
-        _gestureStart != null &&
-        DateTime.now().difference(_gestureStart!) < _tapMaxTime;
+    final quick = _gestureStart != null && DateTime.now().difference(_gestureStart!) < _tapMaxTime;
     if (quick && _travel < _tapMaxTravel) {
       HapticFeedback.lightImpact();
-      widget.input.click(
-        _maxFingers >= 2 ? MouseButton.right : MouseButton.left,
-      );
+      widget.input.click(_maxFingers >= 2 ? MouseButton.right : MouseButton.left);
     }
   }
 
@@ -250,10 +228,7 @@ class _TrackpadState extends State<_Trackpad> {
       onPointerUp: _up,
       onPointerCancel: _up,
       child: Container(
-        decoration: BoxDecoration(
-          color: widget.color,
-          borderRadius: BorderRadius.circular(20),
-        ),
+        decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(20)),
         alignment: Alignment.center,
         child: Text(
           'Move with one finger · scroll with two\nTap to click · two-finger tap to right-click',
@@ -271,11 +246,7 @@ class _MouseButton extends StatefulWidget {
   final int button;
   final String label;
 
-  const _MouseButton({
-    required this.input,
-    required this.button,
-    required this.label,
-  });
+  const _MouseButton({required this.input, required this.button, required this.label});
 
   @override
   State<_MouseButton> createState() => _MouseButtonState();
@@ -308,9 +279,7 @@ class _MouseButtonState extends State<_MouseButton> {
         ),
         child: Text(
           widget.label,
-          style: TextStyle(
-            color: _down ? scheme.onPrimary : scheme.onSecondaryContainer,
-          ),
+          style: TextStyle(color: _down ? scheme.onPrimary : scheme.onSecondaryContainer),
         ),
       ),
     );
@@ -322,11 +291,7 @@ class _KeyBar extends StatelessWidget {
   final void Function(int mod) onToggleMod;
   final void Function(int keycode) onKey;
 
-  const _KeyBar({
-    required this.mods,
-    required this.onToggleMod,
-    required this.onKey,
-  });
+  const _KeyBar({required this.mods, required this.onToggleMod, required this.onKey});
 
   @override
   Widget build(BuildContext context) {
@@ -343,9 +308,7 @@ class _KeyBar extends StatelessWidget {
     Widget key(String label, int code, {IconData? icon}) => Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ActionChip(
-        label: icon == null
-            ? Text(label)
-            : Icon(icon, size: 18, semanticLabel: label),
+        label: icon == null ? Text(label) : Icon(icon, size: 18, semanticLabel: label),
         onPressed: () => onKey(code),
       ),
     );

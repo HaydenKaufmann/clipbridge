@@ -10,11 +10,11 @@
  */
 
 #define CBC_KEY_LEN         32
-#define CBC_NONCE_LEN       16  /* pairing nonces Nd / Na */
+#define CBC_NONCE_LEN       16 /* pairing nonces Nd / Na */
 #define CBC_HASH_LEN        32
 #define CBC_FINGERPRINT_LEN 8
 #define CBC_TAG_LEN         16
-#define CBC_HEADER_LEN      9   /* [version][counter u64 BE] */
+#define CBC_HEADER_LEN      9 /* [version][counter u64 BE] */
 #define CBC_MSG_OVERHEAD    (CBC_HEADER_LEN + CBC_TAG_LEN)
 
 typedef enum {
@@ -49,8 +49,8 @@ cbc_err_t cbc_message_counter(const uint8_t *msg, size_t len, uint64_t *counter)
  * Authenticates and decrypts an app→dongle message. `out` must hold
  * len - CBC_MSG_OVERHEAD bytes. Replay checks are the caller's job.
  */
-cbc_err_t cbc_decrypt(const uint8_t key[CBC_KEY_LEN], const uint8_t *msg, size_t len,
-                      uint8_t *out, size_t *out_len, uint64_t *counter);
+cbc_err_t cbc_decrypt(const uint8_t key[CBC_KEY_LEN], const uint8_t *msg, size_t len, uint8_t *out,
+                      size_t *out_len, uint64_t *counter);
 
 /* Checks every primitive against tools/test_vectors.json. */
 bool cbc_selftest(void);

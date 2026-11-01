@@ -11,36 +11,36 @@
 #define CB_ATT_ERR_QUEUE_FULL        0x85
 #define CB_ATT_ERR_PAIRING_NOT_OPEN  0x86
 #define CB_ATT_ERR_PAIRING_SEQUENCE  0x87
-#define CB_ATT_ERR_NEEDS_AGENT       0x88  /* content type can't be typed */
+#define CB_ATT_ERR_NEEDS_AGENT       0x88 /* content type can't be typed */
 #define CB_ATT_ERR_TOO_LONG_TO_TYPE  0x89
 #define CB_ATT_ERR_TOO_LARGE         0x8A
-#define CB_ATT_ERR_TRANSFER_FAILED   0x8B  /* missing/out-of-order chunks or unknown transfer */
+#define CB_ATT_ERR_TRANSFER_FAILED   0x8B /* missing/out-of-order chunks or unknown transfer */
 
 /* Pairing Status characteristic: [state][fingerprint 8] */
 typedef enum {
-    CB_PAIR_UNPAIRED         = 0,
-    CB_PAIR_WINDOW_OPEN      = 1,
-    CB_PAIR_EXCHANGING       = 2,
+    CB_PAIR_UNPAIRED = 0,
+    CB_PAIR_WINDOW_OPEN = 1,
+    CB_PAIR_EXCHANGING = 2,
     CB_PAIR_AWAITING_CONFIRM = 3,
-    CB_PAIR_PAIRED           = 4,
+    CB_PAIR_PAIRED = 4,
 } cb_pair_state_t;
 
 #define CB_PAIR_STATUS_LEN 9
 
 /* Key Exchange message types (first byte) */
-#define CB_KX_DEVICE_KEY  0x00  /* read:  [0x00][dev_pub 32] */
-#define CB_KX_APP_KEY     0x01  /* write: [0x01][app_pub 32]   read: [0x01][dev_pub 32][Cd 32] */
-#define CB_KX_NONCE       0x02  /* write: [0x02][Na 16]        read: [0x02][Nd 16] */
+#define CB_KX_DEVICE_KEY 0x00 /* read:  [0x00][dev_pub 32] */
+#define CB_KX_APP_KEY    0x01 /* write: [0x01][app_pub 32]   read: [0x01][dev_pub 32][Cd 32] */
+#define CB_KX_NONCE      0x02 /* write: [0x02][Na 16]        read: [0x02][Nd 16] */
 
-#define CB_KX_MAX_LEN     65
+#define CB_KX_MAX_LEN 65
 
 /*
  * Clipboard Write frames, by first byte:
  *   0x02  a complete encrypted message (write with response)
  *   0xC0  chunk of a large transfer: [0xC0][id u16][offset u32][bytes] (write without response)
  */
-#define CB_FRAME_MESSAGE  0x02
-#define CB_FRAME_CHUNK    0xC0
+#define CB_FRAME_MESSAGE    0x02
+#define CB_FRAME_CHUNK      0xC0
 #define CB_CHUNK_HEADER_LEN 7
 
 /*
@@ -53,16 +53,16 @@ typedef enum {
  *   notify [0x82][id u16][received u32]  progress
  *   notify [0x83][id u16][status]     END result
  */
-#define CB_CTRL_START     0x01
-#define CB_CTRL_END       0x03
-#define CB_CTRL_CANCEL    0x04
-#define CB_CTRL_PING      0x05
-#define CB_CTRL_STARTED   0x81
-#define CB_CTRL_PROGRESS  0x82
-#define CB_CTRL_RESULT    0x83
+#define CB_CTRL_START    0x01
+#define CB_CTRL_END      0x03
+#define CB_CTRL_CANCEL   0x04
+#define CB_CTRL_PING     0x05
+#define CB_CTRL_STARTED  0x81
+#define CB_CTRL_PROGRESS 0x82
+#define CB_CTRL_RESULT   0x83
 
 /* Payload inside the encryption: [mime length][mime][data] */
-#define CB_MIME_MAX       63
+#define CB_MIME_MAX 63
 
 /*
  * Remote-control input: payload of content type CB_MIME_INPUT is a list of ops.
@@ -72,8 +72,8 @@ typedef enum {
  *   [0x03][buttons][dx i16][dy i16][wheel i8][pan i8]  MOUSE (BE)
  *   [0x04][len u16][utf8...]                       TEXT: type a string
  */
-#define CB_MIME_INPUT     "x-cb/input"
-#define CB_OP_KEY         0x01
-#define CB_OP_CHAR        0x02
-#define CB_OP_MOUSE       0x03
-#define CB_OP_TEXT        0x04
+#define CB_MIME_INPUT "x-cb/input"
+#define CB_OP_KEY     0x01
+#define CB_OP_CHAR    0x02
+#define CB_OP_MOUSE   0x03
+#define CB_OP_TEXT    0x04
