@@ -18,7 +18,11 @@ typedef void (*usb_keyboard_state_cb_t)(bool mounted);
 /* Called when a terminal opens the CDC log port (DTR set). */
 typedef void (*usb_console_open_cb_t)(void);
 
-void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t on_console_open);
+/* Bytes received on the CDC port. Runs in the TinyUSB task: must not block or log. */
+typedef void (*usb_cdc_rx_cb_t)(const uint8_t *data, size_t len);
+
+void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t on_console_open,
+                       usb_cdc_rx_cb_t on_cdc_rx);
 
 bool usb_keyboard_mounted(void);
 

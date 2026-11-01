@@ -4,6 +4,7 @@
 #include "esp_log.h"
 #include "nvs_flash.h"
 
+#include "agent_link.h"
 #include "ble_clipboard.h"
 #include "cb_crypto.h"
 #include "pairing.h"
@@ -36,18 +37,25 @@ static cb_error_t status_error_for(int att_err)
     }
 }
 
-/* Encrypted BLE payload in -> keystrokes out. */
+/*
+ * Encrypted BLE payload in -> computer's clipboard (agent running) or
+ * keystrokes (no agent).
+ */
 static int on_clipboard(const uint8_t *data, size_t len)
 {
     static uint8_t plain[512];
     size_t plain_len = 0;
+    bool via_agent = false;
 
     int rc = pairing_decrypt(data, len, plain, &plain_len);
     if (rc == 0 && !usb_keyboard_mounted()) {
         rc = CB_ATT_ERR_USB_NOT_CONNECTED;
     }
-    if (rc == 0 && usb_keyboard_type(plain, plain_len) < plain_len) {
-        rc = CB_ATT_ERR_QUEUE_FULL;
+    if (rc == 0) {
+        via_agent = agent_link_send_clip("text/plain", plain, plain_len);
+        if (!via_agent && usb_keyboard_type(plain, plain_len) < plain_len) {
+            rc = CB_ATT_ERR_QUEUE_FULL;
+        }
     }
     memset(plain, 0, plain_len);
 
@@ -56,9 +64,15 @@ static int on_clipboard(const uint8_t *data, size_t len)
         set_error(status_error_for(rc));
         return rc;
     }
-    ESP_LOGI(TAG, "typing %u bytes", (unsigned)plain_len);
+    ESP_LOGI(TAG, "%s %u bytes", via_agent ? "sent to agent:" : "typing", (unsigned)plain_len);
     set_error(CB_ERR_NONE);
     return 0;
+}
+
+static void on_agent_presence(bool present)
+{
+    s_status.mode = present ? CB_MODE_CDC : CB_MODE_HID;
+    ble_clipboard_set_status(&s_status);
 }
 
 /* Phase 1 placeholder: ack every control write by echoing [0xAC, first byte]. */
@@ -98,10 +112,11 @@ static void on_console_open(void)
     if (s_crypto_ok) {
         pairing_get_status(ps);
     }
-    ESP_LOGI(TAG, "ClipBridge: crypto self-test %s, USB %s, pairing state %d, "
+    ESP_LOGI(TAG, "ClipBridge: crypto self-test %s, USB %s, agent %s, pairing state %d, "
              "app %02x%02x%02x%02x, counter %llu",
              s_crypto_ok ? "passed" : "FAILED",
-             usb_keyboard_mounted() ? "attached" : "detached", ps[0], ps[1], ps[2], ps[3], ps[4],
+             usb_keyboard_mounted() ? "attached" : "detached",
+             agent_link_present() ? "present" : "absent", ps[0], ps[1], ps[2], ps[3], ps[4],
              s_crypto_ok ? (unsigned long long)pairing_counter() : 0ULL);
 }
 
@@ -115,7 +130,8 @@ void app_main(void)
     ESP_ERROR_CHECK(err);
 
     ESP_LOGI(TAG, "ClipBridge firmware starting");
-    usb_keyboard_init(on_usb_state, on_console_open);
+    agent_link_init(on_agent_presence);
+    usb_keyboard_init(on_usb_state, on_console_open, agent_link_rx);
 
     /* Refuse to run with broken crypto rather than accept forged messages. */
     s_crypto_ok = cbc_selftest();

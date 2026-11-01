@@ -1,0 +1,168 @@
+//! ClipBridge desktop agent: sets this computer's clipboard from the dongle.
+//!
+//! While running it says HELLO to the dongle every 2 s, which switches the
+//! dongle from typing (HID) to clipboard mode. Stop the agent and the dongle
+//! goes back to typing within 5 s.
+
+mod launchd;
+mod protocol;
+
+use std::io::{self, BufRead, BufReader, Write};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use arboard::Clipboard;
+use serialport::{SerialPort, SerialPortType};
+
+use protocol::DeviceLine;
+
+const ESPRESSIF_VID: u16 = 0x303a;
+const CLIPBRIDGE_PID: u16 = 0x4005;
+const HELLO_INTERVAL: Duration = Duration::from_secs(2);
+const RETRY_INTERVAL: Duration = Duration::from_secs(1);
+
+const USAGE: &str = "\
+Usage: clipbridge-agent [command] [--verbose]
+
+Commands:
+  run         Run in the foreground (default)
+  install     Start automatically at login (macOS)
+  uninstall   Stop starting at login (macOS)
+
+Options:
+  --verbose   Also print the dongle's log output";
+
+fn main() -> Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let verbose = args.iter().any(|a| a == "--verbose" || a == "-v");
+    let command = args.iter().find(|a| !a.starts_with('-')).map(String::as_str);
+
+    match command {
+        None | Some("run") => run(verbose),
+        Some("install") => launchd::install(),
+        Some("uninstall") => launchd::uninstall(),
+        Some("help") => {
+            println!("{USAGE}");
+            Ok(())
+        }
+        Some(other) => bail!("unknown command '{other}'\n\n{USAGE}"),
+    }
+}
+
+/// Finds the dongle's serial port by USB vendor/product id.
+fn find_port() -> Option<String> {
+    let ports = serialport::available_ports().ok()?;
+    ports
+        .into_iter()
+        .filter(|p| {
+            matches!(&p.port_type, SerialPortType::UsbPort(u)
+                if u.vid == ESPRESSIF_VID && u.pid == CLIPBRIDGE_PID)
+        })
+        // macOS lists each port as /dev/tty.* and /dev/cu.*; cu doesn't wait for carrier.
+        .map(|p| p.port_name)
+        .min_by_key(|name| !name.contains("/cu."))
+}
+
+fn run(verbose: bool) -> Result<()> {
+    let mut clipboard = Clipboard::new().context("can't access the clipboard")?;
+    println!("ClipBridge agent {} started", env!("CARGO_PKG_VERSION"));
+
+    let mut waiting_reported = false;
+    loop {
+        let Some(port) = find_port() else {
+            if !waiting_reported {
+                println!("Waiting for the ClipBridge dongle to be plugged in…");
+                waiting_reported = true;
+            }
+            thread::sleep(RETRY_INTERVAL);
+            continue;
+        };
+        waiting_reported = false;
+        if let Err(e) = session(&port, &mut clipboard, verbose) {
+            println!("Lost the dongle ({e:#}); reconnecting…");
+        }
+        thread::sleep(RETRY_INTERVAL);
+    }
+}
+
+/// Talks to one connected dongle until it goes away.
+fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<()> {
+    let mut port = serialport::new(port_name, 115_200)
+        .timeout(Duration::from_millis(200))
+        // Don't lock the port, so flash.sh can still reach the dongle.
+        .exclusive(false)
+        .open()
+        .with_context(|| format!("can't open {port_name}"))?;
+    port.write_data_terminal_ready(true)?;
+
+    let mut reader = BufReader::new(port.try_clone()?);
+    let mut last_hello: Option<Instant> = None;
+    let mut ready_reported = false;
+    let mut line = String::new();
+
+    loop {
+        if last_hello.is_none_or(|t| t.elapsed() >= HELLO_INTERVAL) {
+            send(&mut port, &protocol::hello())?;
+            last_hello = Some(Instant::now());
+        }
+
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) => bail!("port closed"),
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::TimedOut => continue,
+            // Invalid UTF-8 in log output: skip the line rather than drop the session.
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => continue,
+            Err(e) => return Err(e.into()),
+        }
+
+        match protocol::parse(&line) {
+            DeviceLine::Ready(version) => {
+                if !ready_reported {
+                    println!("Connected to ClipBridge on {port_name} (firmware {version})");
+                    println!("Clipboard mode is on: text from your phone goes to this clipboard.");
+                    ready_reported = true;
+                }
+            }
+            DeviceLine::Clip { id, mime, data } => {
+                let reply = match set_clipboard(clipboard, mime, data) {
+                    Ok(summary) => {
+                        println!("Clipboard set: {summary}");
+                        protocol::ack(id)
+                    }
+                    Err(e) => {
+                        println!("Couldn't set clipboard: {e:#}");
+                        protocol::nak(id, &format!("{e:#}"))
+                    }
+                };
+                send(&mut port, &reply)?;
+            }
+            DeviceLine::Malformed(l) => println!("Ignoring malformed line from dongle: {l}"),
+            DeviceLine::Log(l) => {
+                if verbose && !l.trim().is_empty() {
+                    println!("  dongle| {l}");
+                }
+            }
+        }
+    }
+}
+
+fn send(port: &mut Box<dyn SerialPort>, line: &str) -> Result<()> {
+    port.write_all(line.as_bytes())?;
+    port.flush()?;
+    Ok(())
+}
+
+/// Returns a short description for the log. Never logs the content itself.
+fn set_clipboard(clipboard: &mut Clipboard, mime: &str, data: Vec<u8>) -> Result<String> {
+    match mime {
+        "text/plain" => {
+            let text = String::from_utf8(data).context("text isn't valid UTF-8")?;
+            let chars = text.chars().count();
+            clipboard.set_text(text).context("clipboard write failed")?;
+            Ok(format!("{chars} characters of text"))
+        }
+        other => bail!("unsupported content type {other}"),
+    }
+}

@@ -24,6 +24,10 @@ class DeviceStatus {
 
   String get modeName => mode == 0 ? 'HID' : 'CDC';
 
+  /// The desktop agent is running: text goes to the computer's clipboard
+  /// instead of being typed.
+  bool get clipboardMode => mode == 1;
+
   static const _errorNames = {
     0: 'OK',
     1: 'no USB host',
@@ -37,7 +41,8 @@ class DeviceStatus {
 
   @override
   String toString() =>
-      'USB ${usbConnected ? 'connected' : 'disconnected'} · $modeName · $errorName';
+      'USB ${usbConnected ? 'connected' : 'disconnected'} · '
+      '${clipboardMode ? 'clipboard mode (agent running)' : 'typing mode'} · $errorName';
 }
 
 enum PairState { unpaired, windowOpen, exchanging, awaitingConfirm, paired }

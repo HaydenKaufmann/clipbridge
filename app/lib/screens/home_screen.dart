@@ -44,7 +44,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     setState(() => _sending = true);
     try {
       await ref.read(historyProvider.notifier).send(text);
-      _snack('Typed on your computer');
+      final toClipboard = ref.read(dongleProvider).status?.clipboardMode ?? false;
+      _snack(toClipboard ? 'Copied to your computer\'s clipboard' : 'Typed on your computer');
     } catch (e) {
       _snack(_errorText(e));
     } finally {
@@ -267,7 +268,9 @@ class _ConnectionBanner extends ConsumerWidget {
           'Ready, but the dongle isn\'t plugged into a computer',
           null
         ),
-      _ => (Icons.lock, Colors.green, 'Ready · encrypted', null),
+      DongleState(status: DeviceStatus(clipboardMode: true)) =>
+        (Icons.content_paste, Colors.green, 'Ready · sends to computer clipboard', null),
+      _ => (Icons.keyboard, Colors.green, 'Ready · types on computer', null),
     };
     return Material(
       color: color.withValues(alpha: 0.12),

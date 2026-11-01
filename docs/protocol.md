@@ -9,7 +9,7 @@ All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
 | **Clipboard Service** | `0x1000` | | advertised |
 | Clipboard Write | `0x0001` | write | encrypted message (below) |
 | Transfer Control | `0x0002` | write, notify | Phase 1 placeholder: acks `[0xAC, opcode]` |
-| Device Status | `0x0003` | read, notify | `[version=1][usb 0/1][mode 0=HID][error]` |
+| Device Status | `0x0003` | read, notify | `[version=1][usb 0/1][mode 0=typing, 1=agent clipboard][error]` |
 | **Crypto Service** | `0x1001` | | |
 | Key Exchange | `0x0010` | read, write | pairing messages (below) |
 | Session Nonce | `0x0011` | read, notify | last accepted counter, u64 big-endian |
@@ -78,3 +78,23 @@ has to store a counter. The max write is 512 bytes, so plaintext is limited to 4
 until the Phase 7 chunking protocol.
 
 Test vectors: `tools/gen_test_vectors.py`.
+
+## Desktop agent (USB CDC)
+
+The dongle's CDC serial port carries both its log output and the agent protocol.
+Agent lines start with `#CB1 ` and end with `\n`; the agent ignores every other line.
+(A second CDC port would exceed the ESP32-S3's USB endpoint budget.)
+
+| Direction | Line | Meaning |
+|---|---|---|
+| agent → dongle | `#CB1 HELLO <agent>/<version>` | sent every 2 s while the agent runs |
+| dongle → agent | `#CB1 READY <firmware version>` | reply to each HELLO |
+| dongle → agent | `#CB1 CLIP <id> <mime> <base64>` | set the clipboard (`text/plain` for now) |
+| agent → dongle | `#CB1 ACK <id>` / `#CB1 NAK <id> <reason>` | result |
+
+The agent counts as present for 5 s after its last HELLO. While it's present, decrypted
+text goes to the agent instead of being typed, and Device Status reports mode `1`.
+
+The dongle decrypts before handing text to the agent: setting the clipboard needs the
+plaintext, and the USB cable is trusted the same way as the keyboard path. A compromised
+agent can read what you send, but it can't forge messages to the dongle or learn the session key.

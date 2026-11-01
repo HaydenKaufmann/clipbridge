@@ -89,6 +89,7 @@ static StreamBufferHandle_t s_queue;
 static volatile bool s_mounted;
 static usb_keyboard_state_cb_t s_on_state;
 static usb_console_open_cb_t s_on_console_open;
+static usb_cdc_rx_cb_t s_on_cdc_rx;
 static esp_timer_handle_t s_bootloader_timer;
 static esp_timer_handle_t s_console_timer;
 
@@ -152,6 +153,17 @@ static void cdc_line_state_changed(int itf, cdcacm_event_t *event)
     }
 }
 
+static void cdc_rx(int itf, cdcacm_event_t *event)
+{
+    uint8_t buf[64];
+    size_t n = 0;
+    while (tinyusb_cdcacm_read(itf, buf, sizeof(buf), &n) == ESP_OK && n > 0) {
+        if (s_on_cdc_rx) {
+            s_on_cdc_rx(buf, n);
+        }
+    }
+}
+
 /* ---------- Typing ---------- */
 
 static const uint8_t s_ascii_to_hid[128][2] = { HID_ASCII_TO_KEYCODE };
@@ -212,10 +224,12 @@ static void typer_task(void *arg)
 
 /* ---------- Init ---------- */
 
-void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t on_console_open)
+void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t on_console_open,
+                       usb_cdc_rx_cb_t on_cdc_rx)
 {
     s_on_state = on_state;
     s_on_console_open = on_console_open;
+    s_on_cdc_rx = on_cdc_rx;
     s_queue = xStreamBufferCreate(TYPE_QUEUE_SIZE, 1);
     assert(s_queue);
 
@@ -238,6 +252,7 @@ void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t o
 
     const tinyusb_config_cdcacm_t cdc_cfg = {
         .cdc_port = TINYUSB_CDC_ACM_0,
+        .callback_rx = cdc_rx,
         .callback_line_state_changed = cdc_line_state_changed,
         .callback_line_coding_changed = cdc_line_coding_changed,
     };
