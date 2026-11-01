@@ -7,8 +7,8 @@ All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
 | Service / characteristic | Short id | Properties | Value |
 |---|---|---|---|
 | **Clipboard Service** | `0x1000` | | advertised |
-| Clipboard Write | `0x0001` | write | encrypted message (below) |
-| Transfer Control | `0x0002` | write, notify | Phase 1 placeholder: acks `[0xAC, opcode]` |
+| Clipboard Write | `0x0001` | write, write-no-rsp | encrypted message, or a transfer chunk |
+| Transfer Control | `0x0002` | write, notify | chunked transfers (below); `[0x05]` ping → `[0xAC 0x05]` |
 | Device Status | `0x0003` | read, notify | `[version=1][usb 0/1][mode 0=typing, 1=agent clipboard][error]` |
 | **Crypto Service** | `0x1001` | | |
 | Key Exchange | `0x0010` | read, write | pairing messages (below) |
@@ -32,6 +32,10 @@ Writes fail with these codes so the app finds out immediately:
 | `0x85` | typing queue full |
 | `0x86` | pairing window not open |
 | `0x87` | pairing message out of sequence |
+| `0x88` | content type needs the desktop agent (e.g. an image while typing) |
+| `0x89` | text too long to type (over 8 KB); needs the agent |
+| `0x8A` | too large (over 4 MB) or out of memory |
+| `0x8B` | transfer failed: missing chunks or unknown transfer |
 
 ## Pairing
 
@@ -63,19 +67,47 @@ key    = HKDF-SHA256(ikm = shared, salt = "ClipBridge session v1",
                      info = dev_pub ‖ app_pub, length = 32)
 ```
 
-## Encrypted message (Clipboard Write)
+## Encrypted message
 
 ```
-header = [0x01][counter u64 BE]                 9 bytes, also the AAD
+payload = [mime length][mime][data]              plaintext, e.g. 0x0a "text/plain" "hello"
+header = [0x02][counter u64 BE]                 9 bytes, also the AAD
 nonce  = [00 00 00 01][counter u64 BE]           12 bytes (prefix 1 = app → dongle)
-body   = AES-256-GCM(key, nonce, plaintext, aad = header)
+body   = AES-256-GCM(key, nonce, payload, aad = header)
 msg    = header ‖ ciphertext ‖ tag(16)
 ```
 
 The dongle only accepts a counter greater than the last one it accepted, and persists that
 value. The app reads Session Nonce after connecting and continues from there, so it never
-has to store a counter. The max write is 512 bytes, so plaintext is limited to 487 bytes
-until the Phase 7 chunking protocol.
+has to store a counter.
+
+A message of up to 512 bytes goes in one write-with-response to Clipboard Write, so errors
+come back as the write's ATT error. Anything bigger goes as a chunked transfer.
+
+## Chunked transfers
+
+The whole message is encrypted once, then the ciphertext is split. The GCM tag at the end
+authenticates every chunk together, so a tampered or misplaced chunk fails the transfer;
+per-chunk encryption would only add overhead. The dongle buffers up to 4 MB in PSRAM.
+
+| | Bytes (integers big-endian) | |
+|---|---|---|
+| Control write | `[0x01][id u16][total u32]` | START |
+| Control notify | `[0x81][id u16][status]` | START result: 0 or an error code |
+| Clipboard write-no-rsp | `[0xC0][id u16][offset u32][ciphertext…]` | chunk, `MTU − 10` bytes of data |
+| Control notify | `[0x82][id u16][received u32]` | progress, every 16 KB |
+| Control write | `[0x03][id u16]` | END: decrypt and deliver |
+| Control notify | `[0x83][id u16][status]` | result: 0 or an error code |
+| Control write | `[0x04][id u16]` | CANCEL |
+
+The BLE link layer already retransmits and keeps order, so there are no per-chunk acks:
+a chunk whose offset isn't the next expected one marks the transfer broken, and END reports
+`0x8B` so the app can resend. A new START or a disconnect drops any unfinished transfer.
+
+## Routing
+
+After decryption the dongle sends the content to the desktop agent if one is present.
+Without an agent it types `text/plain` up to 8 KB and rejects anything else (`0x88`/`0x89`).
 
 Test vectors: `tools/gen_test_vectors.py`.
 
@@ -89,10 +121,11 @@ Agent lines start with `#CB1 ` and end with `\n`; the agent ignores every other 
 |---|---|---|
 | agent → dongle | `#CB1 HELLO <agent>/<version>` | sent every 2 s while the agent runs |
 | dongle → agent | `#CB1 READY <firmware version>` | reply to each HELLO |
-| dongle → agent | `#CB1 CLIP <id> <mime> <base64>` | set the clipboard (`text/plain` for now) |
+| dongle → agent | `#CB1 CLIP <id> <mime> <base64>` | set the clipboard: `text/plain`, `text/html`, `image/png`, `image/jpeg` |
 | agent → dongle | `#CB1 ACK <id>` / `#CB1 NAK <id> <reason>` | result |
 
-The agent counts as present for 5 s after its last HELLO. While it's present, decrypted
+CLIP lines can be megabytes long; the dongle streams them while holding the stdout lock,
+so log output never lands inside one. The agent counts as present for 5 s after its last HELLO. While it's present, decrypted
 text goes to the agent instead of being typed, and Device Status reports mode `1`.
 
 The dongle decrypts before handing text to the agent: setting the clipboard needs the

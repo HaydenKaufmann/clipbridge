@@ -11,6 +11,10 @@
 #define CB_ATT_ERR_QUEUE_FULL        0x85
 #define CB_ATT_ERR_PAIRING_NOT_OPEN  0x86
 #define CB_ATT_ERR_PAIRING_SEQUENCE  0x87
+#define CB_ATT_ERR_NEEDS_AGENT       0x88  /* content type can't be typed */
+#define CB_ATT_ERR_TOO_LONG_TO_TYPE  0x89
+#define CB_ATT_ERR_TOO_LARGE         0x8A
+#define CB_ATT_ERR_TRANSFER_FAILED   0x8B  /* missing/out-of-order chunks or unknown transfer */
 
 /* Pairing Status characteristic: [state][fingerprint 8] */
 typedef enum {
@@ -29,3 +33,33 @@ typedef enum {
 #define CB_KX_NONCE       0x02  /* write: [0x02][Na 16]        read: [0x02][Nd 16] */
 
 #define CB_KX_MAX_LEN     65
+
+/*
+ * Clipboard Write frames, by first byte:
+ *   0x02  a complete encrypted message (write with response)
+ *   0xC0  chunk of a large transfer: [0xC0][id u16][offset u32][bytes] (write without response)
+ */
+#define CB_FRAME_MESSAGE  0x02
+#define CB_FRAME_CHUNK    0xC0
+#define CB_CHUNK_HEADER_LEN 7
+
+/*
+ * Transfer Control (0x0002). All integers big-endian.
+ *   write  [0x01][id u16][total u32]  START
+ *   write  [0x03][id u16]             END: reassemble, decrypt, deliver
+ *   write  [0x04][id u16]             CANCEL
+ *   write  [0x05]                     PING -> notify [0xAC][0x05]
+ *   notify [0x81][id u16][status]     START result (0 or CB_ATT_ERR_*)
+ *   notify [0x82][id u16][received u32]  progress
+ *   notify [0x83][id u16][status]     END result
+ */
+#define CB_CTRL_START     0x01
+#define CB_CTRL_END       0x03
+#define CB_CTRL_CANCEL    0x04
+#define CB_CTRL_PING      0x05
+#define CB_CTRL_STARTED   0x81
+#define CB_CTRL_PROGRESS  0x82
+#define CB_CTRL_RESULT    0x83
+
+/* Payload inside the encryption: [mime length][mime][data] */
+#define CB_MIME_MAX       63

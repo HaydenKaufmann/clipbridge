@@ -11,6 +11,7 @@
   "session_key": "8a8bcf9550d7c6d4722fb019024b65612b4b8bc8b2b3e5465ced124757d9fcb7",
   "app_fingerprint": "f35e5616160a30bf",
   "counter": 7,
-  "plaintext": "hello, ClipBridge",
-  "message": "01000000000000000740ffd79121e49bcca26478266d282f0357b0a8dfe7af0dc1a1ef1b5eedb34cd07d"
+  "mime": "text/plain",
+  "content": "hello, ClipBridge",
+  "message": "02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e4852904202370df2604de"
 }

@@ -92,6 +92,7 @@ dependencies = [
  "anyhow",
  "arboard",
  "base64",
+ "image",
  "serialport",
 ]
 
@@ -211,6 +212,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

@@ -56,6 +56,24 @@ static cb_ble_callbacks_t s_cb;
 
 static void start_advertising(void);
 
+/* Ask for a fast link: big packets, 2M PHY, short connection interval. All
+   best-effort; the phone has the final say. */
+static void request_fast_link(uint16_t conn)
+{
+    ble_hs_hci_util_set_data_len(conn, 251, 2120);
+    ble_gap_set_prefered_le_phy(conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, 0);
+    const struct ble_gap_upd_params params = {
+        .itvl_min = 12,              /* 15 ms (1.25 ms units), iOS minimum */
+        .itvl_max = 24,              /* 30 ms */
+        .latency = 0,
+        .supervision_timeout = 400,  /* 4 s (10 ms units) */
+    };
+    int rc = ble_gap_update_params(conn, &params);
+    if (rc != 0) {
+        ESP_LOGW(TAG, "conn param update rc=%d", rc);
+    }
+}
+
 static int read_write_flat(struct ble_gatt_access_ctxt *ctxt, uint8_t *buf, uint16_t *len)
 {
     uint16_t om_len = OS_MBUF_PKTLEN(ctxt->om);
@@ -143,8 +161,9 @@ static const struct ble_gatt_svc_def s_gatt_svcs[] = {
             {
                 .uuid = &s_clip_uuid.u,
                 .access_cb = gatt_access,
-                /* With-response only: the app needs the error code back. */
-                .flags = BLE_GATT_CHR_F_WRITE,
+                /* Whole messages use write-with-response to get error codes back;
+                   transfer chunks use write-without-response for throughput. */
+                .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
             },
             {
                 .uuid = &s_control_uuid.u,
@@ -246,6 +265,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         if (event->connect.status == 0) {
             s_conn_handle = event->connect.conn_handle;
             ESP_LOGI(TAG, "connected, handle=%d", s_conn_handle);
+            request_fast_link(s_conn_handle);
         } else {
             ESP_LOGW(TAG, "connect failed status=%d", event->connect.status);
             start_advertising();
@@ -259,6 +279,9 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         s_status_subscribed = false;
         s_nonce_subscribed = false;
         s_pair_subscribed = false;
+        if (s_cb.on_disconnect) {
+            s_cb.on_disconnect();
+        }
         start_advertising();
         break;
 
@@ -279,6 +302,14 @@ static int gap_event(struct ble_gap_event *event, void *arg)
             s_pair_subscribed = on;
         }
         ESP_LOGI(TAG, "subscribe handle=%d notify=%d", h, on);
+        break;
+    }
+
+    case BLE_GAP_EVENT_CONN_UPDATE: {
+        struct ble_gap_conn_desc desc;
+        if (ble_gap_conn_find(event->conn_update.conn_handle, &desc) == 0) {
+            ESP_LOGI(TAG, "conn interval %.2f ms", desc.conn_itvl * 1.25);
+        }
         break;
     }
 

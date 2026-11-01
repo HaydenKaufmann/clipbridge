@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pasteboard/pasteboard.dart';
 
 import '../ble/clipbridge_device.dart';
 import '../history/clip_entry.dart';
+import '../media/image_prep.dart';
 import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
 import '../widgets/pairing_flow.dart';
@@ -33,7 +35,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   String _errorText(Object e) => switch (e) {
-        ArgumentError(:final message) => '$message. Long text arrives in a later update.',
+        ArgumentError(:final message) => '$message',
         StateError() => 'Not connected to a paired dongle. Saved to history.',
         ClipBridgeWriteException(:final message) => message,
         _ => '$e',
@@ -55,11 +57,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _sendClipboard() async {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
-    if (text.isEmpty) {
-      _snack('Your phone\'s clipboard is empty. Copy some text first.');
+    if (text.isNotEmpty) {
+      await _send(text);
       return;
     }
-    await _send(text);
+    final image = await Pasteboard.image;
+    if (image == null || image.isEmpty) {
+      _snack('Your phone\'s clipboard is empty. Copy some text or an image first.');
+      return;
+    }
+    await _sendImage(image);
+  }
+
+  /// Images aren't kept in history; they go straight to the computer.
+  Future<void> _sendImage(Uint8List encoded) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      final prepared = await prepareImage(encoded);
+      await ref.read(dongleProvider.notifier).sendPayload(prepared.mime, prepared.bytes);
+      _snack('Image (${prepared.width}×${prepared.height}) copied to your computer\'s clipboard');
+    } catch (e) {
+      _snack(_errorText(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _compose() async {
@@ -170,6 +192,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: Column(
         children: [
           _ConnectionBanner(state: dongle),
+          if (dongle.progress != null)
+            LinearProgressIndicator(value: dongle.progress! > 0 ? dongle.progress : null),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: SearchBar(
@@ -220,7 +244,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ? const SizedBox(
                         width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.content_paste_go),
-                label: const Text('Send clipboard'),
+                label: Text(dongle.progress != null && dongle.progress! < 1
+                    ? 'Sending ${(dongle.progress! * 100).round()}%'
+                    : 'Send clipboard'),
               ),
             ),
             const SizedBox(width: 8),
@@ -299,8 +325,8 @@ class _EmptyHistory extends StatelessWidget {
         child: Text(
           searching
               ? 'Nothing matches.'
-              : 'Copy text on your phone, then tap Send clipboard.\n'
-                  'Everything you send shows up here.',
+              : 'Copy text or an image on your phone, then tap Send clipboard.\n'
+                  'Text you send shows up here.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Theme.of(context).colorScheme.outline),
         ),

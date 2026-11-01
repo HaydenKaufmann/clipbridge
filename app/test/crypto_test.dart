@@ -37,8 +37,9 @@ void main() {
     final key = await ClipBridgeCrypto.sessionKey(b('shared'), b('dev_pub'), b('app_pub'));
     expect(_toHex(await key.extractBytes()), v['session_key']);
 
-    final msg = await ClipBridgeCrypto.encrypt(
-        SecretKey(b('session_key')), v['counter'] as int, utf8.encode(v['plaintext'] as String));
+    final payload = ClipBridgeCrypto.encodePayload(
+        v['mime'] as String, utf8.encode(v['content'] as String));
+    final msg = await ClipBridgeCrypto.encrypt(SecretKey(b('session_key')), v['counter'] as int, payload);
     expect(_toHex(msg), v['message']);
   });
 }

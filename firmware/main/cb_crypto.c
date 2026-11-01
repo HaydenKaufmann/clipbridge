@@ -17,7 +17,7 @@ static const char COMMIT_LABEL[] = "ClipBridge commit v1";
 static const char CODE_LABEL[]   = "ClipBridge pair v1";
 static const char SESSION_SALT[] = "ClipBridge session v1";
 
-#define MSG_VERSION 1
+#define MSG_VERSION 2
 static const uint8_t NONCE_PREFIX_APP_TO_DEV[4] = { 0, 0, 0, 1 };
 
 /* ---------- Helpers ---------- */
@@ -238,7 +238,7 @@ static void hex(const char *s, uint8_t *out, size_t len)
 bool cbc_selftest(void)
 {
     uint8_t dev_priv[32], app_priv[32], dev_pub[32], app_pub[32], nd[16], na[16];
-    uint8_t exp_shared[32], exp_commit[32], exp_key[32], exp_fp[8], msg[42];
+    uint8_t exp_shared[32], exp_commit[32], exp_key[32], exp_fp[8], msg[53];
     hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a", dev_priv, 32);
     hex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb", app_priv, 32);
     hex("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742", exp_shared, 32);
@@ -247,7 +247,7 @@ bool cbc_selftest(void)
     hex("83cbd9e6a44954582411db5ea2fd7b6bc326a9606a75b4ee9af04c4b1441bcfe", exp_commit, 32);
     hex("8a8bcf9550d7c6d4722fb019024b65612b4b8bc8b2b3e5465ced124757d9fcb7", exp_key, 32);
     hex("f35e5616160a30bf", exp_fp, 8);
-    hex("01000000000000000740ffd79121e49bcca26478266d282f0357b0a8dfe7af0dc1a1ef1b5eedb34cd07d",
+    hex("02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e4852904202370df2604de",
         msg, sizeof(msg));
 
     uint8_t exp_dev_pub[32], exp_app_pub[32];
@@ -270,7 +270,8 @@ bool cbc_selftest(void)
     size_t pt_len = 0;
     uint64_t counter = 0;
     CHECK(cbc_decrypt(key, msg, sizeof(msg), pt, &pt_len, &counter) == CBC_OK, "decrypt");
-    CHECK(counter == 7 && pt_len == 17 && memcmp(pt, "hello, ClipBridge", 17) == 0, "plaintext");
+    CHECK(counter == 7 && pt_len == 28 && memcmp(pt, "\x0atext/plainhello, ClipBridge", 28) == 0,
+          "plaintext");
 
     msg[sizeof(msg) - 1] ^= 1;
     CHECK(cbc_decrypt(key, msg, sizeof(msg), pt, &pt_len, &counter) == CBC_ERR_AUTH, "tamper detect");

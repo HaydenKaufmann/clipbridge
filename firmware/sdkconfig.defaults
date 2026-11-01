@@ -30,3 +30,11 @@ CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=n
 CONFIG_MBEDTLS_HKDF_C=y
 CONFIG_MBEDTLS_ECP_DP_CURVE25519_ENABLED=y
 CONFIG_MBEDTLS_GCM_C=y
+
+# Phase 7: 8 MB octal PSRAM on the XIAO ESP32-S3 holds large transfers.
+# CAPS_ALLOC: only explicit heap_caps_malloc(MALLOC_CAP_SPIRAM) uses it, so
+# BLE and other internal allocations stay in fast internal RAM.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_CAPS_ALLOC=y

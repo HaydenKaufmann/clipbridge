@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ class DongleState {
   final PairingStatus? pairing;
   final bool checkingPairing;
   final bool paired; // session key active: sends are encrypted to this dongle
+  final double? progress; // 0..1 while a send is in flight
   final List<String> log;
 
   const DongleState({
@@ -29,6 +31,7 @@ class DongleState {
     this.pairing,
     this.checkingPairing = false,
     this.paired = false,
+    this.progress,
     this.log = const [],
   });
 
@@ -47,6 +50,8 @@ class DongleState {
     PairingStatus? pairing,
     bool? checkingPairing,
     bool? paired,
+    double? progress,
+    bool clearProgress = false,
     List<String>? log,
   }) =>
       DongleState(
@@ -56,6 +61,7 @@ class DongleState {
         pairing: clearDevice ? null : (pairing ?? this.pairing),
         checkingPairing: checkingPairing ?? this.checkingPairing,
         paired: clearDevice ? false : (paired ?? this.paired),
+        progress: clearProgress ? null : (progress ?? this.progress),
         log: log ?? this.log,
       );
 }
@@ -187,8 +193,9 @@ class DongleController extends Notifier<DongleState> {
       if (ref.mounted) state = state.copyWith(status: s);
     }));
     _deviceSubs.add(cb.pairingUpdates.listen(_onPairingUpdate));
-    _deviceSubs.add(cb.controlNotifications.listen((v) => _log(
-        'Control notify: ${v.map((b) => b.toRadixString(16).padLeft(2, '0')).join(' ')}')));
+    _deviceSubs.add(cb.controlNotifications
+        .where((v) => v.isNotEmpty && v[0] == 0xAC) // ping replies; transfer events are noisy
+        .listen((v) => _log('Ping reply')));
     cb.readStatus().then((s) {
       if (ref.mounted && state.device == cb) state = state.copyWith(status: s);
     }).catchError((Object e) => _log('Status read failed: $e'));
@@ -281,15 +288,28 @@ class DongleController extends Notifier<DongleState> {
 
   // ---------- Sending ----------
 
-  Future<void> send(String text) async {
+  Future<void> send(String text) => sendPayload('text/plain', utf8.encode(text));
+
+  Future<void> sendPayload(String mime, List<int> data) async {
     final cb = state.device;
     if (cb == null || !state.paired) throw StateError('Not connected to a paired dongle.');
-    await cb.sendText(text);
-    _log('Sent ${text.length} characters (encrypted)');
+    final watch = Stopwatch()..start();
+    state = state.copyWith(progress: 0);
+    try {
+      await cb.sendPayload(mime, data, onProgress: (p) {
+        if (ref.mounted) state = state.copyWith(progress: p);
+      });
+    } finally {
+      if (ref.mounted) state = state.copyWith(clearProgress: true);
+    }
+    final kb = data.length / 1024;
+    final secs = watch.elapsedMilliseconds / 1000;
+    _log('Sent $mime, ${kb.toStringAsFixed(1)} KB in ${secs.toStringAsFixed(1)} s'
+        '${kb > 8 ? ' (${(kb / secs).toStringAsFixed(0)} KB/s)' : ''}');
   }
 
   Future<void> ping() async {
-    await state.device?.sendControl([0x05]);
-    _log('Control write: 05');
+    await state.device?.ping();
+    _log('Ping sent');
   }
 }

@@ -18,8 +18,7 @@ static const char *TAG = "agent";
 #define PRESENCE_MS       5000
 #define RX_BUFFER_SIZE    1024
 #define MAX_LINE          128   /* agent -> dongle lines are short */
-#define MAX_CLIP_BYTES    512
-#define CLIP_LINE_SIZE    (64 + 4 * ((MAX_CLIP_BYTES + 2) / 3) + 2)
+#define CLIP_SLICE        768   /* bytes encoded per base64 step; multiple of 3 */
 
 static StreamBufferHandle_t s_rx;
 static agent_presence_cb_t s_on_presence;
@@ -48,30 +47,39 @@ static void write_line(const char *line, size_t len)
 
 bool agent_link_send_clip(const char *mime, const uint8_t *data, size_t len)
 {
-    if (!s_present || len > MAX_CLIP_BYTES) {
+    if (!s_present) {
         return false;
     }
-    static char line[CLIP_LINE_SIZE];
+    /* Encode in slices that are a multiple of 3 bytes, so there's no padding mid-line. */
+    static char b64[4 * (CLIP_SLICE / 3) + 1];
 
     xSemaphoreTake(s_send_lock, portMAX_DELAY);
     uint32_t id = s_next_id++;
-    int n = snprintf(line, sizeof(line), PREFIX "CLIP %lu %s ", (unsigned long)id, mime);
-    size_t b64_len = 0;
-    int rc = mbedtls_base64_encode((unsigned char *)line + n, sizeof(line) - n - 1,
-                                   &b64_len, data, len);
-    if (rc == 0) {
-        n += b64_len;
-        line[n++] = '\n';
-        write_line(line, n);
+    bool ok = true;
+
+    /* Hold stdout for the whole line so log output can't land in the middle of it. */
+    flockfile(stdout);
+    fprintf(stdout, PREFIX "CLIP %lu %s ", (unsigned long)id, mime);
+    for (size_t off = 0; off < len && ok; off += CLIP_SLICE) {
+        size_t n = len - off < CLIP_SLICE ? len - off : CLIP_SLICE;
+        size_t olen = 0;
+        ok = mbedtls_base64_encode((unsigned char *)b64, sizeof(b64), &olen, data + off, n) == 0;
+        if (ok) {
+            fwrite(b64, 1, olen, stdout);
+        }
     }
-    memset(line, 0, sizeof(line));
+    fputc('\n', stdout);
+    fflush(stdout);
+    funlockfile(stdout);
+
+    memset(b64, 0, sizeof(b64));
     xSemaphoreGive(s_send_lock);
 
-    if (rc != 0) {
+    if (!ok) {
         ESP_LOGE(TAG, "base64 encode failed");
         return false;
     }
-    ESP_LOGI(TAG, "sent clip %lu (%u bytes) to agent", (unsigned long)id, (unsigned)len);
+    ESP_LOGI(TAG, "sent clip %lu (%s, %u bytes) to agent", (unsigned long)id, mime, (unsigned)len);
     return true;
 }
 

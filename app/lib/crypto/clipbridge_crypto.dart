@@ -17,7 +17,8 @@ class ClipBridgeCrypto {
   static final _commitLabel = utf8.encode('ClipBridge commit v1');
   static final _codeLabel = utf8.encode('ClipBridge pair v1');
   static final _sessionSalt = utf8.encode('ClipBridge session v1');
-  static const _messageVersion = 1;
+  static const _messageVersion = 2;
+  static const maxMimeLength = 63;
   static const _noncePrefixAppToDevice = [0, 0, 0, 1];
 
   static final _x25519 = X25519();
@@ -74,7 +75,14 @@ class ClipBridgeCrypto {
   static Future<Uint8List> fingerprint(List<int> publicKey) async =>
       (await _sha([publicKey])).sublist(0, fingerprintLength);
 
-  /// `[0x01][counter u64 BE] ‖ ciphertext ‖ tag`, header used as AAD.
+  /// Plaintext inside the encryption: `[mime length][mime][data]`.
+  static Uint8List encodePayload(String mime, List<int> data) {
+    final m = utf8.encode(mime);
+    if (m.isEmpty || m.length > maxMimeLength) throw ArgumentError('bad content type $mime');
+    return Uint8List.fromList([m.length, ...m, ...data]);
+  }
+
+  /// `[0x02][counter u64 BE] ‖ ciphertext ‖ tag`, header used as AAD.
   static Future<Uint8List> encrypt(SecretKey key, int counter, List<int> plaintext) async {
     final header = ByteData(headerLength)
       ..setUint8(0, _messageVersion)

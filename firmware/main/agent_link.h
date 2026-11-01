@@ -14,7 +14,8 @@
  *   dongle -> agent   #CB1 CLIP <id> <mime> <base64>  set the clipboard
  *   agent -> dongle   #CB1 ACK <id> | #CB1 NAK <id> <reason>
  *
- * The agent counts as present for 5 s after its last HELLO.
+ * The agent counts as present for 5 s after its last HELLO. CLIP lines can be
+ * megabytes long (images); they're streamed, not buffered.
  */
 
 typedef void (*agent_presence_cb_t)(bool present);

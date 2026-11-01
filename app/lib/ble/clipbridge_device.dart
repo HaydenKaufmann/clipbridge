@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
@@ -35,6 +36,9 @@ class DeviceStatus {
     3: 'not paired',
     4: 'decryption failed',
     5: 'replayed message',
+    6: 'needs agent',
+    7: 'too long to type',
+    8: 'transfer failed',
   };
 
   String get errorName => _errorNames[error] ?? 'error $error';
@@ -81,6 +85,10 @@ class ClipBridgeWriteException implements Exception {
   static const queueFull = 0x85;
   static const pairingNotOpen = 0x86;
   static const pairingSequence = 0x87;
+  static const needsAgent = 0x88;
+  static const tooLongToType = 0x89;
+  static const tooLarge = 0x8A;
+  static const transferFailed = 0x8B;
 
   static const _messages = {
     notPaired: 'The dongle isn\'t paired with this phone.',
@@ -91,7 +99,15 @@ class ClipBridgeWriteException implements Exception {
     queueFull: 'The dongle is still typing. Try again in a moment.',
     pairingNotOpen: 'Hold the dongle\'s BOOT button for 2 seconds until the light blinks, then try again.',
     pairingSequence: 'Pairing got out of step. Start again.',
+    needsAgent: 'Images need the ClipBridge agent running on your computer.',
+    tooLongToType: 'That\'s too long to type. Run the ClipBridge agent on your computer to send it.',
+    tooLarge: 'That\'s too large for the dongle (4 MB max).',
+    transferFailed: 'The transfer was interrupted. Try again.',
   };
+
+  /// For codes that arrive in a Transfer Control notification rather than a failed write.
+  factory ClipBridgeWriteException.code(int code) =>
+      ClipBridgeWriteException(code, _messages[code] ?? 'The dongle reported error 0x${code.toRadixString(16)}.');
 
   factory ClipBridgeWriteException.from(Object e) {
     final code = e is FlutterBluePlusException ? e.code : null;
@@ -104,9 +120,16 @@ class ClipBridgeWriteException implements Exception {
 
 /// Wraps a connected ClipBridge dongle and its characteristics.
 class ClipBridgeDevice {
-  /// Firmware rejects single writes larger than this (CB_MAX_WRITE).
+  /// Firmware rejects single writes larger than this (CB_MAX_WRITE); bigger
+  /// messages go as a chunked transfer.
   static const maxWrite = 512;
-  static const maxPlaintext = maxWrite - ClipBridgeCrypto.messageOverhead;
+  /// Firmware's PSRAM transfer limit (TRANSFER_MAX_BYTES).
+  static const maxTransfer = 4 * 1024 * 1024;
+
+  static const _frameChunk = 0xC0;
+  static const _chunkHeader = 7;
+  static const _ctrlStart = 0x01, _ctrlEnd = 0x03, _ctrlCancel = 0x04, _ctrlPing = 0x05;
+  static const _ctrlStarted = 0x81, _ctrlResult = 0x83;
 
   final BluetoothDevice device;
   late final BluetoothCharacteristic _clipboard;
@@ -207,34 +230,98 @@ class ClipBridgeDevice {
 
   void endSession() => _sessionKey = null;
 
-  /// Encrypts and sends plain UTF-8 text.
-  Future<void> sendText(String text) async {
+  Future<void> sendText(String text, {void Function(double)? onProgress}) =>
+      sendPayload('text/plain', utf8.encode(text), onProgress: onProgress);
+
+  /// Encrypts and sends content of any type. Small messages go in one write;
+  /// larger ones as a chunked transfer, reporting progress from 0 to 1.
+  Future<void> sendPayload(String mime, List<int> data,
+      {void Function(double)? onProgress}) async {
     final key = _sessionKey;
     if (key == null) throw StateError('not paired');
-    final bytes = utf8.encode(text);
-    if (bytes.length > maxPlaintext) {
-      throw ArgumentError('${bytes.length} bytes exceeds the $maxPlaintext-byte limit');
+    final plaintext = ClipBridgeCrypto.encodePayload(mime, data);
+    if (plaintext.length + ClipBridgeCrypto.messageOverhead > maxTransfer) {
+      throw ClipBridgeWriteException.code(ClipBridgeWriteException.tooLarge);
     }
     try {
-      await _writeEncrypted(key, bytes);
+      await _sendMessage(key, plaintext, onProgress);
     } on ClipBridgeWriteException catch (e) {
       // Another phone or an earlier session may have moved the counter on; resync once.
       if (e.code != ClipBridgeWriteException.replay) rethrow;
       _nextCounter = await readCounter() + 1;
-      await _writeEncrypted(key, bytes);
+      await _sendMessage(key, plaintext, onProgress);
     }
   }
 
-  Future<void> _writeEncrypted(SecretKey key, List<int> bytes) async {
-    final msg = await ClipBridgeCrypto.encrypt(key, _nextCounter++, bytes);
+  Future<void> _sendMessage(
+      SecretKey key, List<int> plaintext, void Function(double)? onProgress) async {
+    final msg = await ClipBridgeCrypto.encrypt(key, _nextCounter++, plaintext);
+    if (msg.length <= maxWrite) {
+      try {
+        await _clipboard.write(msg, allowLongWrite: msg.length > mtu - 3);
+      } catch (e) {
+        throw ClipBridgeWriteException.from(e);
+      }
+      onProgress?.call(1);
+    } else {
+      await _sendChunked(msg, onProgress);
+    }
+  }
+
+  /// START, chunks (write-without-response), END; see docs/protocol.md.
+  Future<void> _sendChunked(Uint8List msg, void Function(double)? onProgress) async {
+    final id = Random().nextInt(0x10000);
+    final idBytes = [id >> 8, id & 0xff];
+    Future<int> statusFor(int op, Duration timeout) => _control.onValueReceived
+        .where((v) => v.length >= 4 && v[0] == op && v[1] == idBytes[0] && v[2] == idBytes[1])
+        .map((v) => v[3])
+        .first
+        .timeout(timeout);
+
     try {
-      await _clipboard.write(msg, allowLongWrite: msg.length > mtu - 3);
+      // Listen before writing so a fast reply isn't missed.
+      final started = statusFor(_ctrlStarted, const Duration(seconds: 5));
+      final total = ByteData(4)..setUint32(0, msg.length);
+      await _control.write([_ctrlStart, ...idBytes, ...total.buffer.asUint8List()]);
+      final startStatus = await started;
+      if (startStatus != 0) throw ClipBridgeWriteException.code(startStatus);
+
+      final chunk = mtu - 3 - _chunkHeader;
+      for (var off = 0; off < msg.length; off += chunk) {
+        final end = min(off + chunk, msg.length);
+        final offset = ByteData(4)..setUint32(0, off);
+        await _clipboard.write(
+          [_frameChunk, ...idBytes, ...offset.buffer.asUint8List(), ...msg.sublist(off, end)],
+          withoutResponse: true,
+        );
+        onProgress?.call(end / msg.length);
+      }
+
+      // Decrypting and handing a few MB to the agent takes a few seconds.
+      final result = statusFor(_ctrlResult, const Duration(seconds: 60));
+      await _control.write([_ctrlEnd, ...idBytes]);
+      final status = await result;
+      if (status != 0) throw ClipBridgeWriteException.code(status);
+    } on TimeoutException {
+      await _cancel(idBytes);
+      throw ClipBridgeWriteException.code(ClipBridgeWriteException.transferFailed);
+    } on ClipBridgeWriteException {
+      rethrow;
     } catch (e) {
+      await _cancel(idBytes);
       throw ClipBridgeWriteException.from(e);
     }
   }
 
-  Future<void> sendControl(List<int> bytes) => _control.write(bytes);
+  Future<void> _cancel(List<int> idBytes) async {
+    try {
+      await _control.write([_ctrlCancel, ...idBytes]);
+    } catch (_) {
+      // Best effort: the dongle also drops the transfer on disconnect.
+    }
+  }
+
+  Future<void> ping() => _control.write([_ctrlPing]);
 
   Future<void> disconnect() => device.disconnect();
 }

@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 COMMIT_LABEL = b"ClipBridge commit v1"
 CODE_LABEL = b"ClipBridge pair v1"
 SESSION_SALT = b"ClipBridge session v1"
-MSG_VERSION = 1
+MSG_VERSION = 2
 NONCE_PREFIX_APP_TO_DEV = b"\x00\x00\x00\x01"
 
 
@@ -39,6 +39,13 @@ def session_key(own_priv, peer_pub, dev_pub, app_pub):
     return HKDF(hashes.SHA256(), 32, SESSION_SALT, dev_pub + app_pub).derive(shared), shared
 
 
+def encode_payload(mime: str, data: bytes) -> bytes:
+    """Plaintext inside the encryption: [mime length][mime][data]."""
+    m = mime.encode()
+    assert len(m) < 64
+    return bytes([len(m)]) + m + data
+
+
 def encrypt(key, counter, plaintext):
     header = bytes([MSG_VERSION]) + struct.pack(">Q", counter)
     nonce = NONCE_PREFIX_APP_TO_DEV + struct.pack(">Q", counter)
@@ -51,7 +58,8 @@ def main():
     nd = bytes(range(0x10, 0x20))
     na = bytes(range(0xA0, 0xB0))
     counter = 7
-    plaintext = b"hello, ClipBridge"
+    mime = "text/plain"
+    content = b"hello, ClipBridge"
 
     dev_priv = X25519PrivateKey.from_private_bytes(dev_priv_raw)
     app_priv = X25519PrivateKey.from_private_bytes(app_priv_raw)
@@ -74,8 +82,9 @@ def main():
         "session_key": key_dev.hex(),
         "app_fingerprint": hashlib.sha256(app_pub).digest()[:8].hex(),
         "counter": counter,
-        "plaintext": plaintext.decode(),
-        "message": encrypt(key_dev, counter, plaintext).hex(),
+        "mime": mime,
+        "content": content.decode(),
+        "message": encrypt(key_dev, counter, encode_payload(mime, content)).hex(),
     }
     print(json.dumps(v, indent=2))
 
