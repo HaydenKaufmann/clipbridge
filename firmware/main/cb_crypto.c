@@ -249,8 +249,7 @@ bool cbc_selftest(void)
     hex("83cbd9e6a44954582411db5ea2fd7b6bc326a9606a75b4ee9af04c4b1441bcfe", exp_commit, 32);
     hex("8a8bcf9550d7c6d4722fb019024b65612b4b8bc8b2b3e5465ced124757d9fcb7", exp_key, 32);
     hex("f35e5616160a30bf", exp_fp, 8);
-    hex("02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e48529"
-        "04202370df2604de",
+    hex("02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e4852904202370df2604de",
         msg, sizeof(msg));
 
     uint8_t exp_dev_pub[32], exp_app_pub[32];

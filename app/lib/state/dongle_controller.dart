@@ -75,8 +75,8 @@ class DongleController extends Notifier<DongleState> {
   static const _retryDelay = Duration(seconds: 3);
   static const _maxLog = 200;
 
-  final _deviceSubs = <StreamSubscription>[];
-  StreamSubscription? _adapterSub;
+  final _deviceSubs = <StreamSubscription<Object?>>[];
+  StreamSubscription<BluetoothAdapterState>? _adapterSub;
   Timer? _retry;
   bool _connecting = false;
 
@@ -89,17 +89,17 @@ class DongleController extends Notifier<DongleState> {
         if (state.connection == DongleConnection.bluetoothOff) {
           state = state.copyWith(connection: DongleConnection.searching);
         }
-        _connect();
+        unawaited(_connect());
       } else if (s == BluetoothAdapterState.off || s == BluetoothAdapterState.unauthorized) {
         _dropDevice();
         state = state.copyWith(connection: DongleConnection.bluetoothOff);
       }
     });
     ref.onDispose(() {
-      _adapterSub?.cancel();
+      unawaited(_adapterSub?.cancel());
       _retry?.cancel();
       _cancelDeviceSubs();
-      state.device?.disconnect();
+      unawaited(state.device?.disconnect());
     });
     return const DongleState();
   }
@@ -116,7 +116,7 @@ class DongleController extends Notifier<DongleState> {
   /// Retry immediately, e.g. from a "Try again" button.
   void reconnect() {
     _retry?.cancel();
-    _connect();
+    unawaited(_connect());
   }
 
   void _scheduleRetry() {
@@ -169,7 +169,7 @@ class DongleController extends Notifier<DongleState> {
       while (DateTime.now().isBefore(deadline) && FlutterBluePlus.isScanningNow) {
         if (found.any((r) => r.device.remoteId.str == lastId)) break;
         if (lastId == null && found.isNotEmpty) break;
-        await Future.delayed(const Duration(milliseconds: 250));
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       }
     } finally {
       await FlutterBluePlus.stopScan();
@@ -207,17 +207,19 @@ class DongleController extends Notifier<DongleState> {
           .where((v) => v.isNotEmpty && v[0] == 0xAC) // ping replies; transfer events are noisy
           .listen((v) => _log('Ping reply')),
     );
-    cb
-        .readStatus()
-        .then((s) {
-          if (ref.mounted && state.device == cb) state = state.copyWith(status: s);
-        })
-        .catchError((Object e) => _log('Status read failed: $e'));
+    unawaited(
+      cb
+          .readStatus()
+          .then((s) {
+            if (ref.mounted && state.device == cb) state = state.copyWith(status: s);
+          })
+          .catchError((Object e) => _log('Status read failed: $e')),
+    );
   }
 
   void _cancelDeviceSubs() {
     for (final s in _deviceSubs) {
-      s.cancel();
+      unawaited(s.cancel());
     }
     _deviceSubs.clear();
   }

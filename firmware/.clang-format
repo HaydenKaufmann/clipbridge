@@ -18,3 +18,4 @@ Cpp11BracedListStyle: false
 SortIncludes: Never
 ReflowComments: false
 SpaceBeforeParens: ControlStatements
+BreakStringLiterals: false

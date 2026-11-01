@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,7 +77,7 @@ class _RemoteScreenState extends ConsumerState<RemoteScreen> {
   }
 
   void _special(int keycode) {
-    HapticFeedback.selectionClick();
+    unawaited(HapticFeedback.selectionClick());
     _input.key(keycode, mods: _takeMods());
   }
 
@@ -215,7 +217,7 @@ class _TrackpadState extends State<_Trackpad> {
     if (_pointers.isNotEmpty || !widget.enabled) return;
     final quick = _gestureStart != null && DateTime.now().difference(_gestureStart!) < _tapMaxTime;
     if (quick && _travel < _tapMaxTravel) {
-      HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
       widget.input.click(_maxFingers >= 2 ? MouseButton.right : MouseButton.left);
     }
   }
@@ -258,7 +260,7 @@ class _MouseButtonState extends State<_MouseButton> {
   void _set(bool down) {
     if (down == _down) return;
     setState(() => _down = down);
-    if (down) HapticFeedback.lightImpact();
+    if (down) unawaited(HapticFeedback.lightImpact());
     widget.input.setButton(widget.button, down);
   }
 

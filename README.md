@@ -1,5 +1,7 @@
 # ClipBridge
 
+[![CI](https://github.com/HaydenKaufmann/clipbridge/actions/workflows/ci.yml/badge.svg)](https://github.com/HaydenKaufmann/clipbridge/actions/workflows/ci.yml)
+
 Send your phone's clipboard to any computer — and use your phone as its trackpad and
 keyboard — through a tiny USB dongle, end-to-end encrypted over Bluetooth LE.
 
@@ -80,7 +82,9 @@ More detail in [docs/architecture.md](docs/architecture.md).
 You need a [Seeed XIAO ESP32-S3](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)
 (with its antenna attached), an iPhone, and a Mac with Xcode, ESP-IDF 5.5, Flutter and Rust.
 The full walkthrough, including toolchain installation, is in
-**[docs/getting-started.md](docs/getting-started.md)**.
+**[docs/getting-started.md](docs/getting-started.md)**. Tagged
+[releases](https://github.com/HaydenKaufmann/clipbridge/releases) include prebuilt firmware
+and agent binaries for macOS, Linux and Windows.
 
 ```bash
 # 1. Firmware: build and flash the dongle
@@ -106,7 +110,7 @@ computer, press **BOOT** once more and tap **Codes match**.
 | [Architecture](docs/architecture.md) | Components, data flow, tasks and threads, design decisions |
 | [Protocol](docs/protocol.md) | Byte-level reference: GATT, pairing, messages, chunking, input ops, agent lines |
 | [Security](docs/security.md) | Threat model, what's protected and what isn't, crypto choices |
-| [Development](docs/development.md) | Tests, test vectors, debugging, extending the protocol |
+| [Development](docs/development.md) | CI, formatters and linters, tests, test vectors, releases, debugging, extending the protocol |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms and fixes |
 | [firmware/README.md](firmware/README.md) · [app/README.md](app/README.md) · [agent/README.md](agent/README.md) | Per-component guides and code maps |
 

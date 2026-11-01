@@ -15,9 +15,9 @@ void main() {
 
   test('recording the same text again moves it to the top instead of duplicating', () async {
     await repo.record('first');
-    await Future.delayed(const Duration(milliseconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     await repo.record('second');
-    await Future.delayed(const Duration(milliseconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     final again = await repo.record('first', sent: true);
 
     final all = await repo.list();
@@ -27,7 +27,7 @@ void main() {
 
   test('pinned entries come first', () async {
     final a = await repo.record('pin me');
-    await Future.delayed(const Duration(milliseconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 2));
     await repo.record('newer');
     await repo.setPinned(a.id, true);
 

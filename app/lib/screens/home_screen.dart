@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -132,8 +134,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  void _showActions(ClipEntry e) {
-    showModalBottomSheet<void>(
+  Future<void> _showActions(ClipEntry e) async {
+    await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -145,7 +147,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               title: const Text('Type on computer'),
               onTap: () {
                 Navigator.pop(ctx);
-                _send(e.text);
+                unawaited(_send(e.text));
               },
             ),
             ListTile(
@@ -153,7 +155,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               title: const Text('Copy to phone clipboard'),
               onTap: () {
                 Navigator.pop(ctx);
-                Clipboard.setData(ClipboardData(text: e.text));
+                unawaited(Clipboard.setData(ClipboardData(text: e.text)));
                 _snack('Copied');
               },
             ),
@@ -162,7 +164,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               title: Text(e.pinned ? 'Unpin' : 'Pin'),
               onTap: () {
                 Navigator.pop(ctx);
-                ref.read(historyProvider.notifier).setPinned(e, !e.pinned);
+                unawaited(ref.read(historyProvider.notifier).setPinned(e, !e.pinned));
               },
             ),
             ListTile(
@@ -170,7 +172,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               title: const Text('Delete'),
               onTap: () {
                 Navigator.pop(ctx);
-                _delete(e);
+                unawaited(_delete(e));
               },
             ),
           ],
@@ -193,13 +195,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             tooltip: 'Trackpad and keyboard',
             icon: const Icon(Icons.mouse),
             onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RemoteScreen())),
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const RemoteScreen())),
           ),
           IconButton(
             tooltip: 'Device details',
             icon: const Icon(Icons.usb),
             onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DeviceScreen())),
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const DeviceScreen())),
           ),
         ],
       ),
