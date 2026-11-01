@@ -12,6 +12,7 @@ class KeyStore {
   static const _storage = FlutterSecureStorage();
   static const _appPrivateKey = 'app_private_key';
   static const _pairedPrefix = 'paired_device:';
+  static const _lastDeviceId = 'last_device_id';
 
   SimpleKeyPair? _keyPair;
 
@@ -46,6 +47,11 @@ class KeyStore {
   Future<void> forget(List<int> devicePublicKey) async {
     await _storage.delete(key: await _slot(devicePublicKey));
   }
+
+  /// BLE id of the dongle used last, so the app reconnects to it first.
+  Future<String?> lastDeviceId() => _storage.read(key: _lastDeviceId);
+
+  Future<void> setLastDeviceId(String id) => _storage.write(key: _lastDeviceId, value: id);
 
   /// Session key for a paired dongle.
   Future<SecretKey> sessionKeyFor(List<int> devicePublicKey) async {
