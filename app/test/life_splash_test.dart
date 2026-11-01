@@ -35,31 +35,38 @@ void main() {
     expect(done(), 1, reason: 'skipping must not fire onDone again');
   });
 
-  testWidgets('the credit fades in as the logo forms', (tester) async {
+  test('the credit reveals left to right as the logo forms', () {
+    const early = Duration(milliseconds: 600); // still Game of Life
+    const mid = Duration(milliseconds: 1400); // partway through the sweep
+    final done = LifeSplash.creditFadeIn + LifeSplash.creditSweep + LifeSplash.creditBlockFade;
+
+    expect(LifeSplash.creditReveal(early, 0), 0);
+    expect(LifeSplash.creditReveal(early, 1), 0);
+    expect(LifeSplash.creditReveal(mid, 0), greaterThan(LifeSplash.creditReveal(mid, 1)));
+    expect(LifeSplash.creditReveal(mid, 0), greaterThan(0));
+    expect(LifeSplash.creditReveal(done, 0), 1);
+    expect(LifeSplash.creditReveal(done, 1), 1);
+    expect(done, lessThan(LifeSplash.total), reason: 'fully visible before the splash ends');
+  });
+
+  testWidgets('the credit is readable by VoiceOver', (tester) async {
+    final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       MaterialApp(
         home: LifeSplash(random: Random(1), credit: 'Hayden Kaufmann', onDone: () {}),
       ),
     );
-    double opacity() => tester
-        .widget<Opacity>(
-          find.ancestor(of: find.text('Hayden Kaufmann'), matching: find.byType(Opacity)),
-        )
-        .opacity;
-
-    expect(find.text('Hayden Kaufmann'), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 600)); // still Game of Life
-    expect(opacity(), 0);
-    await tester.pump(const Duration(milliseconds: 700)); // 1.3 s: fading in
-    expect(opacity(), inExclusiveRange(0, 1));
-    await tester.pump(const Duration(milliseconds: 600)); // 1.9 s: logo complete
-    expect(opacity(), 1);
+    expect(find.bySemanticsLabel('Hayden Kaufmann'), findsOneWidget);
+    await tester.pump(LifeSplash.total);
+    semantics.dispose();
   });
 
   testWidgets('no credit unless one is given', (tester) async {
+    final semantics = tester.ensureSemantics();
     await pumpSplash(tester);
+    expect(find.bySemanticsLabel('Hayden Kaufmann'), findsNothing);
     await tester.pump(LifeSplash.total);
-    expect(find.byType(Text), findsNothing);
+    semantics.dispose();
   });
 
   testWidgets('can be removed mid-animation without leaking its ticker', (tester) async {

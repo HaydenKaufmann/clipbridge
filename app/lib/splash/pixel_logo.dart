@@ -1,43 +1,22 @@
-/// "CLIP / BRIDGE" in a 5×7 pixel font: the shape the Game of Life settles into.
+import 'pixel_font.dart';
+
+/// "CLIP / BRIDGE" in the splash's pixel font: the shape the Game of Life settles into.
 class PixelLogo {
-  static const glyphWidth = 5;
-  static const glyphHeight = 7;
-  static const letterGap = 1;
   static const lineGap = 2;
   static const lines = ['CLIP', 'BRIDGE'];
 
-  static const _glyphs = <String, List<String>>{
-    'B': ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
-    'C': ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
-    'D': ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
-    'E': ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
-    'G': ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
-    'I': ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.'],
-    'L': ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
-    'P': ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
-    'R': ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
-  };
-
-  static int lineWidth(String line) => line.length * (glyphWidth + letterGap) - letterGap;
-
   /// Width and height of the logo in cells.
-  static int get width => lines.map(lineWidth).reduce((a, b) => a > b ? a : b);
-  static int get height => lines.length * (glyphHeight + lineGap) - lineGap;
+  static int get width => lines.map(PixelFont.width).reduce((a, b) => a > b ? a : b);
+  static int get height => lines.length * (PixelFont.glyphHeight + lineGap) - lineGap;
 
   /// The lit cells, as (x, y) in logo coordinates, each line centred.
   static List<(int, int)> cells() {
     final out = <(int, int)>[];
     for (var l = 0; l < lines.length; l++) {
-      final line = lines[l];
-      final x0 = (width - lineWidth(line)) ~/ 2;
-      final y0 = l * (glyphHeight + lineGap);
-      for (var c = 0; c < line.length; c++) {
-        final glyph = _glyphs[line[c]]!;
-        for (var y = 0; y < glyphHeight; y++) {
-          for (var x = 0; x < glyphWidth; x++) {
-            if (glyph[y][x] == '#') out.add((x0 + c * (glyphWidth + letterGap) + x, y0 + y));
-          }
-        }
+      final x0 = (width - PixelFont.width(lines[l])) ~/ 2;
+      final y0 = l * (PixelFont.glyphHeight + lineGap);
+      for (final (x, y) in PixelFont.cells(lines[l])) {
+        out.add((x0 + x, y0 + y));
       }
     }
     return out;

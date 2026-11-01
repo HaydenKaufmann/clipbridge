@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'life_grid.dart';
+import 'pixel_font.dart';
 import 'pixel_logo.dart';
 
 /// Launch animation: a Game of Life soup that a wave sweeps through,
@@ -15,7 +16,8 @@ class LifeSplash extends StatefulWidget {
   /// For tests: a fixed seed makes the animation deterministic.
   final Random? random;
 
-  /// A line at the bottom (e.g. the author's name) that fades in as the logo forms.
+  /// A line at the bottom (e.g. the author's name), drawn in the logo's pixel
+  /// font and revealed left to right as the logo forms. Letters and spaces only.
   final String? credit;
 
   const LifeSplash({super.key, required this.onDone, this.random, this.credit});
@@ -29,9 +31,22 @@ class LifeSplash extends StatefulWidget {
   static const total = Duration(milliseconds: 2100);
   static const generation = Duration(milliseconds: 85);
 
-  /// The credit starts appearing once the wave has drawn the middle of the logo.
+  /// The credit starts appearing once the wave has drawn the middle of the logo,
+  /// sweeping left to right; each block fades in over [creditBlockFade].
   static const creditFadeIn = Duration(milliseconds: 1200);
-  static const creditFadeLength = Duration(milliseconds: 400);
+  static const creditSweep = Duration(milliseconds: 350);
+  static const creditBlockFade = Duration(milliseconds: 200);
+
+  /// Credit blocks are this fraction of a logo cell.
+  static const creditScale = 0.42;
+
+  /// How visible a credit block is at time [t], 0 → 1, for a block at
+  /// [xFraction] (0 = left edge, 1 = right edge) of the credit.
+  static double creditReveal(Duration t, double xFraction) {
+    final start = creditFadeIn.inMicroseconds + xFraction * creditSweep.inMicroseconds;
+    final p = (t.inMicroseconds - start) / creditBlockFade.inMicroseconds;
+    return Curves.easeOut.transform(p.clamp(0.0, 1.0));
+  }
 
   @override
   State<LifeSplash> createState() => _LifeSplashState();
@@ -74,14 +89,6 @@ class _LifeSplashState extends State<LifeSplash> with SingleTickerProviderStateM
       }
     }
     _ticker.start();
-  }
-
-  /// 0 → 1 as the credit fades in, driven by the same clock as the cells.
-  double get _creditOpacity {
-    final t =
-        (_last - LifeSplash.creditFadeIn).inMicroseconds /
-        LifeSplash.creditFadeLength.inMicroseconds;
-    return Curves.easeOut.transform(t.clamp(0.0, 1.0));
   }
 
   void _finish() {
@@ -146,20 +153,21 @@ class _LifeSplashState extends State<LifeSplash> with SingleTickerProviderStateM
                   ),
                 ),
                 if (credit != null)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    // Clear of the home indicator.
-                    bottom: MediaQuery.paddingOf(context).bottom + 28,
-                    child: ValueListenableBuilder<int>(
-                      valueListenable: _frame,
-                      builder: (context, _, child) =>
-                          Opacity(opacity: _creditOpacity, child: child),
-                      child: Text(
-                        credit,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 2),
+                  Semantics(
+                    label: credit,
+                    child: CustomPaint(
+                      painter: _CreditPainter(
+                        text: credit,
+                        // Same blocks as the logo, smaller, and never wider than the screen.
+                        cell: min(
+                          cell * LifeSplash.creditScale,
+                          (constraints.maxWidth - 2 * cell) / PixelFont.width(credit),
+                        ),
+                        // Clear of the home indicator.
+                        bottom: constraints.maxHeight - MediaQuery.paddingOf(context).bottom - 28,
+                        color: scheme.onSurfaceVariant,
+                        elapsed: () => _last,
+                        repaint: _frame,
                       ),
                     ),
                   ),
@@ -208,4 +216,50 @@ class _LifePainter extends CustomPainter {
   @override
   bool shouldRepaint(_LifePainter old) =>
       old.color != color || old.cell != cell || old.grid != grid || old.top != top;
+}
+
+/// The credit line in the logo's pixel font, revealed left to right.
+class _CreditPainter extends CustomPainter {
+  final String text;
+  final double cell;
+  final double bottom; // y of the credit's baseline
+  final Color color;
+  final Duration Function() elapsed;
+  final List<(int, int)> _cells;
+  final int _width;
+
+  _CreditPainter({
+    required this.text,
+    required this.cell,
+    required this.bottom,
+    required this.color,
+    required this.elapsed,
+    required Listenable repaint,
+  }) : _cells = PixelFont.cells(text),
+       _width = PixelFont.width(text),
+       super(repaint: repaint);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = elapsed();
+    final left = (size.width - _width * cell) / 2;
+    final top = bottom - PixelFont.glyphHeight * cell;
+    final paint = Paint();
+    final inset = cell * 0.1;
+    final radius = Radius.circular(cell * 0.22);
+    for (final (x, y) in _cells) {
+      final b = LifeSplash.creditReveal(t, _width <= 1 ? 0 : x / (_width - 1));
+      if (b < 0.02) continue;
+      paint.color = color.withValues(alpha: color.a * b);
+      final px = left + x * cell, py = top + y * cell;
+      canvas.drawRRect(
+        RRect.fromLTRBR(px + inset, py + inset, px + cell - inset, py + cell - inset, radius),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CreditPainter old) =>
+      old.text != text || old.cell != cell || old.bottom != bottom || old.color != color;
 }

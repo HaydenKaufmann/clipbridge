@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:clipbridge/splash/life_grid.dart';
+import 'package:clipbridge/splash/pixel_font.dart';
 import 'package:clipbridge/splash/pixel_logo.dart';
 
 Set<(int, int)> liveCells(LifeGrid g) => {
@@ -86,6 +87,34 @@ void main() {
       // Centred to within a cell on both axes.
       expect((xs.reduce(min) - (cols - 1 - xs.reduce(max))).abs(), lessThanOrEqualTo(1));
       expect((ys.reduce(min) - (rows - 1 - ys.reduce(max))).abs(), lessThanOrEqualTo(1));
+    });
+  });
+
+  group('PixelFont', () {
+    test('has every letter of the logo and the credit', () {
+      expect(PixelFont.supports('CLIP BRIDGE'), isTrue);
+      expect(PixelFont.supports('Hayden Kaufmann'), isTrue);
+      expect(PixelFont.supports('Hayden2'), isFalse);
+    });
+
+    test('measures text: 5-wide letters, 3-wide spaces, 1-cell gaps', () {
+      expect(PixelFont.width('A'), 5);
+      expect(PixelFont.width('AB'), 11);
+      expect(PixelFont.width('A B'), 15);
+      expect(PixelFont.width('Hayden Kaufmann'), 87);
+      expect(PixelFont.width(''), 0);
+    });
+
+    test('every lit cell is inside the measured box', () {
+      const text = 'Hayden Kaufmann';
+      final cells = PixelFont.cells(text);
+      expect(cells, isNotEmpty);
+      for (final (x, y) in cells) {
+        expect(x, inInclusiveRange(0, PixelFont.width(text) - 1));
+        expect(y, inInclusiveRange(0, PixelFont.glyphHeight - 1));
+      }
+      // Case doesn't matter.
+      expect(PixelFont.cells('hayden kaufmann'), cells);
     });
   });
 }
