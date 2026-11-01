@@ -1,0 +1,243 @@
+import 'package:flutter/material.dart';
+
+import '../theme/cb_theme.dart';
+
+/// The Game of Life glider, the app's mark.
+class GliderMark extends StatelessWidget {
+  final double size;
+  final Color? color;
+
+  const GliderMark({super.key, this.size = 24, this.color});
+
+  static const cells = [(1, 0), (2, 1), (0, 2), (1, 2), (2, 2)];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? Theme.of(context).colorScheme.primary;
+    final cell = size / 3;
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          children: [
+            for (final (x, y) in cells)
+              Positioned(
+                left: x * cell,
+                top: y * cell,
+                child: Container(
+                  width: cell * 0.85,
+                  height: cell * 0.85,
+                  decoration: BoxDecoration(
+                    color: c,
+                    borderRadius: BorderRadius.circular(cell * 0.18),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A screen's title row: pixel title (optionally with the glider) and square buttons.
+class ScreenHeader extends StatelessWidget {
+  final String title;
+  final bool showMark;
+  final Widget? leading;
+  final List<Widget> actions;
+
+  const ScreenHeader({
+    super.key,
+    required this.title,
+    this.showMark = false,
+    this.leading,
+    this.actions = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      child: Row(
+        children: [
+          if (leading case final l?) ...[l, const SizedBox(width: 12)],
+          if (showMark) ...[const GliderMark(), const SizedBox(width: 10)],
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(title, style: CbType.pixel(20, scheme.onSurface)),
+            ),
+          ),
+          for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
+        ],
+      ),
+    );
+  }
+}
+
+/// A 44 × 44 bordered square button with a tooltip, for header actions.
+class SquareIconButton extends StatelessWidget {
+  final Widget child;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  const SquareIconButton({super.key, required this.child, required this.tooltip, this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: CbColors.card(scheme),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onPressed,
+            child: SizedBox.square(
+              dimension: 44,
+              child: Center(
+                child: IconTheme(
+                  data: IconThemeData(color: scheme.primary, size: 22),
+                  child: ExcludeSemantics(child: child),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The "?" button that opens a screen's help.
+class HelpButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const HelpButton({super.key, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => SquareIconButton(
+    tooltip: 'Help and tips',
+    onPressed: onPressed,
+    child: Text('?', style: CbType.pixel(18, Theme.of(context).colorScheme.primary)),
+  );
+}
+
+/// A small uppercase pixel label above a group.
+class SectionLabel extends StatelessWidget {
+  final String text;
+
+  const SectionLabel(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      text.toUpperCase(),
+      style: CbType.pixel(12, Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
+}
+
+/// The faint cell grid the mockups put behind screens.
+class CellBackground extends StatelessWidget {
+  final Widget child;
+  final double spacing;
+
+  const CellBackground({super.key, required this.child, this.spacing = 14});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return CustomPaint(
+      painter: _DotGridPainter(color: CbColors.grid(scheme), spacing: spacing),
+      child: child,
+    );
+  }
+}
+
+class _DotGridPainter extends CustomPainter {
+  final Color color;
+  final double spacing;
+
+  _DotGridPainter({required this.color, required this.spacing});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (var y = spacing / 2; y < size.height; y += spacing) {
+      for (var x = spacing / 2; x < size.width; x += spacing) {
+        canvas.drawCircle(Offset(x, y), 1.2, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotGridPainter old) => old.color != color || old.spacing != spacing;
+}
+
+/// Shows a screen's help: a few tips, and optionally a way to replay the walkthrough.
+Future<void> showHelpSheet(
+  BuildContext context, {
+  required String title,
+  required List<(IconData, String)> tips,
+  VoidCallback? onReplayWalkthrough,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) {
+      final scheme = Theme.of(ctx).colorScheme;
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const GliderMark(size: 18),
+                  const SizedBox(width: 10),
+                  Text(title, style: CbType.pixel(16, scheme.onSurface)),
+                ],
+              ),
+              const SizedBox(height: 16),
+              for (final (icon, tip) in tips)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(icon, size: 20, color: scheme.primary),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(tip, style: CbType.mono(13, scheme.onSurface))),
+                    ],
+                  ),
+                ),
+              if (onReplayWalkthrough != null) ...[
+                const SizedBox(height: 4),
+                OutlinedButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    onReplayWalkthrough();
+                  },
+                  child: const Text('replay getting started'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}

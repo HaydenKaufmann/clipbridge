@@ -1,11 +1,27 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'screens/home_screen.dart';
+import 'screens/app_shell.dart';
 import 'splash/splash_gate.dart';
+import 'theme/cb_theme.dart';
 
 void main() {
+  _registerFontLicenses();
   runApp(const ProviderScope(child: ClipBridgeApp()));
+}
+
+/// The bundled fonts are OFL; list them on the licences page.
+void _registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final (family, file) in [
+      ('Silkscreen', 'OFL-Silkscreen.txt'),
+      ('JetBrains Mono', 'OFL-JetBrainsMono.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([family], await rootBundle.loadString('assets/fonts/$file'));
+    }
+  });
 }
 
 class ClipBridgeApp extends StatelessWidget {
@@ -15,13 +31,9 @@ class ClipBridgeApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'ClipBridge',
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
-      home: const SplashGate(child: HomeScreen()),
+      theme: CbTheme.light(),
+      darkTheme: CbTheme.dark(),
+      home: const SplashGate(child: AppShell()),
     );
   }
 }
