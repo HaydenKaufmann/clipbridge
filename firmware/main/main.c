@@ -16,8 +16,8 @@ static const char *TAG = "main";
 
 static cb_status_t s_status = {
     .usb_state = CB_USB_DISCONNECTED,
-    .mode      = CB_MODE_HID,
-    .error     = CB_ERR_NONE,
+    .mode = CB_MODE_HID,
+    .error = CB_ERR_NONE,
 };
 
 static void set_error(cb_error_t err)
@@ -31,15 +31,15 @@ static void set_error(cb_error_t err)
 static cb_error_t status_error_for(int att_err)
 {
     switch (att_err) {
-    case CB_ATT_ERR_NOT_PAIRED:        return CB_ERR_NOT_PAIRED;
-    case CB_ATT_ERR_REPLAY:            return CB_ERR_REPLAY;
+    case CB_ATT_ERR_NOT_PAIRED: return CB_ERR_NOT_PAIRED;
+    case CB_ATT_ERR_REPLAY: return CB_ERR_REPLAY;
     case CB_ATT_ERR_USB_NOT_CONNECTED: return CB_ERR_USB_NOT_CONNECTED;
-    case CB_ATT_ERR_QUEUE_FULL:        return CB_ERR_QUEUE_FULL;
-    case CB_ATT_ERR_NEEDS_AGENT:       return CB_ERR_NEEDS_AGENT;
-    case CB_ATT_ERR_TOO_LONG_TO_TYPE:  return CB_ERR_TOO_LONG_TO_TYPE;
+    case CB_ATT_ERR_QUEUE_FULL: return CB_ERR_QUEUE_FULL;
+    case CB_ATT_ERR_NEEDS_AGENT: return CB_ERR_NEEDS_AGENT;
+    case CB_ATT_ERR_TOO_LONG_TO_TYPE: return CB_ERR_TOO_LONG_TO_TYPE;
     case CB_ATT_ERR_TOO_LARGE:
-    case CB_ATT_ERR_TRANSFER_FAILED:   return CB_ERR_TRANSFER_FAILED;
-    default:                           return CB_ERR_AUTH_FAILED;
+    case CB_ATT_ERR_TRANSFER_FAILED: return CB_ERR_TRANSFER_FAILED;
+    default: return CB_ERR_AUTH_FAILED;
     }
 }
 
@@ -107,7 +107,7 @@ static int route(const char *mime, const uint8_t *data, size_t len, bool *via_ag
  */
 static int deliver_message(uint8_t *msg, size_t len)
 {
-    uint8_t *plain = msg + CBC_HEADER_LEN;  /* GCM decrypts in place */
+    uint8_t *plain = msg + CBC_HEADER_LEN; /* GCM decrypts in place */
     size_t plain_len = 0;
     bool via_agent = false;
     char mime[CB_MIME_MAX + 1] = "";
@@ -209,10 +209,10 @@ static void on_console_open(void)
     if (s_crypto_ok) {
         pairing_get_status(ps);
     }
-    ESP_LOGI(TAG, "ClipBridge: crypto self-test %s, USB %s, agent %s, pairing state %d, "
+    ESP_LOGI(TAG,
+             "ClipBridge: crypto self-test %s, USB %s, agent %s, pairing state %d, "
              "app %02x%02x%02x%02x, counter %llu, PSRAM free %u KB",
-             s_crypto_ok ? "passed" : "FAILED",
-             usb_keyboard_mounted() ? "attached" : "detached",
+             s_crypto_ok ? "passed" : "FAILED", usb_keyboard_mounted() ? "attached" : "detached",
              agent_link_present() ? "present" : "absent", ps[0], ps[1], ps[2], ps[3], ps[4],
              s_crypto_ok ? (unsigned long long)pairing_counter() : 0ULL,
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
@@ -239,9 +239,9 @@ void app_main(void)
     }
 
     const pairing_callbacks_t pairing_cb = {
-        .on_status  = ble_clipboard_set_pairing_status,
+        .on_status = ble_clipboard_set_pairing_status,
         .on_counter = ble_clipboard_set_counter,
-        .show_code  = show_code,
+        .show_code = show_code,
     };
     pairing_init(&pairing_cb);
 
@@ -251,15 +251,15 @@ void app_main(void)
     ble_clipboard_set_counter(pairing_counter());
 
     const transfer_callbacks_t transfer_cb = {
-        .notify  = ble_clipboard_notify_control,
+        .notify = ble_clipboard_notify_control,
         .deliver = deliver_message,
     };
     transfer_init(&transfer_cb);
 
     const cb_ble_callbacks_t ble_cb = {
         .on_clipboard = on_clipboard,
-        .on_control   = on_control,
-        .on_key_read  = pairing_kx_read,
+        .on_control = on_control,
+        .on_key_read = pairing_kx_read,
         .on_key_write = pairing_kx_write,
         .on_disconnect = on_disconnect,
     };

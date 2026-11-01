@@ -14,11 +14,11 @@
 
 static const char *TAG = "agent";
 
-#define PREFIX            "#CB1 "
-#define PRESENCE_MS       5000
-#define RX_BUFFER_SIZE    1024
-#define MAX_LINE          128   /* agent -> dongle lines are short */
-#define CLIP_SLICE        768   /* bytes encoded per base64 step; multiple of 3 */
+#define PREFIX         "#CB1 "
+#define PRESENCE_MS    5000
+#define RX_BUFFER_SIZE 1024
+#define MAX_LINE       128 /* agent -> dongle lines are short */
+#define CLIP_SLICE     768 /* bytes encoded per base64 step; multiple of 3 */
 
 static StreamBufferHandle_t s_rx;
 static agent_presence_cb_t s_on_presence;
@@ -27,10 +27,7 @@ static volatile bool s_present;
 static uint32_t s_next_id = 1;
 static SemaphoreHandle_t s_send_lock;
 
-bool agent_link_present(void)
-{
-    return s_present;
-}
+bool agent_link_present(void) { return s_present; }
 
 void agent_link_rx(const uint8_t *data, size_t len)
 {
@@ -96,8 +93,8 @@ static void handle_line(char *line)
             ESP_LOGI(TAG, "agent connected (%s)", cmd[5] == ' ' ? cmd + 6 : "unknown version");
         }
         char reply[64];
-        int n = snprintf(reply, sizeof(reply), PREFIX "READY %s\n",
-                         esp_app_get_description()->version);
+        int n =
+            snprintf(reply, sizeof(reply), PREFIX "READY %s\n", esp_app_get_description()->version);
         write_line(reply, n);
     } else if (strncmp(cmd, "ACK ", 4) == 0) {
         ESP_LOGI(TAG, "agent set clipboard for clip %s", cmd + 4);
@@ -145,8 +142,8 @@ static void agent_task(void *arg)
             }
         }
 
-        bool fresh = s_last_hello != 0 &&
-                     xTaskGetTickCount() - s_last_hello < pdMS_TO_TICKS(PRESENCE_MS);
+        bool fresh =
+            s_last_hello != 0 && xTaskGetTickCount() - s_last_hello < pdMS_TO_TICKS(PRESENCE_MS);
         set_present(fresh);
     }
 }

@@ -33,7 +33,7 @@ class RemoteInput {
     if (_buttons != 0) {
       _buttons = 0;
       _buttonsChanged = true;
-      _flush();
+      unawaited(_flush());
     }
   }
 
@@ -87,11 +87,11 @@ class RemoteInput {
     if (now) {
       _timer?.cancel();
       _timer = null;
-      _flush();
+      unawaited(_flush());
     } else {
       _timer ??= Timer(frame, () {
         _timer = null;
-        _flush();
+        unawaited(_flush());
       });
     }
   }

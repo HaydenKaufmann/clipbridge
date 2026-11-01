@@ -16,8 +16,9 @@ class DeviceScreen extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Forget this dongle?'),
         content: const Text(
-            'This phone will stop sending to it until you pair again. '
-            'Your history stays.'),
+          'This phone will stop sending to it until you pair again. '
+          'Your history stays.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Forget')),
@@ -84,22 +85,29 @@ class DeviceScreen extends ConsumerWidget {
           ),
           Card(
             child: ListTile(
-              leading: Icon(s.paired ? Icons.lock : Icons.lock_open,
-                  color: s.paired ? Colors.green : Colors.orange),
+              leading: Icon(
+                s.paired ? Icons.lock : Icons.lock_open,
+                color: s.paired ? Colors.green : Colors.orange,
+              ),
               title: Text(s.paired ? 'Paired' : 'Not paired'),
-              subtitle: Text(s.paired
-                  ? 'Clipboard is end-to-end encrypted'
-                  : s.pairing?.state == PairState.windowOpen
-                      ? 'Pairing window is open'
-                      : 'Pair once to send encrypted text'),
+              subtitle: Text(
+                s.paired
+                    ? 'Clipboard is end-to-end encrypted'
+                    : s.pairing?.state == PairState.windowOpen
+                    ? 'Pairing window is open'
+                    : 'Pair once to send encrypted text',
+              ),
               trailing: s.paired
                   ? TextButton(
-                      onPressed: () => _confirmForget(context, ref), child: const Text('Forget'))
+                      onPressed: () => _confirmForget(context, ref),
+                      child: const Text('Forget'),
+                    )
                   : FilledButton(
                       onPressed: connected && !s.checkingPairing
                           ? () => runPairingFlow(context, ref)
                           : null,
-                      child: const Text('Pair')),
+                      child: const Text('Pair'),
+                    ),
             ),
           ),
           Card(

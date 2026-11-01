@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -41,9 +43,8 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
           children: [
             Text(
               '${code.substring(0, 3)} ${code.substring(3)}',
-              style: Theme.of(ctx).textTheme.displayMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+              style: Theme.of(ctx).textTheme.displayMedium
+                  ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
             ),
             const SizedBox(height: 16),
             const Text(
@@ -59,22 +60,29 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
       ),
     );
     if (match != true) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Pairing cancelled. The dongle gives up on its own after a minute.')));
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Pairing cancelled. The dongle gives up on its own after a minute.'),
+        ),
+      );
       return false;
     }
 
     if (!context.mounted) return false;
     // Keep a spinner up while waiting for the BOOT press.
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const AlertDialog(
-        content: Row(children: [
-          CircularProgressIndicator(),
-          SizedBox(width: 20),
-          Expanded(child: Text('Press BOOT once on the dongle…')),
-        ]),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const AlertDialog(
+          content: Row(
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(width: 20),
+              Expanded(child: Text('Press BOOT once on the dongle…')),
+            ],
+          ),
+        ),
       ),
     );
     try {

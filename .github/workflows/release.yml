@@ -1,0 +1,92 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the firmware and agent and publish a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # so the firmware version (git describe) is the tag
+      - uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.1
+          target: esp32s3
+          path: firmware
+      - name: Package
+        run: |
+          out=clipbridge-firmware-${GITHUB_REF_NAME}
+          mkdir -p "$out/bootloader" "$out/partition_table"
+          cp firmware/build/clipbridge.bin firmware/build/flash_args "$out/"
+          cp firmware/build/bootloader/bootloader.bin "$out/bootloader/"
+          cp firmware/build/partition_table/partition-table.bin "$out/partition_table/"
+          cat > "$out/FLASHING.txt" <<'EOF'
+          Flash a Seeed XIAO ESP32-S3 (hold BOOT while plugging in if it isn't
+          already in bootloader mode):
+
+            pip install esptool
+            esptool --chip esp32s3 -p <port> -b 115200 write_flash @flash_args
+
+          Run the command from this folder. See docs/getting-started.md.
+          EOF
+          zip -r "$out.zip" "$out"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: clipbridge-firmware-*.zip
+
+  agent:
+    strategy:
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Linux build deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev pkg-config
+      - name: Build
+        working-directory: agent
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          name=clipbridge-agent-${GITHUB_REF_NAME}-${{ matrix.target }}
+          dir=agent/target/${{ matrix.target }}/release
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a "$name.zip" "./$dir/clipbridge-agent.exe"
+          else
+            tar -czf "$name.tar.gz" -C "$dir" clipbridge-agent
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-${{ matrix.target }}
+          path: clipbridge-agent-*
+
+  publish:
+    needs: [firmware, agent]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: |
+            clipbridge-firmware-*.zip
+            clipbridge-agent-*

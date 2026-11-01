@@ -14,7 +14,7 @@
 static const char *TAG = "crypto";
 
 static const char COMMIT_LABEL[] = "ClipBridge commit v1";
-static const char CODE_LABEL[]   = "ClipBridge pair v1";
+static const char CODE_LABEL[] = "ClipBridge pair v1";
 static const char SESSION_SALT[] = "ClipBridge session v1";
 
 #define MSG_VERSION 2
@@ -28,10 +28,7 @@ static int rng(void *ctx, unsigned char *buf, size_t len)
     return 0;
 }
 
-void cbc_random(uint8_t *out, size_t len)
-{
-    esp_fill_random(out, len);
-}
+void cbc_random(uint8_t *out, size_t len) { esp_fill_random(out, len); }
 
 typedef struct {
     const void *data;
@@ -78,7 +75,8 @@ int cbc_x25519_public(const uint8_t priv[CBC_KEY_LEN], uint8_t pub[CBC_KEY_LEN])
     int rc = load_keypair(&kp, priv);
     if (rc == 0) {
         /* Montgomery curves ignore the format and write the raw 32-byte u-coordinate. */
-        rc = mbedtls_ecp_write_public_key(&kp, MBEDTLS_ECP_PF_UNCOMPRESSED, &olen, pub, CBC_KEY_LEN);
+        rc =
+            mbedtls_ecp_write_public_key(&kp, MBEDTLS_ECP_PF_UNCOMPRESSED, &olen, pub, CBC_KEY_LEN);
     }
     mbedtls_ecp_keypair_free(&kp);
     return (rc == 0 && olen == CBC_KEY_LEN) ? 0 : -1;
@@ -106,10 +104,14 @@ int cbc_x25519_shared(const uint8_t priv[CBC_KEY_LEN], const uint8_t peer_pub[CB
     mbedtls_ecp_point_init(&peer);
 
     int rc = mbedtls_ecp_read_key(MBEDTLS_ECP_DP_CURVE25519, &kp, priv, CBC_KEY_LEN);
-    if (rc == 0) rc = mbedtls_ecp_export(&kp, &grp, &d, &q);
-    if (rc == 0) rc = mbedtls_ecp_point_read_binary(&grp, &peer, peer_pub, CBC_KEY_LEN);
-    if (rc == 0) rc = mbedtls_ecdh_compute_shared(&grp, &z, &peer, &d, rng, NULL);
-    if (rc == 0) rc = mbedtls_mpi_write_binary_le(&z, shared, CBC_KEY_LEN);
+    if (rc == 0)
+        rc = mbedtls_ecp_export(&kp, &grp, &d, &q);
+    if (rc == 0)
+        rc = mbedtls_ecp_point_read_binary(&grp, &peer, peer_pub, CBC_KEY_LEN);
+    if (rc == 0)
+        rc = mbedtls_ecdh_compute_shared(&grp, &z, &peer, &d, rng, NULL);
+    if (rc == 0)
+        rc = mbedtls_mpi_write_binary_le(&z, shared, CBC_KEY_LEN);
 
     mbedtls_ecp_point_free(&peer);
     mbedtls_ecp_point_free(&q);
@@ -157,8 +159,8 @@ int cbc_session_key(const uint8_t shared[CBC_KEY_LEN], const uint8_t dev_pub[CBC
     memcpy(info, dev_pub, CBC_KEY_LEN);
     memcpy(info + CBC_KEY_LEN, app_pub, CBC_KEY_LEN);
     int rc = mbedtls_hkdf(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),
-                          (const uint8_t *)SESSION_SALT, sizeof(SESSION_SALT) - 1,
-                          shared, CBC_KEY_LEN, info, sizeof(info), key, CBC_KEY_LEN);
+                          (const uint8_t *)SESSION_SALT, sizeof(SESSION_SALT) - 1, shared,
+                          CBC_KEY_LEN, info, sizeof(info), key, CBC_KEY_LEN);
     return rc == 0 ? 0 : -1;
 }
 
@@ -180,8 +182,8 @@ cbc_err_t cbc_message_counter(const uint8_t *msg, size_t len, uint64_t *counter)
     return CBC_OK;
 }
 
-cbc_err_t cbc_decrypt(const uint8_t key[CBC_KEY_LEN], const uint8_t *msg, size_t len,
-                      uint8_t *out, size_t *out_len, uint64_t *counter)
+cbc_err_t cbc_decrypt(const uint8_t key[CBC_KEY_LEN], const uint8_t *msg, size_t len, uint8_t *out,
+                      size_t *out_len, uint64_t *counter)
 {
     cbc_err_t err = cbc_message_counter(msg, len, counter);
     if (err != CBC_OK) {
@@ -200,8 +202,8 @@ cbc_err_t cbc_decrypt(const uint8_t key[CBC_KEY_LEN], const uint8_t *msg, size_t
     mbedtls_gcm_init(&gcm);
     int rc = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, key, CBC_KEY_LEN * 8);
     if (rc == 0) {
-        rc = mbedtls_gcm_auth_decrypt(&gcm, ct_len, nonce, sizeof(nonce), msg, CBC_HEADER_LEN,
-                                      tag, CBC_TAG_LEN, ct, out);
+        rc = mbedtls_gcm_auth_decrypt(&gcm, ct_len, nonce, sizeof(nonce), msg, CBC_HEADER_LEN, tag,
+                                      CBC_TAG_LEN, ct, out);
     }
     mbedtls_gcm_free(&gcm);
 
@@ -227,12 +229,12 @@ static void hex(const char *s, uint8_t *out, size_t len)
     }
 }
 
-#define CHECK(cond, what)                              \
-    do {                                               \
-        if (!(cond)) {                                 \
+#define CHECK(cond, what)                                \
+    do {                                                 \
+        if (!(cond)) {                                   \
             ESP_LOGE(TAG, "self-test failed: %s", what); \
-            return false;                              \
-        }                                              \
+            return false;                                \
+        }                                                \
     } while (0)
 
 bool cbc_selftest(void)
@@ -254,15 +256,19 @@ bool cbc_selftest(void)
     hex("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a", exp_dev_pub, 32);
     hex("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f", exp_app_pub, 32);
 
-    CHECK(cbc_x25519_public(dev_priv, dev_pub) == 0 && memcmp(dev_pub, exp_dev_pub, 32) == 0, "dev pub");
-    CHECK(cbc_x25519_public(app_priv, app_pub) == 0 && memcmp(app_pub, exp_app_pub, 32) == 0, "app pub");
+    CHECK(cbc_x25519_public(dev_priv, dev_pub) == 0 && memcmp(dev_pub, exp_dev_pub, 32) == 0,
+          "dev pub");
+    CHECK(cbc_x25519_public(app_priv, app_pub) == 0 && memcmp(app_pub, exp_app_pub, 32) == 0,
+          "app pub");
 
     uint8_t shared[32], key[32], commit[32], fp[8];
-    CHECK(cbc_x25519_shared(dev_priv, app_pub, shared) == 0 && memcmp(shared, exp_shared, 32) == 0, "shared");
+    CHECK(cbc_x25519_shared(dev_priv, app_pub, shared) == 0 && memcmp(shared, exp_shared, 32) == 0,
+          "shared");
     cbc_commitment(dev_pub, app_pub, nd, commit);
     CHECK(memcmp(commit, exp_commit, 32) == 0, "commitment");
     CHECK(cbc_pair_code(dev_pub, app_pub, nd, na) == 664806, "pair code");
-    CHECK(cbc_session_key(shared, dev_pub, app_pub, key) == 0 && memcmp(key, exp_key, 32) == 0, "session key");
+    CHECK(cbc_session_key(shared, dev_pub, app_pub, key) == 0 && memcmp(key, exp_key, 32) == 0,
+          "session key");
     cbc_fingerprint(app_pub, fp);
     CHECK(memcmp(fp, exp_fp, 8) == 0, "fingerprint");
 
@@ -274,7 +280,8 @@ bool cbc_selftest(void)
           "plaintext");
 
     msg[sizeof(msg) - 1] ^= 1;
-    CHECK(cbc_decrypt(key, msg, sizeof(msg), pt, &pt_len, &counter) == CBC_ERR_AUTH, "tamper detect");
+    CHECK(cbc_decrypt(key, msg, sizeof(msg), pt, &pt_len, &counter) == CBC_ERR_AUTH,
+          "tamper detect");
 
     ESP_LOGI(TAG, "self-test passed");
     return true;

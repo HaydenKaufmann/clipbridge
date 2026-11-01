@@ -17,11 +17,11 @@ class ClipEntry {
   });
 
   factory ClipEntry.fromRow(Map<String, Object?> row) => ClipEntry(
-        id: row['id'] as int,
-        text: row['text'] as String,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
-        lastUsedAt: DateTime.fromMillisecondsSinceEpoch(row['last_used_at'] as int),
-        sendCount: row['send_count'] as int,
-        pinned: (row['pinned'] as int) != 0,
-      );
+    id: row['id'] as int,
+    text: row['text'] as String,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
+    lastUsedAt: DateTime.fromMillisecondsSinceEpoch(row['last_used_at'] as int),
+    sendCount: row['send_count'] as int,
+    pinned: (row['pinned'] as int) != 0,
+  );
 }

@@ -1,0 +1,4 @@
+# Callback signatures here are dictated by ESP-IDF, NimBLE and TinyUSB, so their
+# pointer parameters can't be made const even when we only read through them.
+constParameterCallback
+constParameterPointer:main/usb_keyboard.c

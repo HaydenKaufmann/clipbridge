@@ -26,7 +26,7 @@
 
 typedef enum {
     CB_USB_DISCONNECTED = 0,
-    CB_USB_CONNECTED    = 1,
+    CB_USB_CONNECTED = 1,
 } cb_usb_state_t;
 
 typedef enum {
@@ -35,15 +35,15 @@ typedef enum {
 } cb_mode_t;
 
 typedef enum {
-    CB_ERR_NONE              = 0,
+    CB_ERR_NONE = 0,
     CB_ERR_USB_NOT_CONNECTED = 1, /* text arrived while no host was attached */
-    CB_ERR_QUEUE_FULL        = 2, /* typing queue overflowed, text truncated */
-    CB_ERR_NOT_PAIRED        = 3,
-    CB_ERR_AUTH_FAILED       = 4, /* message failed decryption */
-    CB_ERR_REPLAY            = 5, /* message counter not newer than the last one */
-    CB_ERR_NEEDS_AGENT       = 6, /* e.g. an image arrived but only typing is available */
-    CB_ERR_TOO_LONG_TO_TYPE  = 7,
-    CB_ERR_TRANSFER_FAILED   = 8,
+    CB_ERR_QUEUE_FULL = 2,        /* typing queue overflowed, text truncated */
+    CB_ERR_NOT_PAIRED = 3,
+    CB_ERR_AUTH_FAILED = 4, /* message failed decryption */
+    CB_ERR_REPLAY = 5,      /* message counter not newer than the last one */
+    CB_ERR_NEEDS_AGENT = 6, /* e.g. an image arrived but only typing is available */
+    CB_ERR_TOO_LONG_TO_TYPE = 7,
+    CB_ERR_TRANSFER_FAILED = 8,
 } cb_error_t;
 
 typedef struct {
@@ -58,11 +58,11 @@ typedef struct {
  * accept or a CB_ATT_ERR_* code, which the app sees as a failed write.
  */
 typedef struct {
-    int    (*on_clipboard)(const uint8_t *data, size_t len);
-    void   (*on_control)(const uint8_t *data, size_t len);
+    int (*on_clipboard)(const uint8_t *data, size_t len);
+    void (*on_control)(const uint8_t *data, size_t len);
     size_t (*on_key_read)(uint8_t out[CB_KX_MAX_LEN]);
-    int    (*on_key_write)(const uint8_t *data, size_t len);
-    void   (*on_disconnect)(void);
+    int (*on_key_write)(const uint8_t *data, size_t len);
+    void (*on_disconnect)(void);
 } cb_ble_callbacks_t;
 
 void ble_clipboard_init(const cb_ble_callbacks_t *callbacks);

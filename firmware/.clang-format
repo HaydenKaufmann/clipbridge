@@ -1,0 +1,21 @@
+# Firmware C style: 4-space indent, 100 columns, Linux-style function braces.
+# Checked in CI; run `clang-format -i firmware/main/*.[ch]` to apply.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+BreakBeforeBraces: Linux
+IndentCaseLabels: false
+AllowShortFunctionsOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortBlocksOnASingleLine: Never
+AlignConsecutiveMacros: Consecutive
+AlignTrailingComments: true
+AlignAfterOpenBracket: Align
+AlignEscapedNewlines: Left
+PointerAlignment: Right
+Cpp11BracedListStyle: false
+SortIncludes: Never
+ReflowComments: false
+SpaceBeforeParens: ControlStatements
+BreakStringLiterals: false

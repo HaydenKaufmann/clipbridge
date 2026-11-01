@@ -10,7 +10,7 @@
 
 static const char *TAG = "transfer";
 
-#define PROGRESS_EVERY  (16 * 1024)
+#define PROGRESS_EVERY (16 * 1024)
 
 typedef struct {
     uint16_t id;
@@ -25,13 +25,13 @@ static QueueHandle_t s_jobs;
  * Transfer state. Only touched from the NimBLE host task (control, chunk and
  * disconnect callbacks all run there); the worker owns a buffer once queued.
  */
-static bool     s_active;
+static bool s_active;
 static uint16_t s_id;
 static uint8_t *s_buf;
-static size_t   s_total;
-static size_t   s_received;
-static size_t   s_last_progress;
-static bool     s_broken;   /* a chunk arrived out of order */
+static size_t s_total;
+static size_t s_received;
+static size_t s_last_progress;
+static bool s_broken; /* a chunk arrived out of order */
 
 static uint16_t be16(const uint8_t *p) { return (uint16_t)(p[0] << 8 | p[1]); }
 
@@ -48,8 +48,8 @@ static void notify_status(uint8_t op, uint16_t id, uint8_t status)
 
 static void notify_progress(void)
 {
-    uint8_t msg[7] = { CB_CTRL_PROGRESS, s_id >> 8, s_id & 0xff,
-                       s_received >> 24, s_received >> 16, s_received >> 8, s_received };
+    uint8_t msg[7] = { CB_CTRL_PROGRESS, s_id >> 8,       s_id & 0xff, s_received >> 24,
+                       s_received >> 16, s_received >> 8, s_received };
     s_cb.notify(msg, sizeof(msg));
     s_last_progress = s_received;
 }
@@ -76,7 +76,7 @@ void transfer_reset(void)
 
 static void start(uint16_t id, uint32_t total)
 {
-    transfer_reset();  /* a new START replaces any unfinished transfer */
+    transfer_reset(); /* a new START replaces any unfinished transfer */
 
     if (total == 0 || total > TRANSFER_MAX_BYTES) {
         notify_status(CB_CTRL_STARTED, id, CB_ATT_ERR_TOO_LARGE);
@@ -108,7 +108,7 @@ static void end(uint16_t id)
         return;
     }
     job_t job = { .id = id, .buf = s_buf, .len = s_total };
-    s_buf = NULL;     /* the worker owns it now */
+    s_buf = NULL; /* the worker owns it now */
     s_active = false;
     if (xQueueSend(s_jobs, &job, 0) != pdTRUE) {
         heap_caps_free(job.buf);
@@ -133,7 +133,7 @@ void transfer_on_control(const uint8_t *data, size_t len)
 void transfer_on_chunk(const uint8_t *data, size_t len)
 {
     if (len < CB_CHUNK_HEADER_LEN || !s_active || be16(data + 1) != s_id) {
-        return;  /* stale chunk from a cancelled transfer */
+        return; /* stale chunk from a cancelled transfer */
     }
     uint32_t offset = be32(data + 3);
     size_t n = len - CB_CHUNK_HEADER_LEN;
@@ -156,7 +156,7 @@ static void worker(void *arg)
     for (;;) {
         xQueueReceive(s_jobs, &job, portMAX_DELAY);
         int rc = s_cb.deliver(job.buf, job.len);
-        memset(job.buf, 0, job.len);  /* may hold decrypted content now */
+        memset(job.buf, 0, job.len); /* may hold decrypted content now */
         heap_caps_free(job.buf);
         ESP_LOGI(TAG, "transfer %u done (0x%02x)", job.id, rc);
         notify_status(CB_CTRL_RESULT, job.id, (uint8_t)rc);

@@ -14,40 +14,39 @@
 static const char *TAG = "ble";
 
 /* Base 7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60, stored little-endian. */
-#define CB_UUID(short_id)                                                     \
-    BLE_UUID128_INIT(0x60, 0x5f, 0x4e, 0x3d, 0x2c, 0x1b, 0x3a, 0x9f, 0x6d,    \
-                     0x4c, 0x2b, 0x5e, ((short_id) & 0xff),                   \
-                     (((short_id) >> 8) & 0xff), 0x1c, 0x7a)
+#define CB_UUID(short_id)                                                                    \
+    BLE_UUID128_INIT(0x60, 0x5f, 0x4e, 0x3d, 0x2c, 0x1b, 0x3a, 0x9f, 0x6d, 0x4c, 0x2b, 0x5e, \
+                     ((short_id) & 0xff), (((short_id) >> 8) & 0xff), 0x1c, 0x7a)
 
-static const ble_uuid128_t s_svc_uuid        = CB_UUID(0x1000);
-static const ble_uuid128_t s_clip_uuid       = CB_UUID(0x0001);
-static const ble_uuid128_t s_control_uuid    = CB_UUID(0x0002);
-static const ble_uuid128_t s_status_uuid     = CB_UUID(0x0003);
+static const ble_uuid128_t s_svc_uuid = CB_UUID(0x1000);
+static const ble_uuid128_t s_clip_uuid = CB_UUID(0x0001);
+static const ble_uuid128_t s_control_uuid = CB_UUID(0x0002);
+static const ble_uuid128_t s_status_uuid = CB_UUID(0x0003);
 static const ble_uuid128_t s_crypto_svc_uuid = CB_UUID(0x1001);
-static const ble_uuid128_t s_kx_uuid         = CB_UUID(0x0010);
-static const ble_uuid128_t s_nonce_uuid      = CB_UUID(0x0011);
-static const ble_uuid128_t s_pair_uuid       = CB_UUID(0x0012);
+static const ble_uuid128_t s_kx_uuid = CB_UUID(0x0010);
+static const ble_uuid128_t s_nonce_uuid = CB_UUID(0x0011);
+static const ble_uuid128_t s_pair_uuid = CB_UUID(0x0012);
 
 #define CB_MAX_WRITE 512
 
-static uint8_t  s_own_addr_type;
+static uint8_t s_own_addr_type;
 static uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t s_control_val_handle;
 static uint16_t s_status_val_handle;
 static uint16_t s_nonce_val_handle;
 static uint16_t s_pair_val_handle;
-static bool     s_control_subscribed;
-static bool     s_status_subscribed;
-static bool     s_nonce_subscribed;
-static bool     s_pair_subscribed;
+static bool s_control_subscribed;
+static bool s_status_subscribed;
+static bool s_nonce_subscribed;
+static bool s_pair_subscribed;
 
 /* Characteristic values; set from other tasks, read from the host task. */
 static portMUX_TYPE s_value_lock = portMUX_INITIALIZER_UNLOCKED;
 static cb_status_t s_status = {
-    .version   = CB_STATUS_PROTO_VERSION,
+    .version = CB_STATUS_PROTO_VERSION,
     .usb_state = CB_USB_DISCONNECTED,
-    .mode      = CB_MODE_HID,
-    .error     = 0,
+    .mode = CB_MODE_HID,
+    .error = 0,
 };
 static uint8_t s_counter_be[8];
 static uint8_t s_pair_status[CB_PAIR_STATUS_LEN];
@@ -63,10 +62,10 @@ static void request_fast_link(uint16_t conn)
     ble_hs_hci_util_set_data_len(conn, 251, 2120);
     ble_gap_set_prefered_le_phy(conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, 0);
     const struct ble_gap_upd_params params = {
-        .itvl_min = 12,              /* 15 ms (1.25 ms units), iOS minimum */
-        .itvl_max = 24,              /* 30 ms */
+        .itvl_min = 12, /* 15 ms (1.25 ms units), iOS minimum */
+        .itvl_max = 24, /* 30 ms */
         .latency = 0,
-        .supervision_timeout = 400,  /* 4 s (10 ms units) */
+        .supervision_timeout = 400, /* 4 s (10 ms units) */
     };
     int rc = ble_gap_update_params(conn, &params);
     if (rc != 0) {
@@ -157,52 +156,54 @@ static const struct ble_gatt_svc_def s_gatt_svcs[] = {
     {
         .type = BLE_GATT_SVC_TYPE_PRIMARY,
         .uuid = &s_svc_uuid.u,
-        .characteristics = (struct ble_gatt_chr_def[]) {
-            {
-                .uuid = &s_clip_uuid.u,
-                .access_cb = gatt_access,
-                /* Whole messages use write-with-response to get error codes back;
+        .characteristics =
+            (struct ble_gatt_chr_def[]){
+                {
+                    .uuid = &s_clip_uuid.u,
+                    .access_cb = gatt_access,
+                    /* Whole messages use write-with-response to get error codes back;
                    transfer chunks use write-without-response for throughput. */
-                .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
+                    .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
+                },
+                {
+                    .uuid = &s_control_uuid.u,
+                    .access_cb = gatt_access,
+                    .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_NOTIFY,
+                    .val_handle = &s_control_val_handle,
+                },
+                {
+                    .uuid = &s_status_uuid.u,
+                    .access_cb = gatt_access,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+                    .val_handle = &s_status_val_handle,
+                },
+                { 0 },
             },
-            {
-                .uuid = &s_control_uuid.u,
-                .access_cb = gatt_access,
-                .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_NOTIFY,
-                .val_handle = &s_control_val_handle,
-            },
-            {
-                .uuid = &s_status_uuid.u,
-                .access_cb = gatt_access,
-                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
-                .val_handle = &s_status_val_handle,
-            },
-            { 0 },
-        },
     },
     {
         .type = BLE_GATT_SVC_TYPE_PRIMARY,
         .uuid = &s_crypto_svc_uuid.u,
-        .characteristics = (struct ble_gatt_chr_def[]) {
-            {
-                .uuid = &s_kx_uuid.u,
-                .access_cb = gatt_access,
-                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE,
+        .characteristics =
+            (struct ble_gatt_chr_def[]){
+                {
+                    .uuid = &s_kx_uuid.u,
+                    .access_cb = gatt_access,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_WRITE,
+                },
+                {
+                    .uuid = &s_nonce_uuid.u,
+                    .access_cb = gatt_access,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+                    .val_handle = &s_nonce_val_handle,
+                },
+                {
+                    .uuid = &s_pair_uuid.u,
+                    .access_cb = gatt_access,
+                    .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
+                    .val_handle = &s_pair_val_handle,
+                },
+                { 0 },
             },
-            {
-                .uuid = &s_nonce_uuid.u,
-                .access_cb = gatt_access,
-                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
-                .val_handle = &s_nonce_val_handle,
-            },
-            {
-                .uuid = &s_pair_uuid.u,
-                .access_cb = gatt_access,
-                .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
-                .val_handle = &s_pair_val_handle,
-            },
-            { 0 },
-        },
     },
     { 0 },
 };
@@ -285,9 +286,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         start_advertising();
         break;
 
-    case BLE_GAP_EVENT_ADV_COMPLETE:
-        start_advertising();
-        break;
+    case BLE_GAP_EVENT_ADV_COMPLETE: start_advertising(); break;
 
     case BLE_GAP_EVENT_SUBSCRIBE: {
         uint16_t h = event->subscribe.attr_handle;
@@ -313,12 +312,9 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         break;
     }
 
-    case BLE_GAP_EVENT_MTU:
-        ESP_LOGI(TAG, "mtu=%d", event->mtu.value);
-        break;
+    case BLE_GAP_EVENT_MTU: ESP_LOGI(TAG, "mtu=%d", event->mtu.value); break;
 
-    default:
-        break;
+    default: break;
     }
     return 0;
 }
@@ -372,16 +368,13 @@ static void on_sync(void)
 
     uint8_t addr[6] = { 0 };
     ble_hs_id_copy_addr(s_own_addr_type, addr, NULL);
-    ESP_LOGI(TAG, "address %02x:%02x:%02x:%02x:%02x:%02x",
-             addr[5], addr[4], addr[3], addr[2], addr[1], addr[0]);
+    ESP_LOGI(TAG, "address %02x:%02x:%02x:%02x:%02x:%02x", addr[5], addr[4], addr[3], addr[2],
+             addr[1], addr[0]);
 
     start_advertising();
 }
 
-static void on_reset(int reason)
-{
-    ESP_LOGE(TAG, "host reset, reason=%d", reason);
-}
+static void on_reset(int reason) { ESP_LOGE(TAG, "host reset, reason=%d", reason); }
 
 static void host_task(void *param)
 {

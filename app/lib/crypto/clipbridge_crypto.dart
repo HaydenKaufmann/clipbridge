@@ -56,14 +56,17 @@ class ClipBridgeCrypto {
 
   /// Six-digit code both sides display, zero-padded.
   static Future<String> pairCode(
-      List<int> devPub, List<int> appPub, List<int> nd, List<int> na) async {
+    List<int> devPub,
+    List<int> appPub,
+    List<int> nd,
+    List<int> na,
+  ) async {
     final h = await _sha([_codeLabel, devPub, appPub, nd, na]);
     final v = ByteData.sublistView(h, 0, 4).getUint32(0);
     return (v % 1000000).toString().padLeft(6, '0');
   }
 
-  static Future<SecretKey> sessionKey(
-      List<int> shared, List<int> devPub, List<int> appPub) {
+  static Future<SecretKey> sessionKey(List<int> shared, List<int> devPub, List<int> appPub) {
     // In package:cryptography, HKDF's `nonce` is the RFC 5869 salt.
     return _hkdf.deriveKey(
       secretKey: SecretKey(shared),
@@ -89,10 +92,8 @@ class ClipBridgeCrypto {
       ..setUint64(1, counter);
     final headerBytes = header.buffer.asUint8List();
     final nonce = [..._noncePrefixAppToDevice, ...headerBytes.sublist(1)];
-    final box = await _aesGcm.encrypt(plaintext,
-        secretKey: key, nonce: nonce, aad: headerBytes);
-    return Uint8List.fromList(
-        [...headerBytes, ...box.concatenation(nonce: false, mac: true)]);
+    final box = await _aesGcm.encrypt(plaintext, secretKey: key, nonce: nonce, aad: headerBytes);
+    return Uint8List.fromList([...headerBytes, ...box.concatenation(nonce: false, mac: true)]);
   }
 
   static bool constantTimeEquals(List<int> a, List<int> b) {

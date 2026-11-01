@@ -61,22 +61,25 @@ class HistoryRepository {
   /// Adds [text] or, if it's already in history, moves it to the top.
   Future<ClipEntry> record(String text, {bool sent = false}) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    await _db.rawInsert('''
+    await _db.rawInsert(
+      '''
       INSERT INTO clips(text, created_at, last_used_at, send_count)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(text) DO UPDATE SET
         last_used_at = excluded.last_used_at,
         send_count = send_count + excluded.send_count
-    ''', [text, now, now, sent ? 1 : 0]);
+    ''',
+      [text, now, now, sent ? 1 : 0],
+    );
     await _prune();
     final rows = await _db.query('clips', where: 'text = ?', whereArgs: [text]);
     return ClipEntry.fromRow(rows.single);
   }
 
   Future<void> markSent(int id) => _db.rawUpdate(
-        'UPDATE clips SET send_count = send_count + 1, last_used_at = ? WHERE id = ?',
-        [DateTime.now().millisecondsSinceEpoch, id],
-      );
+    'UPDATE clips SET send_count = send_count + 1, last_used_at = ? WHERE id = ?',
+    [DateTime.now().millisecondsSinceEpoch, id],
+  );
 
   Future<void> setPinned(int id, bool pinned) =>
       _db.update('clips', {'pinned': pinned ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
@@ -91,16 +94,18 @@ class HistoryRepository {
     final match = ftsQuery(query);
     final List<Map<String, Object?>> rows;
     if (match == null) {
-      rows = await _db.query('clips',
-          orderBy: 'pinned DESC, last_used_at DESC', limit: limit);
+      rows = await _db.query('clips', orderBy: 'pinned DESC, last_used_at DESC', limit: limit);
     } else {
-      rows = await _db.rawQuery('''
+      rows = await _db.rawQuery(
+        '''
         SELECT clips.* FROM clips
         JOIN clips_fts ON clips_fts.rowid = clips.id
         WHERE clips_fts MATCH ?
         ORDER BY clips.pinned DESC, clips.last_used_at DESC
         LIMIT ?
-      ''', [match, limit]);
+      ''',
+        [match, limit],
+      );
     }
     return rows.map(ClipEntry.fromRow).toList();
   }
@@ -117,8 +122,11 @@ class HistoryRepository {
     return terms.isEmpty ? null : terms.join(' ');
   }
 
-  Future<void> _prune() => _db.rawDelete('''
+  Future<void> _prune() => _db.rawDelete(
+    '''
         DELETE FROM clips WHERE pinned = 0 AND id NOT IN (
           SELECT id FROM clips WHERE pinned = 0 ORDER BY last_used_at DESC LIMIT ?
-        )''', [maxUnpinned]);
+        )''',
+    [maxUnpinned],
+  );
 }

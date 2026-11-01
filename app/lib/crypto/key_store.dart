@@ -40,8 +40,7 @@ class KeyStore {
   }
 
   Future<void> savePairing(List<int> devicePublicKey) async {
-    await _storage.write(
-        key: await _slot(devicePublicKey), value: base64Encode(devicePublicKey));
+    await _storage.write(key: await _slot(devicePublicKey), value: base64Encode(devicePublicKey));
   }
 
   Future<void> forget(List<int> devicePublicKey) async {

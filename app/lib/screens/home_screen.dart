@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,11 +38,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   String _errorText(Object e) => switch (e) {
-        ArgumentError(:final message) => '$message',
-        StateError() => 'Not connected to a paired dongle. Saved to history.',
-        ClipBridgeWriteException(:final message) => message,
-        _ => '$e',
-      };
+    ArgumentError(:final message) => '$message',
+    StateError() => 'Not connected to a paired dongle. Saved to history.',
+    ClipBridgeWriteException(:final message) => message,
+    _ => '$e',
+  };
 
   Future<void> _send(String text) async {
     if (text.trim().isEmpty || _sending) return;
@@ -123,51 +125,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _delete(ClipEntry e) async {
     await ref.read(historyProvider.notifier).delete(e);
-    _snack('Deleted',
-        action: SnackBarAction(
-            label: 'Undo', onPressed: () => ref.read(historyProvider.notifier).restore(e)));
+    _snack(
+      'Deleted',
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => ref.read(historyProvider.notifier).restore(e),
+      ),
+    );
   }
 
-  void _showActions(ClipEntry e) {
-    showModalBottomSheet<void>(
+  Future<void> _showActions(ClipEntry e) async {
+    await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.keyboard),
-            title: const Text('Type on computer'),
-            onTap: () {
-              Navigator.pop(ctx);
-              _send(e.text);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.copy),
-            title: const Text('Copy to phone clipboard'),
-            onTap: () {
-              Navigator.pop(ctx);
-              Clipboard.setData(ClipboardData(text: e.text));
-              _snack('Copied');
-            },
-          ),
-          ListTile(
-            leading: Icon(e.pinned ? Icons.push_pin_outlined : Icons.push_pin),
-            title: Text(e.pinned ? 'Unpin' : 'Pin'),
-            onTap: () {
-              Navigator.pop(ctx);
-              ref.read(historyProvider.notifier).setPinned(e, !e.pinned);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_outline),
-            title: const Text('Delete'),
-            onTap: () {
-              Navigator.pop(ctx);
-              _delete(e);
-            },
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.keyboard),
+              title: const Text('Type on computer'),
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(_send(e.text));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: const Text('Copy to phone clipboard'),
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(Clipboard.setData(ClipboardData(text: e.text)));
+                _snack('Copied');
+              },
+            ),
+            ListTile(
+              leading: Icon(e.pinned ? Icons.push_pin_outlined : Icons.push_pin),
+              title: Text(e.pinned ? 'Unpin' : 'Pin'),
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(ref.read(historyProvider.notifier).setPinned(e, !e.pinned));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Delete'),
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(_delete(e));
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -185,14 +194,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           IconButton(
             tooltip: 'Trackpad and keyboard',
             icon: const Icon(Icons.mouse),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const RemoteScreen())),
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const RemoteScreen())),
           ),
           IconButton(
             tooltip: 'Device details',
             icon: const Icon(Icons.usb),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const DeviceScreen())),
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const DeviceScreen())),
           ),
         ],
       ),
@@ -242,28 +253,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Row(children: [
-            Expanded(
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                onPressed: _sending ? null : _sendClipboard,
-                icon: _sending
-                    ? const SizedBox(
-                        width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.content_paste_go),
-                label: Text(dongle.progress != null && dongle.progress! < 1
-                    ? 'Sending ${(dongle.progress! * 100).round()}%'
-                    : 'Send clipboard'),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                  onPressed: _sending ? null : _sendClipboard,
+                  icon: _sending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.content_paste_go),
+                  label: Text(
+                    dongle.progress != null && dongle.progress! < 1
+                        ? 'Sending ${(dongle.progress! * 100).round()}%'
+                        : 'Send clipboard',
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: 'Type something',
-              style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
-              onPressed: _sending ? null : _compose,
-              icon: const Icon(Icons.edit),
-            ),
-          ]),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'Type something',
+                style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                onPressed: _sending ? null : _compose,
+                icon: const Icon(Icons.edit),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -278,43 +296,52 @@ class _ConnectionBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final (icon, color, text, action) = switch (state) {
-      DongleState(connection: DongleConnection.bluetoothOff) =>
-        (Icons.bluetooth_disabled, scheme.error, 'Bluetooth is off', null),
+      DongleState(connection: DongleConnection.bluetoothOff) => (
+        Icons.bluetooth_disabled,
+        scheme.error,
+        'Bluetooth is off',
+        null,
+      ),
       DongleState(connection: DongleConnection.searching) => (
-          Icons.bluetooth_searching,
-          scheme.outline,
-          'Looking for your dongle…',
-          null
-        ),
-      DongleState(connection: DongleConnection.connecting) ||
-      DongleState(checkingPairing: true) =>
+        Icons.bluetooth_searching,
+        scheme.outline,
+        'Looking for your dongle…',
+        null,
+      ),
+      DongleState(connection: DongleConnection.connecting) || DongleState(checkingPairing: true) =>
         (Icons.bluetooth_searching, scheme.outline, 'Connecting…', null),
       DongleState(paired: false) => (
-          Icons.lock_open,
-          Colors.orange,
-          'Connected, not paired',
-          TextButton(onPressed: () => runPairingFlow(context, ref), child: const Text('Pair')),
-        ),
+        Icons.lock_open,
+        Colors.orange,
+        'Connected, not paired',
+        TextButton(onPressed: () => runPairingFlow(context, ref), child: const Text('Pair')),
+      ),
       DongleState(status: DeviceStatus(usbConnected: false)) => (
-          Icons.usb_off,
-          Colors.orange,
-          'Ready, but the dongle isn\'t plugged into a computer',
-          null
-        ),
-      DongleState(status: DeviceStatus(clipboardMode: true)) =>
-        (Icons.content_paste, Colors.green, 'Ready · sends to computer clipboard', null),
+        Icons.usb_off,
+        Colors.orange,
+        'Ready, but the dongle isn\'t plugged into a computer',
+        null,
+      ),
+      DongleState(status: DeviceStatus(clipboardMode: true)) => (
+        Icons.content_paste,
+        Colors.green,
+        'Ready · sends to computer clipboard',
+        null,
+      ),
       _ => (Icons.keyboard, Colors.green, 'Ready · types on computer', null),
     };
     return Material(
       color: color.withValues(alpha: 0.12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text)),
-          ?action,
-        ]),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text)),
+            ?action,
+          ],
+        ),
       ),
     );
   }
@@ -333,7 +360,7 @@ class _EmptyHistory extends StatelessWidget {
           searching
               ? 'Nothing matches.'
               : 'Copy text or an image on your phone, then tap Send clipboard.\n'
-                  'Text you send shows up here.',
+                    'Text you send shows up here.',
           textAlign: TextAlign.center,
           style: TextStyle(color: Theme.of(context).colorScheme.outline),
         ),
@@ -367,18 +394,22 @@ class _HistoryList extends StatelessWidget {
       final s = e.pinned ? 'Pinned' : 'Recent';
       if (showSections && s != section) {
         section = s;
-        items.add(Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(s, style: Theme.of(context).textTheme.labelLarge),
-        ));
+        items.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(s, style: Theme.of(context).textTheme.labelLarge),
+          ),
+        );
       }
-      items.add(_ClipTile(
-        entry: e,
-        onTap: () => onTap(e),
-        onLongPress: () => onLongPress(e),
-        onPin: () => onPin(e),
-        onDelete: () => onDelete(e),
-      ));
+      items.add(
+        _ClipTile(
+          entry: e,
+          onTap: () => onTap(e),
+          onLongPress: () => onLongPress(e),
+          onPin: () => onPin(e),
+          onDelete: () => onDelete(e),
+        ),
+      );
     }
     return ListView(padding: const EdgeInsets.only(bottom: 8), children: items);
   }
@@ -404,8 +435,8 @@ class _ClipTile extends StatelessWidget {
     final sent = entry.sendCount == 0
         ? 'not sent'
         : entry.sendCount == 1
-            ? 'sent once'
-            : 'sent ${entry.sendCount}×';
+        ? 'sent once'
+        : 'sent ${entry.sendCount}×';
     return Dismissible(
       key: ValueKey(entry.id),
       direction: DismissDirection.endToStart,

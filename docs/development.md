@@ -4,6 +4,8 @@ How to work on ClipBridge: tests, the shared test vectors, debugging each piece,
 extend the protocol without breaking the other two components.
 
 - [Repository conventions](#repository-conventions)
+- [CI and code quality](#ci-and-code-quality)
+- [Releases](#releases)
 - [Running the tests](#running-the-tests)
 - [Shared test vectors](#shared-test-vectors)
 - [Debugging](#debugging)
@@ -18,9 +20,57 @@ extend the protocol without breaking the other two components.
   link, in `agent/src/protocol.rs`. [protocol.md](protocol.md) documents them all — update it
   in the same change.
 - **Big-endian** for every multi-byte integer on the wire.
-- **Git**: work on a branch, fast-forward `main` when it's tested end to end on hardware.
-  Commits use the GitHub no-reply address configured in this repo's `.git/config`.
+- **Git**: work on a branch, fast-forward `main` when it's tested end to end on hardware and
+  CI is green. Commits use the GitHub no-reply address configured in this repo's `.git/config`.
+- **Formatting-only commits** are listed in `.git-blame-ignore-revs` so `git blame` skips
+  them (GitHub does this automatically; locally run
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 - **Comments** explain *why*, not what; match the density of the file you're in.
+
+## CI and code quality
+
+Every push to `main` and every pull request runs [`.github/workflows/ci.yml`](../.github/workflows/ci.yml):
+
+| Job | Checks |
+|---|---|
+| **App** | `dart format` (100 columns), `flutter analyze --fatal-infos` with strict casts/inference/raw types and async-safety lints, `flutter test --coverage` (coverage uploaded as an artifact) |
+| **Agent** ×3 | on Ubuntu, macOS and Windows: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, release build |
+| **Firmware** | ESP-IDF 5.5.1 build for esp32s3 in Espressif's CI image; our code compiles with `-Werror -Wextra`; the binaries are uploaded as an artifact |
+| **Firmware lint** | `clang-format` 23.1.3 (pinned via pip, so local and CI agree) against [`firmware/.clang-format`](../firmware/.clang-format); `cppcheck` with warning/style/performance/portability checks |
+| **Protocol** | [`tools/check_vectors.py`](../tools/check_vectors.py): the JSON vectors match a fresh run of the reference, and the firmware self-test hard-codes the same values |
+
+Run the same checks locally before pushing:
+
+```bash
+tools/check-all.sh          # everything; prints ok/FAIL per check
+tools/check-all.sh --fix    # run the formatters first
+```
+
+Set `PYTHON=` to a Python that has `cryptography` installed. To match CI's formatter exactly,
+`pip install clang-format==23.1.3`.
+
+**Lint policy.** Findings are fixed rather than silenced. The few exceptions are written down
+next to the suppression: [`firmware/cppcheck-suppressions.txt`](../firmware/cppcheck-suppressions.txt)
+(callback signatures fixed by ESP-IDF/TinyUSB), and `unawaited(...)` in the app marks the
+places where a future is deliberately not awaited (UI callbacks, haptics, timers).
+
+## Releases
+
+Pushing a tag `vX.Y.Z` runs [`.github/workflows/release.yml`](../.github/workflows/release.yml),
+which builds and publishes a GitHub Release with:
+
+- `clipbridge-firmware-vX.Y.Z.zip`: bootloader, partition table, app binary, `flash_args`
+  and flashing instructions. The firmware reports the tag as its version.
+- `clipbridge-agent-vX.Y.Z-<target>`: the agent for `aarch64-apple-darwin`,
+  `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`.
+
+```bash
+git tag -a v0.1.0 -m "ClipBridge 0.1.0"
+git push origin v0.1.0
+```
+
+The app isn't part of the release; it needs your own signing (see
+[getting-started.md](getting-started.md#3-build-and-install-the-app)).
 
 ## Running the tests
 

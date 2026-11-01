@@ -51,8 +51,9 @@ class PairingSession {
     final expected = await ClipBridgeCrypto.commitment(devicePublicKey, appPub, nd);
     if (!ClipBridgeCrypto.constantTimeEquals(expected, commitment)) {
       throw PairingException(
-          'The dongle\'s reply didn\'t match its commitment. Someone may be interfering — '
-          'don\'t pair, and try again somewhere else.');
+        'The dongle\'s reply didn\'t match its commitment. Someone may be interfering — '
+        'don\'t pair, and try again somewhere else.',
+      );
     }
     return ClipBridgeCrypto.pairCode(devicePublicKey, appPub, nd, na);
   }
@@ -71,7 +72,8 @@ class PairingSession {
         await pairedHere.timeout(timeout);
       } on TimeoutException {
         throw PairingException(
-            'The dongle wasn\'t confirmed in time. Press BOOT once while its light is solid.');
+          'The dongle wasn\'t confirmed in time. Press BOOT once while its light is solid.',
+        );
       }
     }
     await keyStore.savePairing(devicePublicKey);
