@@ -33,16 +33,31 @@ cd ~/esp/builds/clipbridge && python -m esptool --chip esp32s3 -p <bootloader po
 
 | File | What it does |
 |---|---|
-| [`main/main.c`](main/main.c) | Startup order; `deliver_message()` decrypts and parses `[mime][data]`; `route()` sends it to the agent, the keyboard or the input handler; `handle_input()` runs trackpad/keyboard ops; Device Status |
+| [`main/main.c`](main/main.c) | Startup order; `deliver_message()` decrypts and hands the payload to the router; Device Status |
+| [`main/router.c`](main/router.c) | Parses `[mime][data]`; routes to the agent, the keyboard or the input handler; runs trackpad/keyboard ops. Hardware-free, unit-tested |
 | [`main/ble_clipboard.c`](main/ble_clipboard.c) | GATT services (Clipboard `0x1000`, Crypto `0x1001`), advertising, notifications, fast-link request |
-| [`main/pairing.c`](main/pairing.c) | Device key pair, commit/reveal state machine, BOOT button and LED, session key, block-reserved replay counter |
+| [`main/pairing_core.c`](main/pairing_core.c) | Commit/reveal state machine, BOOT timing, timeouts, session key, block-reserved replay counter, LED pattern. Hardware-free, unit-tested |
+| [`main/pairing.c`](main/pairing.c) | Wraps the core with a lock, NVS storage, the BOOT button, the LED and a polling task |
 | [`main/cb_crypto.c`](main/cb_crypto.c) | X25519, commitment, pairing code, HKDF, AES-GCM, and `cbc_selftest()` against [`tools/test_vectors.json`](../tools/test_vectors.json) |
-| [`main/transfer.c`](main/transfer.c) | Chunked transfers: START/chunk/END, reassembly in PSRAM, worker task |
+| [`main/transfer_core.c`](main/transfer_core.c) | Chunked transfers: START/chunk/END/CANCEL and reassembly. Hardware-free, unit-tested |
+| [`main/transfer.c`](main/transfer.c) | Wraps the core with PSRAM allocation and the worker task |
 | [`main/usb_keyboard.c`](main/usb_keyboard.c) | USB descriptors (HID kbd+mouse, CDC), the HID task, CDC receive, 1200-baud bootloader entry |
 | [`main/agent_link.c`](main/agent_link.c) | `#CB1` line protocol with the desktop agent; streams large `CLIP` lines |
 | [`main/cb_protocol.h`](main/cb_protocol.h) | Shared wire constants: error codes, opcodes, content types |
+| [`main/cb_log.h`](main/cb_log.h) | `ESP_LOGx` on the device, no-ops in host builds |
+| [`host_test/`](host_test/) | Unit tests for the hardware-free modules, run on a laptop and in CI (see [docs/development.md](../docs/development.md#firmware-unit-tests)) |
 | [`sdkconfig.defaults`](sdkconfig.defaults) | Config that matters (below); `sdkconfig` is generated from it |
 | [`flash.sh`](flash.sh) | Build, bootloader entry, flash, monitor |
+
+## Unit tests
+
+```bash
+cmake -S host_test -B ../build/host_test && cmake --build ../build/host_test
+ctest --test-dir ../build/host_test --output-on-failure
+```
+
+78 tests for the router, chunked transfers, the pairing state machine, the replay counter and
+crypto, built with AddressSanitizer and UBSan. No board needed.
 
 ## Configuration (`sdkconfig.defaults`)
 

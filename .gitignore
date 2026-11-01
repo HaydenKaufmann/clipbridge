@@ -3,3 +3,5 @@
 .vscode/
 # Office lock files
 ~$*
+# Host-side test builds (tools/check-all.sh)
+/build/

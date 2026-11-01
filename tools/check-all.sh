@@ -25,7 +25,7 @@ step() {
 }
 
 if [ "${1:-}" = "--fix" ]; then
-    clang-format -i firmware/main/*.c firmware/main/*.h
+    clang-format -i firmware/main/*.[ch] firmware/host_test/*.[ch]
     (cd app && dart format lib test >/dev/null)
     (cd agent && cargo fmt)
 fi
@@ -45,7 +45,10 @@ else
     echo "(skipping Windows type-check: rustup target add x86_64-pc-windows-gnu)"
 fi
 
-step "firmware: clang-format" clang-format --dry-run --Werror firmware/main/*.c firmware/main/*.h
+step "firmware: clang-format" clang-format --dry-run --Werror firmware/main/*.[ch] firmware/host_test/*.[ch]
+step "firmware: unit tests (ASan + UBSan)" bash -c 'cmake -S firmware/host_test -B build/host_test \
+    -DCMAKE_BUILD_TYPE=Debug >/dev/null && cmake --build build/host_test -j 8 >/dev/null &&
+    ctest --test-dir build/host_test --output-on-failure'
 step "firmware: cppcheck" bash -c 'cd firmware && cppcheck --enable=warning,performance,portability,style \
     --inline-suppr --std=c11 --quiet --suppress=missingIncludeSystem \
     --suppressions-list=cppcheck-suppressions.txt --error-exitcode=1 -I main main/*.c'

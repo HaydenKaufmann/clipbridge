@@ -36,6 +36,7 @@ Every push to `main` and every pull request runs [`.github/workflows/ci.yml`](..
 | **App** | `dart format` (100 columns), `flutter analyze --fatal-infos` with strict casts/inference/raw types and async-safety lints, `flutter test --coverage` (coverage uploaded as an artifact) |
 | **Agent** ×3 | on Ubuntu, macOS and Windows: `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test`, release build |
 | **Firmware** | ESP-IDF 5.5.1 build for esp32s3 in Espressif's CI image; our code compiles with `-Werror -Wextra`; the binaries are uploaded as an artifact |
+| **Firmware unit tests** ×2 | the hardware-free firmware modules built for the host with GCC and Clang, AddressSanitizer + UBSan, run with `ctest` (see [Firmware unit tests](#firmware-unit-tests)) |
 | **Firmware lint** | `clang-format` 23.1.3 (pinned via pip, so local and CI agree) against [`firmware/.clang-format`](../firmware/.clang-format); `cppcheck` with warning/style/performance/portability checks |
 | **Protocol** | [`tools/check_vectors.py`](../tools/check_vectors.py): the JSON vectors match a fresh run of the reference, and the firmware self-test hard-codes the same values |
 
@@ -79,13 +80,40 @@ The app isn't part of the release; it needs your own signing (see
 | App | `cd app && flutter analyze && flutter test` | crypto vs. shared vectors, history repository (SQLite + FTS5 via `sqflite_common_ffi`), image preparation, input op encoding, status parsing — 14 tests |
 | Agent | `cd agent && cargo clippy --all-targets && cargo test` | `#CB1` line parsing and formatting — 4 tests |
 | Agent, clipboard | `cd agent && cargo test -- --ignored` | writes a real image to the system clipboard and reads it back (**replaces your clipboard**) |
-| Firmware | `./flash.sh` and read the console | boot-time crypto self-test against the shared vectors; the build should have no warnings in `main/` |
+| Firmware, host | `cmake -S firmware/host_test -B build/host_test && cmake --build build/host_test && ctest --test-dir build/host_test` | router, chunked transfers, pairing state machine, replay counter, crypto — 78 tests under ASan + UBSan |
+| Firmware, device | `./flash.sh` and read the console | boot-time crypto self-test against the shared vectors |
 | End to end | phone + dongle + computer | pairing, short text, long text, image, no-agent fallback, trackpad, typing |
 
-The firmware has no host-side unit tests; its crypto is covered by the boot self-test, and
-everything else by the end-to-end checks. If you add host tests, ESP-IDF's
-[Unity / linux target](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/host-apps.html)
-is the natural route for `cb_crypto.c` and `transfer.c`.
+### Firmware unit tests
+
+The firmware's decision-making code doesn't touch hardware, so it's split into modules that
+also compile on a laptop and are tested there with [Unity](https://github.com/ThrowTheSwitch/Unity):
+
+| Module | On the dongle it's wrapped by | Tested in |
+|---|---|---|
+| `router.c`: payload parsing, routing rules, input ops | `main.c` (decrypt, status) | `test_router.c` |
+| `transfer_core.c`: START/chunk/END/CANCEL state machine | `transfer.c` (PSRAM, worker task) | `test_transfer.c` |
+| `pairing_core.c`: commit/reveal, BOOT timing, timeouts, replay counter, LED pattern | `pairing.c` (lock, NVS, GPIO, task) | `test_pairing.c` |
+| `cb_crypto.c` | — | `test_crypto.c` |
+
+The cores take time as a parameter and storage, randomness and outputs as injected function
+pointers, so tests drive them deterministically: a simulated reboot is a fresh core restored
+from the fake store; timeouts are just timestamps. `cb_log.h` maps `ESP_LOGx` to ESP-IDF on
+the device and to nothing on the host.
+
+How the tests are built ([`firmware/host_test/CMakeLists.txt`](../firmware/host_test/CMakeLists.txt)):
+
+- mbedTLS **3.6.4**, the version ESP-IDF 5.5.1 ships, and Unity 2.6.1 are downloaded with
+  pinned SHA-256 checksums;
+- the modules compile with `-Wall -Wextra -Werror`, and with **AddressSanitizer and UBSan**
+  (`-DCB_SANITIZE=OFF` to disable), so out-of-bounds reads and writes crash the test even
+  when the assertions wouldn't notice;
+- test values come from `tools/test_vectors.json` (`test_support.c`), the same file as the
+  app's tests and the firmware self-test.
+
+The suites were checked by mutation: deliberately breaking the replay check, the counter
+update, authentication handling, the pairing-window check, the chunk bounds check, the TEXT
+length check, the typing limit or the NUL-in-type check each makes a suite fail.
 
 ### End-to-end checklist
 

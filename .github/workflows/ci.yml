@@ -92,6 +92,24 @@ jobs:
             firmware/build/partition_table/partition-table.bin
             firmware/build/flash_args
 
+  firmware-tests:
+    name: Firmware unit tests (${{ matrix.cc }}, ASan + UBSan)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v7
+      # Hardware-free firmware modules built for the host against mbedTLS 3.6.4
+      # (same as ESP-IDF 5.5.1), with sanitizers on. See firmware/host_test.
+      - name: Configure
+        run: cmake -S firmware/host_test -B build/host_test -DCMAKE_C_COMPILER=${{ matrix.cc }} -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build build/host_test -j 4
+      - name: Test
+        run: ctest --test-dir build/host_test --output-on-failure
+
   firmware-lint:
     name: Firmware lint (clang-format, cppcheck)
     runs-on: ubuntu-latest
@@ -103,7 +121,7 @@ jobs:
       # Pinned so CI formats exactly like a developer machine with the same version.
       - run: pip install clang-format==23.1.3
       - name: clang-format
-        run: clang-format --dry-run --Werror firmware/main/*.c firmware/main/*.h
+        run: clang-format --dry-run --Werror firmware/main/*.[ch] firmware/host_test/*.[ch]
       - run: sudo apt-get update && sudo apt-get install -y cppcheck
       - name: cppcheck
         working-directory: firmware
