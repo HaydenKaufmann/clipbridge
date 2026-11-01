@@ -1,0 +1,127 @@
+# ClipBridge
+
+Send your phone's clipboard to any computer — and use your phone as its trackpad and
+keyboard — through a tiny USB dongle, end-to-end encrypted over Bluetooth LE.
+
+```
+ iPhone app ──── BLE, X25519 + AES-256-GCM ────▶ ESP32-S3 dongle ──── USB ────▶ computer
+ (Flutter)                                        (keyboard, mouse,              (types it, or the
+                                                   serial port)                   agent sets the clipboard)
+```
+
+Plug the dongle into a computer and it shows up as a USB keyboard and mouse, so it works
+with **no software installed**: text you send from your phone is typed out. Install the
+small **desktop agent** and the dongle hands content to it instead, so text lands on the
+clipboard instantly — and images work too.
+
+## Features
+
+| | Without the agent | With the agent |
+|---|---|---|
+| Plain text | typed via USB keyboard (~500 chars/s, up to 8 KB) | set on the clipboard instantly |
+| Long text | — | up to ~4 MB |
+| Images (PNG/JPEG) | — | set on the clipboard |
+| Trackpad and live keyboard | ✓ | ✓ (always via USB HID) |
+| Works on | any OS with a USB keyboard | macOS today (agent is cross-platform Rust; start-at-login is macOS-only) |
+
+- **End-to-end encrypted.** X25519 key exchange with a commit/reveal 6-digit pairing code,
+  HKDF-derived session key, AES-256-GCM for every message. Replay-protected across reboots.
+  Pairing needs a physical button press on the dongle. See [docs/security.md](docs/security.md).
+- **Clipboard history** on the phone, with full-text search, pins, swipe-to-delete and resend.
+- **Remote control:** trackpad (tap, two-finger tap, two-finger scroll, hold-to-drag), live
+  typing through the iOS keyboard, and ⌘ ⌃ ⌥ ⇧ shortcuts with special keys.
+- **Large transfers** are chunked over BLE and reassembled in the dongle's PSRAM; images are
+  downscaled on the phone first.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+    subgraph Phone["iPhone — app/ (Flutter)"]
+        UI[Home · Remote · Device screens]
+        Hist[(SQLite history<br/>FTS5 search)]
+        Crypto[X25519 / AES-GCM<br/>keys in Keychain]
+    end
+    subgraph Dongle["XIAO ESP32-S3 — firmware/ (ESP-IDF)"]
+        BLE[NimBLE GATT<br/>clipboard + crypto services]
+        Pair[Pairing, session key,<br/>replay counter in NVS]
+        Xfer[Chunk reassembly<br/>in 8 MB PSRAM]
+        HID[USB HID<br/>keyboard + mouse]
+        CDC[USB CDC serial<br/>logs + agent link]
+    end
+    subgraph Computer
+        OS[OS input]
+        Agent["clipbridge-agent — agent/ (Rust)"]
+        Clip[(System clipboard)]
+    end
+    UI --> Crypto -- encrypted BLE --> BLE
+    UI --- Hist
+    BLE --> Pair
+    BLE --> Xfer --> Pair
+    Pair -- typing / trackpad --> HID --> OS
+    Pair -- clipboard content --> CDC <--> Agent --> Clip
+```
+
+More detail in [docs/architecture.md](docs/architecture.md).
+
+## Repository layout
+
+| Path | What's there |
+|---|---|
+| [`firmware/`](firmware/) | ESP-IDF firmware for the Seeed XIAO ESP32-S3 dongle (C) |
+| [`app/`](app/) | Flutter phone app (iOS tested; Android permissions set up) |
+| [`agent/`](agent/) | Desktop agent that sets the computer's clipboard (Rust) |
+| [`docs/`](docs/) | Architecture, wire protocol, security, setup, development, troubleshooting |
+| [`tools/`](tools/) | Reference crypto implementation and shared test vectors (Python) |
+| `clipboard_bridge_requirements.xlsx` | The original requirements and design decisions |
+
+## Quick start
+
+You need a [Seeed XIAO ESP32-S3](https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/)
+(with its antenna attached), an iPhone, and a Mac with Xcode, ESP-IDF 5.5, Flutter and Rust.
+The full walkthrough, including toolchain installation, is in
+**[docs/getting-started.md](docs/getting-started.md)**.
+
+```bash
+# 1. Firmware: build and flash the dongle
+cd firmware && ./flash.sh
+
+# 2. App: build and install on a connected iPhone (set your signing team in Xcode first)
+cd app && flutter build ios --release
+xcrun devicectl device install app --device <device-id> build/ios/iphoneos/Runner.app
+
+# 3. Agent (optional): install and start at login
+cargo install --path agent && clipbridge-agent install
+```
+
+Then pair: open the app, hold the dongle's **BOOT** button for 2 s until its light blinks,
+tap **Pair**, check that the code on your phone matches the one the dongle types on your
+computer, press **BOOT** once more and tap **Codes match**.
+
+## Documentation
+
+| Doc | Read it for |
+|---|---|
+| [Getting started](docs/getting-started.md) | Installing toolchains, building, flashing, installing, pairing, first use |
+| [Architecture](docs/architecture.md) | Components, data flow, tasks and threads, design decisions |
+| [Protocol](docs/protocol.md) | Byte-level reference: GATT, pairing, messages, chunking, input ops, agent lines |
+| [Security](docs/security.md) | Threat model, what's protected and what isn't, crypto choices |
+| [Development](docs/development.md) | Tests, test vectors, debugging, extending the protocol |
+| [Troubleshooting](docs/troubleshooting.md) | Symptoms and fixes |
+| [firmware/README.md](firmware/README.md) · [app/README.md](app/README.md) · [agent/README.md](agent/README.md) | Per-component guides and code maps |
+
+## Status
+
+All seven phases of the original plan are done, plus remote control:
+
+1. BLE advertising and GATT service
+2. Flutter app connects and writes
+3. USB HID keyboard output
+4. End-to-end encryption and pairing
+5. Clipboard history, search and pins
+6. USB CDC desktop agent (clipboard mode)
+7. Chunked transfers for long text and images
+8. Trackpad and live keyboard
+
+Known limitations and ideas for what's next are listed in
+[docs/architecture.md](docs/architecture.md#limitations-and-future-work).

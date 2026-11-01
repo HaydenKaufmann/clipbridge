@@ -1,5 +1,15 @@
 # ClipBridge BLE protocol
 
+Byte-level reference for everything on the wire: phone ↔ dongle over BLE, and dongle ↔ agent
+over USB serial. For the why, see [architecture.md](architecture.md) and
+[security.md](security.md).
+
+- [GATT](#gatt) · [ATT application errors](#att-application-errors)
+- [Pairing](#pairing) · [Session key](#session-key)
+- [Encrypted message](#encrypted-message) · [Chunked transfers](#chunked-transfers)
+- [Remote control](#remote-control-trackpad-and-keyboard) · [Routing](#routing)
+- [Desktop agent](#desktop-agent-usb-cdc)
+
 All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
 
 ## GATT

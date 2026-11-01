@@ -1,0 +1,232 @@
+# Getting started
+
+From a clean Mac to sending your first clipboard. Tested on an Apple Silicon Mac with
+macOS 15, Xcode 16, and an iPhone 16 Pro on iOS 26.
+
+- [What you need](#what-you-need)
+- [1. Install the toolchains](#1-install-the-toolchains)
+- [2. Build and flash the dongle](#2-build-and-flash-the-dongle)
+- [3. Build and install the app](#3-build-and-install-the-app)
+- [4. Pair](#4-pair)
+- [5. Install the desktop agent (optional)](#5-install-the-desktop-agent-optional)
+- [Using ClipBridge](#using-clipbridge)
+- [Updating and resetting](#updating-and-resetting)
+
+## What you need
+
+**Hardware**
+
+- **Seeed Studio XIAO ESP32-S3** (the plain one or the Sense variant; both have 8 MB PSRAM
+  and native USB). Attach the small external **antenna** to its U.FL connector — without it,
+  Bluetooth range is a few centimetres.
+- A **USB-C data cable** (some cables are charge-only).
+- An **iPhone**. The app is Flutter, but only iOS has been tested.
+- A **Mac** for building. The dongle itself works with any computer.
+
+**Accounts**
+
+- An **Apple ID in Xcode**. A paid Apple Developer account lets builds stay installed for a
+  year; a free one works but builds expire after 7 days.
+
+## 1. Install the toolchains
+
+### Homebrew packages
+
+```bash
+brew install cmake ninja dfu-util ccache cocoapods
+brew install --cask flutter
+```
+
+### ESP-IDF 5.5
+
+```bash
+mkdir -p ~/esp && cd ~/esp
+git clone -b v5.5.1 --depth 1 --recursive --shallow-submodules https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32s3
+```
+
+This downloads about 1.5 GB. If it's interrupted, re-running `./install.sh esp32s3` resumes;
+if `export.sh` later complains about a missing Python module (`rich`), finish the Python
+environment with:
+
+```bash
+cd ~/esp/esp-idf && python3 tools/idf_tools.py install-python-env
+```
+
+Load the environment in any shell where you build firmware (`flash.sh` does this for you):
+
+```bash
+. ~/esp/esp-idf/export.sh
+```
+
+### Flutter and Xcode
+
+```bash
+flutter doctor
+```
+
+The Xcode line should be ✓. Android can stay ✗ unless you want to build for Android.
+
+### Rust (for the agent)
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+## 2. Build and flash the dongle
+
+Plug the XIAO into the Mac. A brand-new or Arduino-flashed board shows up as
+`/dev/cu.usbmodem…` (the ESP32-S3's built-in USB-Serial/JTAG).
+
+```bash
+cd firmware
+./flash.sh
+```
+
+`flash.sh`:
+
+1. builds into `~/esp/builds/clipbridge` — **not** `firmware/build`, because ESP-IDF breaks on
+   the space in the "ESP Clipboard" folder name;
+2. finds the dongle by USB ID, and if it's already running ClipBridge firmware, reboots it into
+   the bootloader by opening its serial port at 1200 baud (no BOOT button needed);
+3. flashes at 115200 baud (faster rates drop out on the S3's native USB);
+4. opens the log console. Press **Ctrl+]** to exit.
+
+On the console you should see a line like:
+
+```
+ClipBridge: crypto self-test passed, USB attached, agent absent, pairing state 0, … PSRAM free 8189 KB
+```
+
+**First connection on macOS.** After the first flash the dongle re-appears as a new USB device
+("ClipBridge Dongle", a keyboard + mouse + serial port):
+
+1. Click **Allow** on *"Allow accessory to connect?"*.
+2. If **Keyboard Setup Assistant** asks you to press the key next to Shift, just close it.
+   macOS then assumes a US (ANSI) layout, which is what the dongle types.
+
+macOS asks again whenever the USB description changes (e.g. after a firmware update that
+adds a USB function).
+
+`./flash.sh monitor` opens the log console without building or flashing.
+
+## 3. Build and install the app
+
+### One-time setup
+
+1. **Add your Apple ID**: Xcode → Settings → Accounts → **+**.
+2. **Connect your iPhone** by cable, unlock it, tap **Trust This Computer**.
+3. **Turn on Developer Mode** on the phone: Settings → Privacy & Security → Developer Mode
+   (the phone restarts). The option may only appear after the phone has been connected to
+   Xcode once.
+4. **Set the signing team and bundle ID**: open `app/ios/Runner.xcworkspace` in Xcode, select
+   **Runner** (top of the file list) → **TARGETS: Runner** → **Signing & Capabilities**:
+   - check **Automatically manage signing** and choose your **Team**;
+   - change **Bundle Identifier** from `com.haydenkaufmann.clipbridge` to something of your own
+     (bundle IDs are unique across all of Apple).
+
+   If the team doesn't stick, set `DEVELOPMENT_TEAM` for the Runner target in
+   `app/ios/Runner.xcodeproj/project.pbxproj`.
+
+### Build and install
+
+```bash
+cd app
+flutter pub get
+flutter build ios --release
+xcrun devicectl list devices                      # note your iPhone's Identifier
+xcrun devicectl device install app --device <identifier> build/ios/iphoneos/Runner.app
+xcrun devicectl device process launch --device <identifier> com.your.bundleid
+```
+
+> `flutter run` may hang at the install step when Xcode is older than the phone's iOS
+> (e.g. Xcode 16.0 with iOS 26). Installing with `devicectl` as above works regardless;
+> updating Xcode brings back `flutter run` and hot reload.
+
+### iOS permissions
+
+- **Bluetooth**: allow when the app asks.
+- **Paste**: iOS asks *"Allow Paste?"* every time the app reads the clipboard. To stop the
+  prompt: Settings → Apps → ClipBridge → **Paste from Other Apps → Allow**.
+
+## 4. Pair
+
+You pair once per phone/dongle; after that the app reconnects and resumes encryption on
+its own.
+
+1. Click into an **empty text field** on the computer the dongle is plugged into (a TextEdit
+   document is ideal) — the dongle will type its code there.
+2. Open the app. The strip under the title says **Connected, not paired**. Tap **Pair**.
+3. Hold the dongle's **BOOT** button (labelled **B**, not **R**) for **2 seconds** until the
+   orange light **blinks slowly**. Then tap **Continue**. You have 60 seconds.
+4. The phone shows a 6-digit code; the computer gets
+   `ClipBridge pairing code: 123456`. The light turns **solid**.
+5. If the codes match: **short-press BOOT** once, then tap **Codes match**.
+   If they don't match, tap **Don't match** — something may be interfering.
+
+The strip changes to **Ready · types on computer**.
+
+## 5. Install the desktop agent (optional)
+
+Without the agent, the dongle types text. With it, text and images go straight onto the
+clipboard, nothing is typed into the focused window, and long text and images work.
+
+```bash
+cargo install --path agent     # installs clipbridge-agent into ~/.cargo/bin
+clipbridge-agent install       # macOS: start now and at every login
+```
+
+The app's strip changes to **Ready · sends to computer clipboard** within a few seconds.
+
+| Command | Does |
+|---|---|
+| `clipbridge-agent` | run in the foreground (`--verbose` also shows the dongle's log) |
+| `clipbridge-agent install` | install a launchd agent that starts at login and restarts if it exits |
+| `clipbridge-agent uninstall` | stop it and remove the launchd agent |
+
+Its log is at `~/Library/Logs/clipbridge-agent.log`. Stop the agent and the dongle goes
+back to typing within 5 seconds.
+
+## Using ClipBridge
+
+**Home screen**
+
+- **Send clipboard** sends whatever you last copied: text, or an image if there's no text.
+  The button shows progress for large items.
+- **✏️** opens a box to type something to send.
+- **History**: pinned items first, then recent. Tap to send again; tap the pin to pin;
+  swipe left to delete (with Undo); long-press for copy-to-phone, pin and delete. Search
+  matches word prefixes and ignores accents. Images aren't kept in history.
+
+**Remote screen** (mouse icon, top right)
+
+- **Trackpad**: one finger moves; tap clicks; two-finger tap right-clicks; two-finger drag
+  scrolls (following macOS's natural-scrolling setting).
+- **Left / Right buttons**: hold Left and move on the pad to drag.
+- **⌨** opens the phone keyboard; what you type is typed on the computer live.
+- **Key row**: tap ⌘ ⌃ ⌥ ⇧ then a key or letter for a shortcut (⌘C, ⌘Tab, ⌘Space…);
+  esc, tab, arrows, delete, home/end and page up/down tap once.
+
+**Device details** (USB icon, top right): connection and USB status, Pair / Forget, Clear
+history (keeps pins), and a log with transfer speeds.
+
+## Updating and resetting
+
+**Update firmware**: `cd firmware && ./flash.sh`. Pairing survives updates (it's in NVS,
+which flashing doesn't touch).
+
+**Update the app**: rebuild and reinstall as in step 3. Pairing and history survive.
+
+**Forget a pairing on the phone**: Device details → **Forget**.
+
+**Factory-reset the dongle** (new device key, no pairing):
+
+```bash
+. ~/esp/esp-idf/export.sh
+python -c "import serial; serial.Serial('/dev/cu.usbmodem<ClipBridge port>', 1200).close()"
+python -m esptool --chip esp32s3 -p /dev/cu.usbmodem101 erase_flash   # the bootloader port
+cd firmware && ./flash.sh
+```
+
+(If the dongle isn't responding, hold BOOT while plugging it in to get the bootloader port.)
+Then pair again; the app's old entry for that dongle no longer matches and it asks to pair.
