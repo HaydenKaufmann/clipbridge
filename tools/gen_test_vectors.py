@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Reference implementation of the ClipBridge pairing and message crypto.
+
+Prints fixed test vectors that the firmware self-test (firmware/main/cb_crypto.c)
+and the Flutter unit tests (app/test/crypto_test.dart) check against.
+See docs/protocol.md. Requires: pip install cryptography
+"""
+import hashlib
+import json
+import struct
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+COMMIT_LABEL = b"ClipBridge commit v1"
+CODE_LABEL = b"ClipBridge pair v1"
+SESSION_SALT = b"ClipBridge session v1"
+MSG_VERSION = 1
+NONCE_PREFIX_APP_TO_DEV = b"\x00\x00\x00\x01"
+
+
+def raw_pub(priv: X25519PrivateKey) -> bytes:
+    return priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+
+
+def commitment(dev_pub, app_pub, nd):
+    return hashlib.sha256(COMMIT_LABEL + dev_pub + app_pub + nd).digest()
+
+
+def pair_code(dev_pub, app_pub, nd, na):
+    h = hashlib.sha256(CODE_LABEL + dev_pub + app_pub + nd + na).digest()
+    return struct.unpack(">I", h[:4])[0] % 1_000_000
+
+
+def session_key(own_priv, peer_pub, dev_pub, app_pub):
+    shared = own_priv.exchange(X25519PublicKey.from_public_bytes(peer_pub))
+    return HKDF(hashes.SHA256(), 32, SESSION_SALT, dev_pub + app_pub).derive(shared), shared
+
+
+def encrypt(key, counter, plaintext):
+    header = bytes([MSG_VERSION]) + struct.pack(">Q", counter)
+    nonce = NONCE_PREFIX_APP_TO_DEV + struct.pack(">Q", counter)
+    return header + AESGCM(key).encrypt(nonce, plaintext, header)
+
+
+def main():
+    dev_priv_raw = bytes.fromhex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+    app_priv_raw = bytes.fromhex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb")
+    nd = bytes(range(0x10, 0x20))
+    na = bytes(range(0xA0, 0xB0))
+    counter = 7
+    plaintext = b"hello, ClipBridge"
+
+    dev_priv = X25519PrivateKey.from_private_bytes(dev_priv_raw)
+    app_priv = X25519PrivateKey.from_private_bytes(app_priv_raw)
+    dev_pub, app_pub = raw_pub(dev_priv), raw_pub(app_priv)
+
+    key_dev, shared = session_key(dev_priv, app_pub, dev_pub, app_pub)
+    key_app, _ = session_key(app_priv, dev_pub, dev_pub, app_pub)
+    assert key_dev == key_app
+
+    v = {
+        "dev_priv": dev_priv_raw.hex(),
+        "app_priv": app_priv_raw.hex(),
+        "dev_pub": dev_pub.hex(),
+        "app_pub": app_pub.hex(),
+        "shared": shared.hex(),
+        "nd": nd.hex(),
+        "na": na.hex(),
+        "commitment": commitment(dev_pub, app_pub, nd).hex(),
+        "code": f"{pair_code(dev_pub, app_pub, nd, na):06d}",
+        "session_key": key_dev.hex(),
+        "app_fingerprint": hashlib.sha256(app_pub).digest()[:8].hex(),
+        "counter": counter,
+        "plaintext": plaintext.decode(),
+        "message": encrypt(key_dev, counter, plaintext).hex(),
+    }
+    print(json.dumps(v, indent=2))
+
+
+if __name__ == "__main__":
+    main()

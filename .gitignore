@@ -1,0 +1,5 @@
+.DS_Store
+# Machine-specific editor settings (absolute paths)
+.vscode/
+# Office lock files
+~$*

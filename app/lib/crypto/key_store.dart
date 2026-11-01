@@ -1,0 +1,56 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'clipbridge_crypto.dart';
+
+/// The app's X25519 key pair and the dongles it has paired with, kept in the
+/// iOS Keychain / Android Keystore.
+class KeyStore {
+  static const _storage = FlutterSecureStorage();
+  static const _appPrivateKey = 'app_private_key';
+  static const _pairedPrefix = 'paired_device:';
+
+  SimpleKeyPair? _keyPair;
+
+  Future<SimpleKeyPair> appKeyPair() async {
+    if (_keyPair != null) return _keyPair!;
+    var stored = await _storage.read(key: _appPrivateKey);
+    if (stored == null) {
+      stored = base64Encode(ClipBridgeCrypto.randomBytes(ClipBridgeCrypto.keyLength));
+      await _storage.write(key: _appPrivateKey, value: stored);
+    }
+    return _keyPair = await ClipBridgeCrypto.keyPairFromPrivate(base64Decode(stored));
+  }
+
+  Future<Uint8List> appPublicKey() async => ClipBridgeCrypto.publicKeyOf(await appKeyPair());
+
+  Future<String> _slot(List<int> devicePublicKey) async {
+    final fp = await ClipBridgeCrypto.fingerprint(devicePublicKey);
+    return _pairedPrefix + fp.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  Future<bool> isPaired(List<int> devicePublicKey) async {
+    final stored = await _storage.read(key: await _slot(devicePublicKey));
+    return stored != null &&
+        ClipBridgeCrypto.constantTimeEquals(base64Decode(stored), devicePublicKey);
+  }
+
+  Future<void> savePairing(List<int> devicePublicKey) async {
+    await _storage.write(
+        key: await _slot(devicePublicKey), value: base64Encode(devicePublicKey));
+  }
+
+  Future<void> forget(List<int> devicePublicKey) async {
+    await _storage.delete(key: await _slot(devicePublicKey));
+  }
+
+  /// Session key for a paired dongle.
+  Future<SecretKey> sessionKeyFor(List<int> devicePublicKey) async {
+    final kp = await appKeyPair();
+    final shared = await ClipBridgeCrypto.sharedSecret(kp, devicePublicKey);
+    return ClipBridgeCrypto.sessionKey(shared, devicePublicKey, await appPublicKey());
+  }
+}
