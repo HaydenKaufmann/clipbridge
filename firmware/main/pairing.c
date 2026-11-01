@@ -135,13 +135,12 @@ static void button_task(void *arg)
         xSemaphoreTake(s_lock, portMAX_DELAY);
         bool changed = pairing_core_tick(&s_core, &s_store, down, now);
         set_led(pairing_core_led(&s_core, now));
-        uint64_t counter = s_core.counter;
         xSemaphoreGive(s_lock);
 
         if (changed) {
             emit_status();
             if (s_cb.on_counter) {
-                s_cb.on_counter(counter);
+                s_cb.on_counter(pairing_counter());
             }
         }
     }

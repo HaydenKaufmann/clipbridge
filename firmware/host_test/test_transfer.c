@@ -112,7 +112,9 @@ static void chunk(uint16_t id, uint32_t offset, const uint8_t *data, size_t n)
     frame[4] = (uint8_t)(offset >> 16);
     frame[5] = (uint8_t)(offset >> 8);
     frame[6] = (uint8_t)offset;
-    memcpy(frame + CB_CHUNK_HEADER_LEN, data, n);
+    if (n > 0) { /* memcpy from NULL is undefined even for 0 bytes */
+        memcpy(frame + CB_CHUNK_HEADER_LEN, data, n);
+    }
     transfer_core_on_chunk(&t, &env, frame, CB_CHUNK_HEADER_LEN + n);
 }
 

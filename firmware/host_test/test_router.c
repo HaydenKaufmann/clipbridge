@@ -101,7 +101,7 @@ static int deliver(const char *mime, const void *data, size_t len, router_result
 
 static void test_rejects_malformed_payloads(void)
 {
-    uint8_t empty[1];
+    uint8_t empty[1] = { 0 };
     TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, router_deliver(&out, empty, 0, NULL));
 
     uint8_t zero_mime[] = { 0, 'x' };
