@@ -142,6 +142,15 @@ class ClipBridgeDevice {
   SecretKey? _sessionKey;
   int _nextCounter = 1;
 
+  /// Sends run one at a time so messages reach the dongle in counter order.
+  Future<void> _queue = Future.value();
+
+  Future<T> _serial<T>(Future<T> Function() fn) {
+    final result = _queue.then((_) => fn());
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
   ClipBridgeDevice._(this.device);
 
   /// Connects, discovers services and subscribes to notifications.
@@ -235,8 +244,25 @@ class ClipBridgeDevice {
 
   /// Encrypts and sends content of any type. Small messages go in one write;
   /// larger ones as a chunked transfer, reporting progress from 0 to 1.
-  Future<void> sendPayload(String mime, List<int> data,
-      {void Function(double)? onProgress}) async {
+  Future<void> sendPayload(String mime, List<int> data, {void Function(double)? onProgress}) =>
+      _serial(() => _sendPayload(mime, data, onProgress));
+
+  /// Remote-control input: lowest latency, no reply. The dongle reports
+  /// problems through Device Status instead.
+  Future<void> sendInput(Uint8List ops) => _serial(() async {
+        final key = _sessionKey;
+        if (key == null) throw StateError('not paired');
+        final msg = await ClipBridgeCrypto.encrypt(
+            key, _nextCounter++, ClipBridgeCrypto.encodePayload('x-cb/input', ops));
+        if (msg.length <= mtu - 3) {
+          await _clipboard.write(msg, withoutResponse: true);
+        } else {
+          await _clipboard.write(msg, allowLongWrite: true); // e.g. a long TEXT op
+        }
+      });
+
+  Future<void> _sendPayload(
+      String mime, List<int> data, void Function(double)? onProgress) async {
     final key = _sessionKey;
     if (key == null) throw StateError('not paired');
     final plaintext = ClipBridgeCrypto.encodePayload(mime, data);

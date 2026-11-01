@@ -63,3 +63,17 @@ typedef enum {
 
 /* Payload inside the encryption: [mime length][mime][data] */
 #define CB_MIME_MAX       63
+
+/*
+ * Remote-control input: payload of content type CB_MIME_INPUT is a list of ops.
+ * Always sent to USB HID, even while the desktop agent is running.
+ *   [0x01][mods][keycode]                          KEY: tap a HID keycode
+ *   [0x02][mods][ascii]                            CHAR: tap an ASCII key (+ extra mods)
+ *   [0x03][buttons][dx i16][dy i16][wheel i8][pan i8]  MOUSE (BE)
+ *   [0x04][len u16][utf8...]                       TEXT: type a string
+ */
+#define CB_MIME_INPUT     "x-cb/input"
+#define CB_OP_KEY         0x01
+#define CB_OP_CHAR        0x02
+#define CB_OP_MOUSE       0x03
+#define CB_OP_TEXT        0x04

@@ -10,6 +10,7 @@ import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
 import '../widgets/pairing_flow.dart';
 import 'device_screen.dart';
+import 'remote_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -181,6 +182,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       appBar: AppBar(
         title: const Text('ClipBridge'),
         actions: [
+          IconButton(
+            tooltip: 'Trackpad and keyboard',
+            icon: const Icon(Icons.mouse),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const RemoteScreen())),
+          ),
           IconButton(
             tooltip: 'Device details',
             icon: const Icon(Icons.usb),

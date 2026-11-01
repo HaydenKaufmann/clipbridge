@@ -46,11 +46,46 @@ static cb_error_t status_error_for(int att_err)
 /* Typing runs at ~500 characters/s; beyond this, use the agent. */
 #define TYPE_LIMIT_BYTES 8000
 
+/* Runs a list of remote-control ops (cb_protocol.h). Input never goes to the agent. */
+static int handle_input(const uint8_t *p, size_t len)
+{
+    size_t i = 0;
+    bool dropped = false;
+    while (i < len) {
+        uint8_t op = p[i];
+        if (op == CB_OP_KEY && i + 3 <= len) {
+            dropped |= !usb_hid_key(p[i + 1], p[i + 2]);
+            i += 3;
+        } else if (op == CB_OP_CHAR && i + 3 <= len) {
+            dropped |= !usb_hid_char(p[i + 1], (char)p[i + 2]);
+            i += 3;
+        } else if (op == CB_OP_MOUSE && i + 8 <= len) {
+            int16_t dx = (int16_t)(p[i + 2] << 8 | p[i + 3]);
+            int16_t dy = (int16_t)(p[i + 4] << 8 | p[i + 5]);
+            dropped |= !usb_hid_mouse(p[i + 1], dx, dy, (int8_t)p[i + 6], (int8_t)p[i + 7]);
+            i += 8;
+        } else if (op == CB_OP_TEXT && i + 3 <= len) {
+            size_t n = (size_t)(p[i + 1] << 8 | p[i + 2]);
+            if (i + 3 + n > len) {
+                return CB_ATT_ERR_BAD_FORMAT;
+            }
+            dropped |= usb_keyboard_type(p + i + 3, n) < n;
+            i += 3 + n;
+        } else {
+            return CB_ATT_ERR_BAD_FORMAT;
+        }
+    }
+    return dropped ? CB_ATT_ERR_QUEUE_FULL : 0;
+}
+
 /* Sends decrypted content to the agent if it's running, otherwise types it. */
 static int route(const char *mime, const uint8_t *data, size_t len, bool *via_agent)
 {
     if (!usb_keyboard_mounted()) {
         return CB_ATT_ERR_USB_NOT_CONNECTED;
+    }
+    if (strcmp(mime, CB_MIME_INPUT) == 0) {
+        return handle_input(data, len);
     }
     *via_agent = agent_link_send_clip(mime, data, len);
     if (*via_agent) {
@@ -97,8 +132,10 @@ static int deliver_message(uint8_t *msg, size_t len)
         set_error(status_error_for(rc));
         return rc;
     }
-    ESP_LOGI(TAG, "%s %s, %u bytes", via_agent ? "sent to agent:" : "typing", mime,
-             (unsigned)plain_len);
+    if (strcmp(mime, CB_MIME_INPUT) != 0) {
+        ESP_LOGI(TAG, "%s %s, %u bytes", via_agent ? "sent to agent:" : "typing", mime,
+                 (unsigned)plain_len);
+    }
     set_error(CB_ERR_NONE);
     return 0;
 }
@@ -119,6 +156,12 @@ static int on_clipboard(const uint8_t *data, size_t len)
     int rc = deliver_message(msg, len);
     memset(msg, 0, len);
     return rc;
+}
+
+static void on_disconnect(void)
+{
+    transfer_reset();
+    usb_hid_release_all();
 }
 
 static void on_agent_presence(bool present)
@@ -218,7 +261,7 @@ void app_main(void)
         .on_control   = on_control,
         .on_key_read  = pairing_kx_read,
         .on_key_write = pairing_kx_write,
-        .on_disconnect = transfer_reset,
+        .on_disconnect = on_disconnect,
     };
     ble_clipboard_init(&ble_cb);
 }

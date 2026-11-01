@@ -4,6 +4,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/stream_buffer.h"
 #include "freertos/task.h"
 #include "soc/rtc_cntl_reg.h"
@@ -15,6 +16,8 @@
 static const char *TAG = "usb";
 
 #define TYPE_QUEUE_SIZE     8192
+#define EVENT_QUEUE_LEN     64
+#define CHARS_PER_TURN      8      /* typed between checks for mouse/key events */
 #define TYPER_TASK_CORE     1
 #define HID_READY_TIMEOUT   pdMS_TO_TICKS(100)
 #define BOOTLOADER_BAUD     1200
@@ -44,14 +47,22 @@ enum {
 
 #define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + TUD_HID_DESC_LEN + TUD_CDC_DESC_LEN)
 
+enum {
+    REPORT_ID_KEYBOARD = 1,
+    REPORT_ID_MOUSE,
+};
+
+/* Keyboard and mouse share one HID interface via report IDs, which saves a USB
+   endpoint (the S3 has few) at the cost of BIOS boot-protocol support. */
 static const uint8_t s_hid_report_desc[] = {
-    TUD_HID_REPORT_DESC_KEYBOARD(),
+    TUD_HID_REPORT_DESC_KEYBOARD(HID_REPORT_ID(REPORT_ID_KEYBOARD)),
+    TUD_HID_REPORT_DESC_MOUSE(HID_REPORT_ID(REPORT_ID_MOUSE)),
 };
 
 static const uint8_t s_config_desc[] = {
     TUD_CONFIG_DESCRIPTOR(1, ITF_NUM_TOTAL, 0, CONFIG_TOTAL_LEN, 0, 100),
-    TUD_HID_DESCRIPTOR(ITF_NUM_HID, STR_HID, HID_ITF_PROTOCOL_KEYBOARD,
-                       sizeof(s_hid_report_desc), EP_HID_IN, 8, 1),
+    TUD_HID_DESCRIPTOR(ITF_NUM_HID, STR_HID, HID_ITF_PROTOCOL_NONE,
+                       sizeof(s_hid_report_desc), EP_HID_IN, 16, 1),
     TUD_CDC_DESCRIPTOR(ITF_NUM_CDC, STR_CDC, EP_CDC_NOTIF, 8, EP_CDC_OUT, EP_CDC_IN, 64),
 };
 
@@ -60,7 +71,7 @@ static const char *s_strings[] = {
     [STR_MANUFACTURER] = "ClipBridge",
     [STR_PRODUCT]      = "ClipBridge Dongle",
     [STR_SERIAL]       = NULL, /* filled from the chip MAC by esp_tinyusb */
-    [STR_HID]          = "ClipBridge Keyboard",
+    [STR_HID]          = "ClipBridge Keyboard and Mouse",
     [STR_CDC]          = "ClipBridge Serial",
 };
 
@@ -85,7 +96,20 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
 
 /* ---------- State ---------- */
 
+typedef enum { EV_KEY, EV_CHAR, EV_MOUSE, EV_RELEASE_ALL } event_type_t;
+
+typedef struct {
+    uint8_t type;
+    uint8_t mods;
+    uint8_t code;      /* HID keycode (EV_KEY) or ASCII (EV_CHAR) */
+    uint8_t buttons;
+    int16_t dx, dy;
+    int8_t wheel, pan;
+} hid_event_t;
+
 static StreamBufferHandle_t s_queue;
+static QueueHandle_t s_events;
+static TaskHandle_t s_hid_task;
 static volatile bool s_mounted;
 static usb_keyboard_state_cb_t s_on_state;
 static usb_console_open_cb_t s_on_console_open;
@@ -100,7 +124,39 @@ bool usb_keyboard_mounted(void)
 
 size_t usb_keyboard_type(const uint8_t *utf8, size_t len)
 {
-    return xStreamBufferSend(s_queue, utf8, len, 0);
+    size_t n = xStreamBufferSend(s_queue, utf8, len, 0);
+    xTaskNotifyGive(s_hid_task);
+    return n;
+}
+
+static bool post(const hid_event_t *ev)
+{
+    if (!s_mounted || xQueueSend(s_events, ev, 0) != pdTRUE) {
+        return false;
+    }
+    xTaskNotifyGive(s_hid_task);
+    return true;
+}
+
+bool usb_hid_key(uint8_t mods, uint8_t keycode)
+{
+    return post(&(hid_event_t){ .type = EV_KEY, .mods = mods, .code = keycode });
+}
+
+bool usb_hid_char(uint8_t mods, char c)
+{
+    return post(&(hid_event_t){ .type = EV_CHAR, .mods = mods, .code = (uint8_t)c });
+}
+
+bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan)
+{
+    return post(&(hid_event_t){ .type = EV_MOUSE, .buttons = buttons,
+                                .dx = dx, .dy = dy, .wheel = wheel, .pan = pan });
+}
+
+void usb_hid_release_all(void)
+{
+    post(&(hid_event_t){ .type = EV_RELEASE_ALL });
 }
 
 static void usb_event(tinyusb_event_t *event, void *arg)
@@ -164,11 +220,11 @@ static void cdc_rx(int itf, cdcacm_event_t *event)
     }
 }
 
-/* ---------- Typing ---------- */
+/* ---------- HID output ---------- */
 
 static const uint8_t s_ascii_to_hid[128][2] = { HID_ASCII_TO_KEYCODE };
 
-static bool send_report(uint8_t modifier, uint8_t keycode)
+static bool wait_ready(void)
 {
     TickType_t start = xTaskGetTickCount();
     while (!tud_hid_ready()) {
@@ -177,48 +233,102 @@ static bool send_report(uint8_t modifier, uint8_t keycode)
         }
         vTaskDelay(1);
     }
-    uint8_t keys[6] = { keycode, 0, 0, 0, 0, 0 };
-    return tud_hid_keyboard_report(0, modifier, keys);
+    return true;
 }
 
-static bool type_char(uint8_t c)
+static bool key_report(uint8_t modifier, uint8_t keycode)
+{
+    uint8_t keys[6] = { keycode, 0, 0, 0, 0, 0 };
+    return wait_ready() && tud_hid_keyboard_report(REPORT_ID_KEYBOARD, modifier, keys);
+}
+
+static bool tap_key(uint8_t modifier, uint8_t keycode)
+{
+    return key_report(modifier, keycode) && key_report(0, 0);
+}
+
+/* ASCII via the US layout table; `extra` adds modifiers, e.g. GUI for Cmd+C. */
+static bool tap_char(uint8_t extra, uint8_t c)
 {
     if (c >= 128) {
         c = '?';
     }
-    uint8_t shift = s_ascii_to_hid[c][0];
     uint8_t keycode = s_ascii_to_hid[c][1];
     if (keycode == 0) {
         return true; /* unmapped control character: skip */
     }
-    uint8_t modifier = shift ? KEYBOARD_MODIFIER_LEFTSHIFT : 0;
-    return send_report(modifier, keycode) && send_report(0, 0);
+    uint8_t modifier = extra | (s_ascii_to_hid[c][0] ? KEYBOARD_MODIFIER_LEFTSHIFT : 0);
+    return tap_key(modifier, keycode);
 }
 
-static void typer_task(void *arg)
+/* Relative moves are int8 per report; split bigger ones. */
+static bool mouse_move(uint8_t buttons, int dx, int dy, int8_t wheel, int8_t pan)
 {
-    uint8_t buf[64];
+    do {
+        int8_t sx = dx > 127 ? 127 : dx < -127 ? -127 : dx;
+        int8_t sy = dy > 127 ? 127 : dy < -127 ? -127 : dy;
+        if (!wait_ready() || !tud_hid_mouse_report(REPORT_ID_MOUSE, buttons, sx, sy, wheel, pan)) {
+            return false;
+        }
+        dx -= sx;
+        dy -= sy;
+        wheel = pan = 0;
+    } while (dx != 0 || dy != 0);
+    return true;
+}
+
+static void handle_event(const hid_event_t *ev)
+{
+    switch (ev->type) {
+    case EV_KEY:   tap_key(ev->mods, ev->code); break;
+    case EV_CHAR:  tap_char(ev->mods, ev->code); break;
+    case EV_MOUSE: mouse_move(ev->buttons, ev->dx, ev->dy, ev->wheel, ev->pan); break;
+    case EV_RELEASE_ALL:
+        /* e.g. the phone disconnected mid-drag: don't leave a button held down */
+        key_report(0, 0);
+        mouse_move(0, 0, 0, 0, 0);
+        break;
+    }
+}
+
+static void hid_task(void *arg)
+{
+    hid_event_t ev;
+    uint8_t buf[CHARS_PER_TURN];
+
     for (;;) {
-        size_t n = xStreamBufferReceive(s_queue, buf, sizeof(buf), portMAX_DELAY);
-        if (!s_mounted) {
-            /* Don't save text up to type later into whatever window is focused then. */
-            ESP_LOGW(TAG, "not attached to a host, dropping %u bytes", (unsigned)n);
-            continue;
-        }
-        for (size_t i = 0; i < n; i++) {
-            uint8_t c = buf[i];
-            if (c == '\r') {
-                continue; /* '\n' alone produces Enter; avoid a double newline on CRLF */
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        bool more;
+        do {
+            /* Pointer and key events first, then a few typed characters, so the
+               mouse stays responsive while long text is being typed. */
+            while (xQueueReceive(s_events, &ev, 0) == pdTRUE) {
+                if (s_mounted) {
+                    handle_event(&ev);
+                }
             }
-            if ((c & 0xC0) == 0x80) {
-                continue; /* UTF-8 continuation byte: its lead byte already typed '?' */
-            }
-            if (!type_char(c)) {
-                ESP_LOGW(TAG, "HID report failed, dropping rest of queue");
+
+            size_t n = xStreamBufferReceive(s_queue, buf, sizeof(buf), 0);
+            if (n > 0 && !s_mounted) {
+                /* Don't save text up to type later into whatever window is focused then. */
                 xStreamBufferReset(s_queue);
-                break;
+                ESP_LOGW(TAG, "not attached to a host, dropping queued text");
+                n = 0;
             }
-        }
+            for (size_t i = 0; i < n; i++) {
+                uint8_t c = buf[i];
+                if (c == '\r' || (c & 0xC0) == 0x80) {
+                    continue; /* CRLF -> one Enter; UTF-8 continuation bytes: lead byte typed '?' */
+                }
+                if (!tap_char(0, c)) {
+                    ESP_LOGW(TAG, "HID report failed, dropping rest of queue");
+                    xStreamBufferReset(s_queue);
+                    break;
+                }
+            }
+            more = uxQueueMessagesWaiting(s_events) > 0 || !xStreamBufferIsEmpty(s_queue);
+        } while (more);
     }
 }
 
@@ -231,7 +341,9 @@ void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t o
     s_on_console_open = on_console_open;
     s_on_cdc_rx = on_cdc_rx;
     s_queue = xStreamBufferCreate(TYPE_QUEUE_SIZE, 1);
-    assert(s_queue);
+    s_events = xQueueCreate(EVENT_QUEUE_LEN, sizeof(hid_event_t));
+    assert(s_queue && s_events);
+    xTaskCreatePinnedToCore(hid_task, "hid", 4096, NULL, 5, &s_hid_task, TYPER_TASK_CORE);
 
     const esp_timer_create_args_t timer_args = {
         .callback = enter_bootloader,
@@ -259,6 +371,5 @@ void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t o
     ESP_ERROR_CHECK(tinyusb_cdcacm_init(&cdc_cfg));
     ESP_ERROR_CHECK(tinyusb_console_init(TINYUSB_CDC_ACM_0));
 
-    xTaskCreatePinnedToCore(typer_task, "typer", 4096, NULL, 4, NULL, TYPER_TASK_CORE);
-    ESP_LOGI(TAG, "USB HID keyboard + CDC console ready");
+    ESP_LOGI(TAG, "USB HID keyboard/mouse + CDC console ready");
 }

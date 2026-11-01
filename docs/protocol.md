@@ -77,8 +77,11 @@ body   = AES-256-GCM(key, nonce, payload, aad = header)
 msg    = header ‖ ciphertext ‖ tag(16)
 ```
 
-The dongle only accepts a counter greater than the last one it accepted, and persists that
-value. The app reads Session Nonce after connecting and continues from there, so it never
+The dongle only accepts a counter greater than the last one it accepted. It persists a
+*reservation* rather than every value: when an accepted counter passes the stored
+reservation, the reservation jumps 1000 ahead and is written to flash. After a reboot the
+whole reserved block counts as used. This keeps 60 Hz trackpad input from wearing out the
+flash while still rejecting replays across reboots. The app reads Session Nonce after connecting and continues from there, so it never
 has to store a counter.
 
 A message of up to 512 bytes goes in one write-with-response to Clipboard Write, so errors
@@ -103,6 +106,26 @@ per-chunk encryption would only add overhead. The dongle buffers up to 4 MB in P
 The BLE link layer already retransmits and keeps order, so there are no per-chunk acks:
 a chunk whose offset isn't the next expected one marks the transfer broken, and END reports
 `0x8B` so the app can resend. A new START or a disconnect drops any unfinished transfer.
+
+## Remote control (trackpad and keyboard)
+
+Content type `x-cb/input` carries a list of ops, replayed as USB keyboard/mouse input. It
+always goes to USB HID, even while the desktop agent is running. Integers are big-endian.
+
+| Op | Bytes | |
+|---|---|---|
+| KEY | `[0x01][mods][keycode]` | tap a HID keycode (Enter, arrows, …) |
+| CHAR | `[0x02][mods][ascii]` | tap the key for an ASCII char, plus modifiers (⌘C) |
+| MOUSE | `[0x03][buttons][dx i16][dy i16][wheel i8][pan i8]` | relative move with button state |
+| TEXT | `[0x04][len u16][utf8…]` | type a string (US layout) |
+
+Modifier bits: Ctrl `0x01`, Shift `0x02`, Alt/Option `0x04`, GUI/Command `0x08`.
+Buttons: left `0x01`, right `0x02`, middle `0x04`.
+
+The app batches pointer motion every 16 ms and sends these as write-without-response
+messages for low latency; errors show up in Device Status. On disconnect the dongle
+releases all keys and buttons. USB exposes one HID interface with two report IDs
+(keyboard 1, mouse 2) to stay within the S3's endpoint budget.
 
 ## Routing
 

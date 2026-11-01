@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -306,6 +307,13 @@ class DongleController extends Notifier<DongleState> {
     final secs = watch.elapsedMilliseconds / 1000;
     _log('Sent $mime, ${kb.toStringAsFixed(1)} KB in ${secs.toStringAsFixed(1)} s'
         '${kb > 8 ? ' (${(kb / secs).toStringAsFixed(0)} KB/s)' : ''}');
+  }
+
+  /// Remote-control input (see remote/input_ops.dart). Fire-and-forget.
+  Future<void> sendInput(Uint8List ops) async {
+    final cb = state.device;
+    if (cb == null || !state.paired) return;
+    await cb.sendInput(ops);
   }
 
   Future<void> ping() async {

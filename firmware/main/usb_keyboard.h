@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 /*
- * USB composite device: HID boot keyboard (interface 0) + CDC ACM (interfaces 1-2).
+ * USB composite device: HID keyboard + mouse (interface 0, report IDs 1/2) and
+ * CDC ACM (interfaces 1-2).
  *
  * The CDC port carries the ESP log console. Opening it at 1200 baud reboots
  * the chip into the ROM bootloader so it can be reflashed without the BOOT button.
@@ -31,3 +32,20 @@ bool usb_keyboard_mounted(void);
  * Returns the number of bytes accepted (less than len if the queue is full).
  */
 size_t usb_keyboard_type(const uint8_t *utf8, size_t len);
+
+/*
+ * Remote-control input. All queue to the HID task and return false if the
+ * queue is full or no host is attached. Safe from any task.
+ */
+
+/* Press and release a HID keycode with modifiers (KEYBOARD_MODIFIER_*). */
+bool usb_hid_key(uint8_t mods, uint8_t keycode);
+
+/* Press and release the key for an ASCII character, plus extra modifiers (e.g. GUI + 'c'). */
+bool usb_hid_char(uint8_t mods, char c);
+
+/* Relative pointer move with button state (bit 0 left, 1 right, 2 middle) and scroll. */
+bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan);
+
+/* Release all keys and mouse buttons. */
+void usb_hid_release_all(void);

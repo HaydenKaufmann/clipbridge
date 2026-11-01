@@ -25,7 +25,16 @@ static const char *TAG = "pairing";
 #define NVS_NAMESPACE       "cbpair"
 #define NVS_DEV_PRIV        "dev_priv"
 #define NVS_PEER_PUB        "peer_pub"
-#define NVS_COUNTER         "counter"
+#define NVS_COUNTER         "counter"   /* counter reservation, not the last value */
+
+/*
+ * The replay counter is persisted in blocks: flash only gets written when the
+ * accepted counter passes the stored reservation, which then jumps ahead by
+ * this much. After a reboot everything up to the reservation counts as used,
+ * so old messages still can't be replayed. Keeps 60 Hz mouse input from
+ * wearing out the flash.
+ */
+#define COUNTER_BLOCK       1000
 
 typedef enum {
     PHASE_IDLE,
@@ -44,7 +53,8 @@ static uint8_t  s_dev_pub[CBC_KEY_LEN];
 static bool     s_paired;
 static uint8_t  s_peer_pub[CBC_KEY_LEN];
 static uint8_t  s_session_key[CBC_KEY_LEN];
-static uint64_t s_counter;
+static uint64_t s_counter;   /* last accepted */
+static uint64_t s_reserved;  /* persisted upper bound; s_counter <= s_reserved */
 
 /* In-progress pairing */
 static phase_t    s_phase = PHASE_IDLE;
@@ -129,6 +139,7 @@ static bool commit_pairing(void)
     memcpy(s_session_key, key, CBC_KEY_LEN);
     memset(key, 0, sizeof(key));
     s_counter = 0;
+    s_reserved = 0;
     s_paired = true;
     return true;
 }
@@ -225,8 +236,11 @@ int pairing_decrypt(const uint8_t *msg, size_t len, uint8_t *out, size_t *out_le
         case CBC_OK:
             /* Only advance after authentication, so forged headers can't burn counters. */
             s_counter = counter;
-            nvs_set_u64(s_nvs, NVS_COUNTER, counter);
-            nvs_commit(s_nvs);
+            if (counter > s_reserved) {
+                s_reserved = counter + COUNTER_BLOCK;
+                nvs_set_u64(s_nvs, NVS_COUNTER, s_reserved);
+                nvs_commit(s_nvs);
+            }
             break;
         case CBC_ERR_AUTH:   rc = CB_ATT_ERR_AUTH_FAILED; break;
         case CBC_ERR_FORMAT: rc = CB_ATT_ERR_BAD_FORMAT; break;
@@ -341,7 +355,9 @@ static void load_pairing(void)
         return;
     }
     memset(shared, 0, sizeof(shared));
-    nvs_get_u64(s_nvs, NVS_COUNTER, &s_counter);
+    /* Treat the whole reserved block as used: some of it may have been accepted. */
+    nvs_get_u64(s_nvs, NVS_COUNTER, &s_reserved);
+    s_counter = s_reserved;
     s_paired = true;
 
     uint8_t fp[CBC_FINGERPRINT_LEN];
