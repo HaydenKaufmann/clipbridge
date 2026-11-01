@@ -37,6 +37,13 @@ step "app: test" bash -c 'cd app && flutter test'
 step "agent: format" bash -c 'cd agent && cargo fmt --check'
 step "agent: clippy" bash -c 'cd agent && cargo clippy --all-targets --quiet -- -D warnings'
 step "agent: test" bash -c 'cd agent && cargo test --quiet'
+# Type-check for Windows too, to catch Unix-only APIs before CI's Windows job does.
+if rustup target list --installed 2>/dev/null | grep -q x86_64-pc-windows-gnu; then
+    step "agent: clippy (Windows target)" bash -c 'cd agent &&
+        cargo clippy --target x86_64-pc-windows-gnu --all-targets --quiet -- -D warnings'
+else
+    echo "(skipping Windows type-check: rustup target add x86_64-pc-windows-gnu)"
+fi
 
 step "firmware: clang-format" clang-format --dry-run --Werror firmware/main/*.c firmware/main/*.h
 step "firmware: cppcheck" bash -c 'cd firmware && cppcheck --enable=warning,performance,portability,style \

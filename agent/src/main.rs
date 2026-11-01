@@ -91,10 +91,12 @@ fn run(verbose: bool) -> Result<()> {
 
 /// Talks to one connected dongle until it goes away.
 fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<()> {
-    let mut port = serialport::new(port_name, 115_200)
-        .timeout(Duration::from_millis(200))
-        // Don't lock the port, so flash.sh can still reach the dongle.
-        .exclusive(false)
+    let builder = serialport::new(port_name, 115_200).timeout(Duration::from_millis(200));
+    // Don't lock the port, so flash.sh can still reach the dongle. Unix only:
+    // Windows COM ports are always exclusive and serialport has no such option there.
+    #[cfg(unix)]
+    let builder = builder.exclusive(false);
+    let mut port = builder
         .open()
         .with_context(|| format!("can't open {port_name}"))?;
     port.write_data_terminal_ready(true)?;
