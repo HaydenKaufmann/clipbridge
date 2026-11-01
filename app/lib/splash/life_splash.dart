@@ -15,7 +15,10 @@ class LifeSplash extends StatefulWidget {
   /// For tests: a fixed seed makes the animation deterministic.
   final Random? random;
 
-  const LifeSplash({super.key, required this.onDone, this.random});
+  /// A line at the bottom (e.g. the author's name) that fades in as the logo forms.
+  final String? credit;
+
+  const LifeSplash({super.key, required this.onDone, this.random, this.credit});
 
   /// Columns across the screen; the 35-cell-wide logo needs a little margin.
   static const columns = 40;
@@ -25,6 +28,10 @@ class LifeSplash extends StatefulWidget {
   static const wavePhase = Duration(milliseconds: 550);
   static const total = Duration(milliseconds: 2100);
   static const generation = Duration(milliseconds: 85);
+
+  /// The credit starts appearing once the wave has drawn the middle of the logo.
+  static const creditFadeIn = Duration(milliseconds: 1200);
+  static const creditFadeLength = Duration(milliseconds: 400);
 
   @override
   State<LifeSplash> createState() => _LifeSplashState();
@@ -67,6 +74,14 @@ class _LifeSplashState extends State<LifeSplash> with SingleTickerProviderStateM
       }
     }
     _ticker.start();
+  }
+
+  /// 0 → 1 as the credit fades in, driven by the same clock as the cells.
+  double get _creditOpacity {
+    final t =
+        (_last - LifeSplash.creditFadeIn).inMicroseconds /
+        LifeSplash.creditFadeLength.inMicroseconds;
+    return Curves.easeOut.transform(t.clamp(0.0, 1.0));
   }
 
   void _finish() {
@@ -115,17 +130,40 @@ class _LifeSplashState extends State<LifeSplash> with SingleTickerProviderStateM
             final cell = constraints.maxWidth / LifeSplash.columns;
             final rows = max(PixelLogo.height + 2, (constraints.maxHeight / cell).floor());
             if (_grid == null) _setUp(LifeSplash.columns, rows);
-            return CustomPaint(
-              size: Size.infinite,
-              painter: _LifePainter(
-                grid: _grid!,
-                brightness: _brightness,
-                cell: cell,
-                // Centre the grid vertically in the leftover space.
-                top: (constraints.maxHeight - rows * cell) / 2,
-                color: scheme.primary,
-                repaint: _frame,
-              ),
+            final credit = widget.credit;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                CustomPaint(
+                  painter: _LifePainter(
+                    grid: _grid!,
+                    brightness: _brightness,
+                    cell: cell,
+                    // Centre the grid vertically in the leftover space.
+                    top: (constraints.maxHeight - rows * cell) / 2,
+                    color: scheme.primary,
+                    repaint: _frame,
+                  ),
+                ),
+                if (credit != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    // Clear of the home indicator.
+                    bottom: MediaQuery.paddingOf(context).bottom + 28,
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _frame,
+                      builder: (context, _, child) =>
+                          Opacity(opacity: _creditOpacity, child: child),
+                      child: Text(
+                        credit,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 2),
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         ),

@@ -34,7 +34,11 @@ class _SplashGateState extends ConsumerState<SplashGate> {
       switchInCurve: Curves.easeOut,
       child: _done
           ? KeyedSubtree(key: const ValueKey('app'), child: widget.child)
-          : LifeSplash(key: const ValueKey('splash'), onDone: () => setState(() => _done = true)),
+          : LifeSplash(
+              key: const ValueKey('splash'),
+              credit: 'Hayden Kaufmann',
+              onDone: () => setState(() => _done = true),
+            ),
     );
   }
 }
