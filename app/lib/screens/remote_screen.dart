@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -206,7 +207,7 @@ class _Trackpad extends StatefulWidget {
   State<_Trackpad> createState() => _TrackpadState();
 }
 
-class _TrackpadState extends State<_Trackpad> {
+class _TrackpadState extends State<_Trackpad> with SingleTickerProviderStateMixin {
   static const _tapMaxTime = Duration(milliseconds: 220);
   static const _tapMaxTravel = 10.0;
 
@@ -214,6 +215,31 @@ class _TrackpadState extends State<_Trackpad> {
   int _maxFingers = 0;
   double _travel = 0;
   DateTime? _gestureStart;
+
+  final _trail = _Trail();
+  late final Ticker _ticker = createTicker((t) {
+    _trail.tick(t);
+    if (_trail.cells.isEmpty) _ticker.stop();
+  });
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _trail.dispose();
+    super.dispose();
+  }
+
+  /// Lights the cells along the finger's path, so fast swipes don't skip any.
+  void _light(Offset from, Offset to) {
+    if (!_ticker.isActive) {
+      _trail.now = Duration.zero;
+      unawaited(_ticker.start());
+    }
+    final steps = ((to - from).distance / (_Trail.cell / 2)).ceil().clamp(1, 64);
+    for (var i = 0; i <= steps; i++) {
+      _trail.light(Offset.lerp(from, to, i / steps)!);
+    }
+  }
 
   void _down(PointerDownEvent e) {
     if (_pointers.isEmpty) {
@@ -223,10 +249,13 @@ class _TrackpadState extends State<_Trackpad> {
     }
     _pointers[e.pointer] = e.position;
     if (_pointers.length > _maxFingers) _maxFingers = _pointers.length;
+    _light(e.localPosition, e.localPosition);
   }
 
   void _move(PointerMoveEvent e) {
-    if (!widget.enabled || !_pointers.containsKey(e.pointer)) return;
+    if (!_pointers.containsKey(e.pointer)) return;
+    _light(e.localPosition - e.localDelta, e.localPosition);
+    if (!widget.enabled) return;
     _pointers[e.pointer] = e.position;
     _travel += e.delta.distance;
     if (_pointers.length == 1) {
@@ -266,15 +295,14 @@ class _TrackpadState extends State<_Trackpad> {
             border: Border.all(color: scheme.outlineVariant),
           ),
           child: CustomPaint(
-            painter: _GridPainter(CbColors.grid(scheme)),
+            painter: _GridPainter(
+              line: CbColors.grid(scheme),
+              lit: scheme.primary,
+              glow: scheme.brightness == Brightness.dark,
+              trail: _trail,
+            ),
             child: Stack(
               children: [
-                Center(
-                  child: Opacity(
-                    opacity: widget.enabled ? 0.5 : 0.2,
-                    child: GliderMark(size: 54, color: scheme.primary),
-                  ),
-                ),
                 Positioned(left: 12, right: 12, bottom: 12, child: _Legend(scheme: scheme)),
               ],
             ),
@@ -285,16 +313,41 @@ class _TrackpadState extends State<_Trackpad> {
   }
 }
 
-class _GridPainter extends CustomPainter {
-  final Color color;
+/// Grid cells the finger has passed over, and when; each fades out on its own.
+class _Trail extends ChangeNotifier {
+  static const cell = 18.0;
+  static const fade = Duration(milliseconds: 700);
 
-  _GridPainter(this.color);
+  final cells = <(int, int), Duration>{};
+  Duration now = Duration.zero;
+
+  void light(Offset p) {
+    if (p.dx < 0 || p.dy < 0) return;
+    cells[((p.dx / cell).floor(), (p.dy / cell).floor())] = now;
+    notifyListeners();
+  }
+
+  void tick(Duration t) {
+    now = t;
+    cells.removeWhere((_, lit) => t - lit > fade);
+    notifyListeners();
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  final Color line;
+  final Color lit;
+  final bool glow;
+  final _Trail trail;
+
+  _GridPainter({required this.line, required this.lit, required this.glow, required this.trail})
+    : super(repaint: trail);
 
   @override
   void paint(Canvas canvas, Size size) {
-    const step = 18.0;
+    const step = _Trail.cell;
     final paint = Paint()
-      ..color = color
+      ..color = line
       ..strokeWidth = 1;
     for (var x = step; x < size.width; x += step) {
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
@@ -302,10 +355,30 @@ class _GridPainter extends CustomPainter {
     for (var y = step; y < size.height; y += step) {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }
+
+    final fadeMs = _Trail.fade.inMilliseconds;
+    for (final MapEntry(key: (cx, cy), value: at) in trail.cells.entries) {
+      final age = (trail.now - at).inMilliseconds.clamp(0, fadeMs) / fadeMs;
+      final alpha = Curves.easeIn.transform(1 - age);
+      final rect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(cx * step, cy * step, step, step).deflate(2),
+        const Radius.circular(3),
+      );
+      if (glow) {
+        canvas.drawRRect(
+          rect,
+          Paint()
+            ..color = lit.withValues(alpha: alpha * 0.5)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        );
+      }
+      canvas.drawRRect(rect, Paint()..color = lit.withValues(alpha: alpha * 0.85));
+    }
   }
 
   @override
-  bool shouldRepaint(_GridPainter old) => old.color != color;
+  bool shouldRepaint(_GridPainter old) =>
+      old.line != line || old.lit != lit || old.glow != glow || old.trail != trail;
 }
 
 class _Legend extends StatelessWidget {
