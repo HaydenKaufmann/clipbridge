@@ -10,6 +10,7 @@
  * Where decrypted content goes. Hardware-free so it can be unit-tested on a host
  * (firmware/host_test); the outputs are injected.
  *
+ *   x-cb/name           -> renames the dongle (works without a computer)
  *   x-cb/input          -> USB HID ops, always
  *   agent present       -> desktop agent (any content type)
  *   text/plain <= 8 KB  -> typed via USB HID
@@ -28,6 +29,8 @@ typedef struct {
     bool (*hid_key)(uint8_t mods, uint8_t keycode);
     bool (*hid_char)(uint8_t mods, char c);
     bool (*hid_mouse)(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan);
+    /* Stores and advertises a validated name (NUL-terminated, <= CB_NAME_MAX bytes). */
+    void (*set_name)(const char *name);
 } router_outputs_t;
 
 typedef struct {
@@ -42,6 +45,9 @@ typedef struct {
  */
 int router_deliver(const router_outputs_t *out, const uint8_t *payload, size_t len,
                    router_result_t *result);
+
+/* True if `name` is 1..CB_NAME_MAX bytes of well-formed UTF-8 with no control characters. */
+bool router_name_valid(const uint8_t *name, size_t len);
 
 /* Runs a list of remote-control ops (cb_protocol.h). Returns 0 or a CB_ATT_ERR_* code. */
 int router_handle_input(const router_outputs_t *out, const uint8_t *ops, size_t len);

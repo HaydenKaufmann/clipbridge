@@ -76,3 +76,7 @@ void ble_clipboard_notify_control(const uint8_t *data, size_t len);
 /* Update Session Nonce / Pairing Status values and notify. */
 void ble_clipboard_set_counter(uint64_t counter);
 void ble_clipboard_set_pairing_status(const uint8_t status[CB_PAIR_STATUS_LEN]);
+
+/* Sets the advertised name (<= CB_NAME_MAX bytes). Call before init for the initial name;
+ * later calls take effect at once if advertising, else at the next advertisement. */
+void ble_clipboard_set_name(const char *name);

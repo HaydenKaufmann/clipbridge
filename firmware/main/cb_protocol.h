@@ -77,3 +77,11 @@ typedef enum {
 #define CB_OP_CHAR    0x02
 #define CB_OP_MOUSE   0x03
 #define CB_OP_TEXT    0x04
+
+/*
+ * Dongle name: payload of content type CB_MIME_NAME is the new BLE name, UTF-8,
+ * 1..CB_NAME_MAX bytes, no control characters. Stored and advertised; needs no
+ * computer. It arrives encrypted, so only the paired phone can rename the dongle.
+ */
+#define CB_MIME_NAME "x-cb/name"
+#define CB_NAME_MAX  20
