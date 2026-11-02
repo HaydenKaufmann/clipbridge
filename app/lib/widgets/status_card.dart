@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ble/clipbridge_device.dart';
 import '../state/dongle_controller.dart';
 import '../theme/cb_theme.dart';
+import 'dongle_list.dart';
 import 'pairing_flow.dart';
 
 enum StatusTone { ready, waiting, attention }
@@ -24,9 +25,9 @@ StatusSummary statusSummary(DongleState s) => switch (s) {
     'turn on bluetooth to connect',
     StatusTone.attention,
   ),
-  DongleState(connection: DongleConnection.searching) => const StatusSummary(
+  DongleState(connection: DongleConnection.searching) => StatusSummary(
     'SEARCHING…',
-    'looking for your dongle',
+    'looking for ${s.targetName}',
     StatusTone.waiting,
   ),
   DongleState(connection: DongleConnection.connecting) || DongleState(checkingPairing: true) =>
@@ -42,12 +43,12 @@ StatusSummary statusSummary(DongleState s) => switch (s) {
     'plug the dongle into a computer',
     StatusTone.attention,
   ),
-  DongleState(status: DeviceStatus(clipboardMode: true)) => const StatusSummary(
+  DongleState(status: DeviceStatus(clipboardMode: true)) => StatusSummary(
     'READY · ENCRYPTED',
-    '→ computer clipboard',
+    '${s.name} → computer clipboard',
     StatusTone.ready,
   ),
-  _ => const StatusSummary('READY · ENCRYPTED', '→ types on computer', StatusTone.ready),
+  _ => StatusSummary('READY · ENCRYPTED', '${s.name} → types on computer', StatusTone.ready),
 };
 
 /// The tappable status strip at the top of the Clipboard tab.
@@ -59,7 +60,9 @@ class StatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final summary = statusSummary(ref.watch(dongleProvider));
+    final dongle = ref.watch(dongleProvider);
+    final summary = statusSummary(dongle);
+    final canSwitch = dongle.known.length > 1;
     final tone = switch (summary.tone) {
       StatusTone.ready => scheme.primary,
       StatusTone.waiting => scheme.outline,
@@ -69,7 +72,7 @@ class StatusCard extends ConsumerWidget {
     return Semantics(
       button: true,
       label: '${summary.title}, ${summary.detail}. Opens dongle details.',
-      excludeSemantics: !summary.offerPairing,
+      excludeSemantics: !summary.offerPairing && !canSwitch,
       child: Material(
         color: CbColors.card(scheme),
         shape: RoundedRectangleBorder(
@@ -110,6 +113,12 @@ class StatusCard extends ConsumerWidget {
                   FilledButton(
                     onPressed: () => runPairingFlow(context, ref),
                     child: const Text('PAIR'),
+                  )
+                else if (canSwitch)
+                  IconButton(
+                    tooltip: 'Send to another dongle',
+                    icon: Icon(Icons.swap_horiz, color: scheme.primary),
+                    onPressed: () => showDongleSwitcher(context, ref),
                   )
                 else
                   Padding(

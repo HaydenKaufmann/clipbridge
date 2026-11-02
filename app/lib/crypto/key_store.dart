@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../ble/known_dongle.dart';
 import 'clipbridge_crypto.dart';
 
 /// The app's X25519 key pair and the dongles it has paired with, kept in the
@@ -13,6 +14,7 @@ class KeyStore {
   static const _appPrivateKey = 'app_private_key';
   static const _pairedPrefix = 'paired_device:';
   static const _lastDeviceId = 'last_device_id';
+  static const _knownDongles = 'known_dongles';
   static const _databaseKey = 'database_key';
 
   /// Kept out of backups and off other devices, so a copy of the database
@@ -54,10 +56,21 @@ class KeyStore {
     await _storage.delete(key: await _slot(devicePublicKey));
   }
 
-  /// BLE id of the dongle used last, so the app reconnects to it first.
+  /// BLE id of the dongle to connect to: the one chosen last.
   Future<String?> lastDeviceId() => _storage.read(key: _lastDeviceId);
 
-  Future<void> setLastDeviceId(String id) => _storage.write(key: _lastDeviceId, value: id);
+  Future<void> setLastDeviceId(String? id) => id == null
+      ? _storage.delete(key: _lastDeviceId)
+      : _storage.write(key: _lastDeviceId, value: id);
+
+  /// The dongles this phone has paired with, with the names the user gave them.
+  Future<List<KnownDongle>> knownDongles() async {
+    final stored = await _storage.read(key: _knownDongles);
+    return stored == null ? [] : KnownDongle.decodeAll(stored);
+  }
+
+  Future<void> saveKnownDongles(List<KnownDongle> ds) =>
+      _storage.write(key: _knownDongles, value: KnownDongle.encodeAll(ds));
 
   /// The key the local database is encrypted with, or null if none was made yet.
   Future<Uint8List?> databaseKey() async {

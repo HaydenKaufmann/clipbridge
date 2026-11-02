@@ -37,15 +37,16 @@ lib/
 │   ├── library_screen.dart       categories, saved items, Face ID lock for sensitive ones
 │   ├── library_editor.dart       item editor (text / shortcut / macro steps), category sheet
 │   ├── remote_screen.dart        trackpad, mouse buttons, live keyboard, modifier/special-key bar
-│   └── dongle_screen.dart        connection, pairing, recent activity, full log, clear history
+│   └── dongle_screen.dart        your dongles, connection, pairing, recent activity, log
 ├── widgets/
 │   ├── cb_widgets.dart           header, square buttons, help sheet, search field, dot grid
+│   ├── dongle_list.dart          paired dongles: switch, rename, forget, pair another
 │   ├── key_picker.dart           modifier + key picker (⌘⇧4)
 │   ├── status_card.dart          connection summary on the Clipboard tab
 │   ├── walkthrough.dart          first-run "getting started" cards
 │   └── pairing_flow.dart         the pairing dialogs (instructions → code → BOOT confirm)
 ├── state/
-│   ├── dongle_controller.dart    scan, connect, reconnect, restore pairing, send, progress (Riverpod)
+│   ├── dongle_controller.dart    scan, connect, switch dongles, restore pairing, send, progress
 │   ├── history_controller.dart   app database, history list + search; save-then-send
 │   └── library_controller.dart   library list + search, run items, unlocked categories, Face ID
 ├── data/
@@ -58,12 +59,13 @@ lib/
 ├── ble/
 │   ├── clipbridge_device.dart    GATT wrapper: ordered send queue, single-write vs chunked,
 │   │                             replay resync, status/pairing parsing, error messages
-│   └── clipbridge_uuids.dart     service and characteristic UUIDs
+│   ├── clipbridge_uuids.dart     service and characteristic UUIDs
+│   └── known_dongle.dart         paired dongles and their names; which one to connect to
 ├── pairing/
 │   └── pairing_session.dart      app side of commit/reveal pairing
 ├── crypto/
 │   ├── clipbridge_crypto.dart    X25519, commitment, code, HKDF, AES-GCM, payload encoding
-│   └── key_store.dart            app key pair, paired dongles, last dongle id (Keychain)
+│   └── key_store.dart            app key pair, pairings, dongle list, chosen dongle (Keychain)
 ├── history/
 │   ├── clip_entry.dart           model
 │   └── history_repository.dart   upsert, prune, FTS5 search
@@ -82,6 +84,7 @@ lib/
 | `test/app_database_test.dart` | importing the old unencrypted file, schema 1 → 2 upgrade (pins become library items), raw-key format |
 | `test/app_shell_test.dart` | walkthrough first run vs returning, tab switching, help sheets |
 | `test/history_repository_test.dart` | dedupe, recency order, prefix/accent-insensitive search, FTS cleanup on delete, clear (runs on desktop SQLite via `sqflite_common_ffi`) |
+| `test/known_dongle_test.dart` | choosing which dongle to connect to, name cleaning (20-byte limit), list JSON |
 | `test/library_test.dart` | step JSON and labels, macro compilation and running, library repository and search |
 | `test/image_prep_test.dart` | small PNGs pass through; large photos become 1920-px JPEGs |
 | `test/status_card_test.dart` | what the status card says for every connection state |

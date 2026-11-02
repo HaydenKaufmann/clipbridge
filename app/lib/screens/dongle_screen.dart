@@ -6,6 +6,7 @@ import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
+import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
 
 /// Connection, pairing and recent activity for the dongle.
@@ -69,6 +70,10 @@ class DongleScreen extends ConsumerWidget {
         'Pairing swaps keys once, confirmed with the BOOT button. Only this phone and that dongle can read what you send.',
       ),
       (
+        Icons.devices_other,
+        'Several dongles? Pair each once, name them, and tap one to send to it. The app connects to one at a time.',
+      ),
+      (
         Icons.refresh,
         'Stuck searching? Unplug the dongle and plug it back in; the app reconnects on its own.',
       ),
@@ -95,6 +100,10 @@ class DongleScreen extends ConsumerWidget {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   children: [
+                    const DongleList(),
+                    const SizedBox(height: 18),
+                    const SectionLabel('Connection'),
+                    const SizedBox(height: 8),
                     _ConnectionCard(state: s),
                     const SizedBox(height: 14),
                     _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
