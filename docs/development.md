@@ -80,7 +80,7 @@ The app isn't part of the release; it needs your own signing (see
 | App | `cd app && flutter analyze && flutter test` | crypto vs. shared vectors, history repository (SQLite + FTS5 via `sqflite_common_ffi`), image preparation, input op encoding, status parsing — 14 tests |
 | Agent | `cd agent && cargo clippy --all-targets && cargo test` | `#CB1` line parsing and formatting — 4 tests |
 | Agent, clipboard | `cd agent && cargo test -- --ignored` | writes a real image to the system clipboard and reads it back (**replaces your clipboard**) |
-| Firmware, host | `cmake -S firmware/host_test -B build/host_test && cmake --build build/host_test && ctest --test-dir build/host_test` | router, chunked transfers, pairing state machine, replay counter, crypto — 78 tests under ASan + UBSan |
+| Firmware, host | `cmake -S firmware/host_test -B build/host_test && cmake --build build/host_test && ctest --test-dir build/host_test` | router (including dongle names), chunked transfers, pairing state machine, replay counter, crypto — 81 tests under ASan + UBSan |
 | Firmware, device | `./flash.sh` and read the console | boot-time crypto self-test against the shared vectors |
 | End to end | phone + dongle + computer | pairing, short text, long text, image, no-agent fallback, trackpad, typing |
 

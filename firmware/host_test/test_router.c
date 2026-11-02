@@ -27,6 +27,8 @@ static struct {
     uint8_t typed[ROUTER_TYPE_LIMIT_BYTES + 64];
     size_t typed_len;
     int type_calls;
+    char name[CB_NAME_MAX + 1];
+    int name_calls;
 } f;
 
 static bool fake_mounted(void) { return f.mounted; }
@@ -72,6 +74,12 @@ static bool fake_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, in
         (hid_call_t){ .kind = 'm', .a = buttons, .dx = dx, .dy = dy, .wheel = wheel, .pan = pan });
 }
 
+static void fake_set_name(const char *name)
+{
+    f.name_calls++;
+    snprintf(f.name, sizeof(f.name), "%s", name);
+}
+
 static const router_outputs_t out = {
     .usb_mounted = fake_mounted,
     .agent_send = fake_agent,
@@ -79,6 +87,7 @@ static const router_outputs_t out = {
     .hid_key = fake_key,
     .hid_char = fake_char,
     .hid_mouse = fake_mouse,
+    .set_name = fake_set_name,
 };
 
 void setUp(void)
@@ -309,6 +318,43 @@ static void test_dropped_events_are_reported_but_rest_still_run(void)
     TEST_ASSERT_EQUAL_INT(2, f.hid_n);
 }
 
+/* ---------- Dongle name ---------- */
+
+static void test_name_is_set_even_without_a_computer(void)
+{
+    f.mounted = false;
+    f.agent_present = true;
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_NAME, "Work Mac", 8, NULL));
+    TEST_ASSERT_EQUAL_STRING("Work Mac", f.name);
+    TEST_ASSERT_EQUAL_INT(0, f.agent_calls + f.type_calls + f.hid_n);
+}
+
+static void test_name_accepts_utf8_up_to_the_limit(void)
+{
+    /* "Café ☕" is 9 bytes; 20 ASCII bytes is the most allowed. */
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_NAME, "Caf\xC3\xA9 \xE2\x98\x95", 9, NULL));
+    TEST_ASSERT_EQUAL_STRING("Caf\xC3\xA9 \xE2\x98\x95", f.name);
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_NAME, "abcdefghijklmnopqrst", 20, NULL));
+    TEST_ASSERT_EQUAL_INT(2, f.name_calls);
+}
+
+static void test_bad_names_are_rejected(void)
+{
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_NAME, "", 0, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT,
+                          deliver(CB_MIME_NAME, "abcdefghijklmnopqrstu", 21, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_NAME, "a\nb", 3, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_NAME, "a\0b", 3, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_NAME, "a\x7F", 2, NULL));
+    /* Malformed UTF-8: lone continuation, truncated sequence, overlong, beyond U+10FFFF. */
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_NAME, "\x80", 1, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_NAME, "ab\xE2\x98", 4, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_NAME, "\xC0\xAF", 2, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT,
+                          deliver(CB_MIME_NAME, "\xF5\x80\x80\x80", 4, NULL));
+    TEST_ASSERT_EQUAL_INT(0, f.name_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -331,5 +377,8 @@ int main(void)
     RUN_TEST(test_empty_text_op_is_fine);
     RUN_TEST(test_unknown_op_stops_processing);
     RUN_TEST(test_dropped_events_are_reported_but_rest_still_run);
+    RUN_TEST(test_name_is_set_even_without_a_computer);
+    RUN_TEST(test_name_accepts_utf8_up_to_the_limit);
+    RUN_TEST(test_bad_names_are_rejected);
     return UNITY_END();
 }

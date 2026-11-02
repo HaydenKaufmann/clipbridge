@@ -33,9 +33,59 @@ int router_handle_input(const router_outputs_t *out, const uint8_t *p, size_t le
     return dropped ? CB_ATT_ERR_QUEUE_FULL : 0;
 }
 
+bool router_name_valid(const uint8_t *s, size_t len)
+{
+    if (len == 0 || len > CB_NAME_MAX) {
+        return false;
+    }
+    size_t i = 0;
+    while (i < len) {
+        uint8_t c = s[i];
+        size_t extra;
+        if (c < 0x20 || c == 0x7F) {
+            return false;
+        } else if (c < 0x80) {
+            extra = 0;
+        } else if ((c & 0xE0) == 0xC0 && c >= 0xC2) {
+            extra = 1;
+        } else if ((c & 0xF0) == 0xE0) {
+            extra = 2;
+        } else if ((c & 0xF8) == 0xF0 && c <= 0xF4) {
+            extra = 3;
+        } else {
+            return false;
+        }
+        if (extra > len - i - 1) {
+            return false;
+        }
+        for (size_t k = 1; k <= extra; k++) {
+            if ((s[i + k] & 0xC0) != 0x80) {
+                return false;
+            }
+        }
+        i += 1 + extra;
+    }
+    return true;
+}
+
+static int set_name(const router_outputs_t *out, const uint8_t *data, size_t len)
+{
+    if (!router_name_valid(data, len)) {
+        return CB_ATT_ERR_BAD_FORMAT;
+    }
+    char name[CB_NAME_MAX + 1];
+    memcpy(name, data, len);
+    name[len] = '\0';
+    out->set_name(name);
+    return 0;
+}
+
 static int route(const router_outputs_t *out, const char *mime, const uint8_t *data, size_t len,
                  bool *via_agent)
 {
+    if (strcmp(mime, CB_MIME_NAME) == 0) {
+        return set_name(out, data, len);
+    }
     if (!out->usb_mounted()) {
         return CB_ATT_ERR_USB_NOT_CONNECTED;
     }

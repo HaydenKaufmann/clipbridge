@@ -1,5 +1,6 @@
 #include "ble_clipboard.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -30,6 +31,8 @@ static const ble_uuid128_t s_pair_uuid = CB_UUID(0x0012);
 #define CB_MAX_WRITE 512
 
 static uint8_t s_own_addr_type;
+static char s_name[CB_NAME_MAX + 1] = "ClipBridge";
+static bool s_gap_ready;
 static uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t s_control_val_handle;
 static uint16_t s_status_val_handle;
@@ -359,6 +362,21 @@ static void start_advertising(void)
     ESP_LOGI(TAG, "advertising as \"%s\"", name);
 }
 
+void ble_clipboard_set_name(const char *name)
+{
+    snprintf(s_name, sizeof(s_name), "%s", name);
+    if (!s_gap_ready) {
+        return;
+    }
+    ble_svc_gap_device_name_set(s_name);
+    if (ble_gap_adv_active()) {
+        ble_gap_adv_stop();
+        start_advertising();
+    }
+}
+
+const char *ble_clipboard_name(void) { return s_name; }
+
 static void on_sync(void)
 {
     int rc = ble_hs_util_ensure_addr(0);
@@ -392,6 +410,8 @@ void ble_clipboard_init(const cb_ble_callbacks_t *callbacks)
     ble_hs_cfg.reset_cb = on_reset;
 
     ble_svc_gap_init();
+    ble_svc_gap_device_name_set(s_name);
+    s_gap_ready = true;
     ble_svc_gatt_init();
 
     int rc = ble_gatts_count_cfg(s_gatt_svcs);

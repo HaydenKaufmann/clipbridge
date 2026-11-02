@@ -3,6 +3,8 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_mac.h"
+#include "nvs.h"
 #include "nvs_flash.h"
 
 #include "agent_link.h"
@@ -44,6 +46,40 @@ static cb_error_t status_error_for(int att_err)
     }
 }
 
+#define NAME_NVS_NAMESPACE "cbname"
+#define NAME_NVS_KEY       "name"
+
+/* The BLE name: whatever the paired phone last set, else "ClipBridge-XXXX" from the MAC
+ * so two new dongles can be told apart. */
+static void load_name(char out[CB_NAME_MAX + 1])
+{
+    nvs_handle_t h;
+    size_t len = CB_NAME_MAX + 1;
+    if (nvs_open(NAME_NVS_NAMESPACE, NVS_READONLY, &h) == ESP_OK) {
+        esp_err_t err = nvs_get_str(h, NAME_NVS_KEY, out, &len);
+        nvs_close(h);
+        if (err == ESP_OK && router_name_valid((const uint8_t *)out, strlen(out))) {
+            return;
+        }
+    }
+    uint8_t mac[6] = { 0 };
+    esp_read_mac(mac, ESP_MAC_BT);
+    snprintf(out, CB_NAME_MAX + 1, "ClipBridge-%02X%02X", mac[4], mac[5]);
+}
+
+static void store_name(const char *name)
+{
+    nvs_handle_t h;
+    if (nvs_open(NAME_NVS_NAMESPACE, NVS_READWRITE, &h) == ESP_OK) {
+        if (nvs_set_str(h, NAME_NVS_KEY, name) != ESP_OK || nvs_commit(h) != ESP_OK) {
+            ESP_LOGW(TAG, "couldn't save the name; it lasts until restart");
+        }
+        nvs_close(h);
+    }
+    ble_clipboard_set_name(name);
+    ESP_LOGI(TAG, "renamed to \"%s\"", name);
+}
+
 static const router_outputs_t s_router_out = {
     .usb_mounted = usb_keyboard_mounted,
     .agent_send = agent_link_send_clip,
@@ -51,6 +87,7 @@ static const router_outputs_t s_router_out = {
     .hid_key = usb_hid_key,
     .hid_char = usb_hid_char,
     .hid_mouse = usb_hid_mouse,
+    .set_name = store_name,
 };
 
 /*
@@ -76,7 +113,7 @@ static int deliver_message(uint8_t *msg, size_t len)
         set_error(status_error_for(rc));
         return rc;
     }
-    if (strcmp(r.mime, CB_MIME_INPUT) != 0) {
+    if (strcmp(r.mime, CB_MIME_INPUT) != 0 && strcmp(r.mime, CB_MIME_NAME) != 0) {
         ESP_LOGI(TAG, "%s %s, %u bytes", r.via_agent ? "sent to agent:" : "typing", r.mime,
                  (unsigned)r.data_len);
     }
@@ -154,9 +191,10 @@ static void on_console_open(void)
         pairing_get_status(ps);
     }
     ESP_LOGI(TAG,
-             "ClipBridge: crypto self-test %s, USB %s, agent %s, pairing state %d, "
+             "%s: crypto self-test %s, USB %s, agent %s, pairing state %d, "
              "app %02x%02x%02x%02x, counter %llu, PSRAM free %u KB",
-             s_crypto_ok ? "passed" : "FAILED", usb_keyboard_mounted() ? "attached" : "detached",
+             ble_clipboard_name(), s_crypto_ok ? "passed" : "FAILED",
+             usb_keyboard_mounted() ? "attached" : "detached",
              agent_link_present() ? "present" : "absent", ps[0], ps[1], ps[2], ps[3], ps[4],
              s_crypto_ok ? (unsigned long long)pairing_counter() : 0ULL,
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
@@ -199,6 +237,10 @@ void app_main(void)
         .deliver = deliver_message,
     };
     transfer_init(&transfer_cb);
+
+    char name[CB_NAME_MAX + 1];
+    load_name(name);
+    ble_clipboard_set_name(name);
 
     const cb_ble_callbacks_t ble_cb = {
         .on_clipboard = on_clipboard,

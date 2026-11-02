@@ -7,7 +7,7 @@ over USB serial. For the why, see [architecture.md](architecture.md) and
 - [GATT](#gatt) · [ATT application errors](#att-application-errors)
 - [Pairing](#pairing) · [Session key](#session-key)
 - [Encrypted message](#encrypted-message) · [Chunked transfers](#chunked-transfers)
-- [Remote control](#remote-control-trackpad-and-keyboard) · [Routing](#routing)
+- [Remote control](#remote-control-trackpad-and-keyboard) · [Dongle name](#dongle-name) · [Routing](#routing)
 - [Desktop agent](#desktop-agent-usb-cdc)
 
 All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
@@ -137,9 +137,21 @@ messages for low latency; errors show up in Device Status. On disconnect the don
 releases all keys and buttons. USB exposes one HID interface with two report IDs
 (keyboard 1, mouse 2) to stay within the S3's endpoint budget.
 
+## Dongle name
+
+Content type `x-cb/name` renames the dongle. The payload is the new name: 1–20 bytes of
+well-formed UTF-8 with no control characters (otherwise `0x83`). The dongle saves it in
+NVS and advertises it from then on (in the scan response and the GAP Device Name). It
+needs no computer plugged in. Because it arrives as an encrypted message, only the paired
+phone can rename the dongle.
+
+Until it is named, a dongle advertises `ClipBridge-XXXX`, where `XXXX` is the end of its
+Bluetooth address, so two new dongles can be told apart.
+
 ## Routing
 
-After decryption the dongle sends the content to the desktop agent if one is present.
+After decryption, `x-cb/name` is handled as above and `x-cb/input` goes to USB HID.
+Everything else goes to the desktop agent if one is present.
 Without an agent it types `text/plain` up to 8 KB and rejects anything else (`0x88`/`0x89`).
 
 Test vectors: `tools/gen_test_vectors.py`.
