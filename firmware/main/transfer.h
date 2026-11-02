@@ -12,7 +12,7 @@
  * `deliver` on a worker task, whose result goes back as a RESULT notification.
  */
 
-#define TRANSFER_MAX_BYTES (4 * 1024 * 1024)
+/* The protocol logic lives in transfer_core.c (host-testable); this adds PSRAM and the worker. */
 
 typedef struct {
     /* Send a Transfer Control notification. */

@@ -142,11 +142,14 @@ rather than building up lag. These go to USB HID even when the agent is running.
 
 | File | Responsibility |
 |---|---|
-| `main.c` | Startup and wiring; decrypt → parse payload → route; Device Status; status summary on the log port |
+| `main.c` | Startup and wiring; decrypt → router; Device Status; status summary on the log port |
+| `router.c/.h` | Payload parsing, routing rules, input ops (hardware-free, unit-tested) |
 | `ble_clipboard.c/.h` | NimBLE GATT services, advertising, notifications, fast-link request (DLE, 2M PHY, 15–30 ms interval) |
-| `pairing.c/.h` | Device key pair, pairing state machine, BOOT button and LED, session key, replay counter (NVS) |
+| `pairing_core.c/.h` | Pairing state machine, BOOT timing, session key, replay counter (hardware-free, unit-tested) |
+| `pairing.c/.h` | Lock, NVS storage, BOOT button, LED and polling task around the core |
 | `cb_crypto.c/.h` | Stateless crypto: X25519, commitment, pairing code, HKDF, AES-GCM decrypt, boot self-test |
-| `transfer.c/.h` | Chunked transfer reassembly in PSRAM, worker task for decrypt and delivery |
+| `transfer_core.c/.h` | Chunked-transfer state machine and reassembly (hardware-free, unit-tested) |
+| `transfer.c/.h` | PSRAM allocation and the worker task for decrypt and delivery |
 | `usb_keyboard.c/.h` | TinyUSB composite device, HID task (keyboard + mouse), CDC receive, 1200-baud bootloader entry |
 | `agent_link.c/.h` | `#CB1` line protocol over CDC, agent presence, streaming CLIP output |
 | `cb_protocol.h` | Wire constants shared across modules: error codes, opcodes, content types |

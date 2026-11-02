@@ -9,6 +9,7 @@
 #include "ble_clipboard.h"
 #include "cb_crypto.h"
 #include "pairing.h"
+#include "router.h"
 #include "transfer.h"
 #include "usb_keyboard.h"
 
@@ -43,85 +44,28 @@ static cb_error_t status_error_for(int att_err)
     }
 }
 
-/* Typing runs at ~500 characters/s; beyond this, use the agent. */
-#define TYPE_LIMIT_BYTES 8000
-
-/* Runs a list of remote-control ops (cb_protocol.h). Input never goes to the agent. */
-static int handle_input(const uint8_t *p, size_t len)
-{
-    size_t i = 0;
-    bool dropped = false;
-    while (i < len) {
-        uint8_t op = p[i];
-        if (op == CB_OP_KEY && i + 3 <= len) {
-            dropped |= !usb_hid_key(p[i + 1], p[i + 2]);
-            i += 3;
-        } else if (op == CB_OP_CHAR && i + 3 <= len) {
-            dropped |= !usb_hid_char(p[i + 1], (char)p[i + 2]);
-            i += 3;
-        } else if (op == CB_OP_MOUSE && i + 8 <= len) {
-            int16_t dx = (int16_t)(p[i + 2] << 8 | p[i + 3]);
-            int16_t dy = (int16_t)(p[i + 4] << 8 | p[i + 5]);
-            dropped |= !usb_hid_mouse(p[i + 1], dx, dy, (int8_t)p[i + 6], (int8_t)p[i + 7]);
-            i += 8;
-        } else if (op == CB_OP_TEXT && i + 3 <= len) {
-            size_t n = (size_t)(p[i + 1] << 8 | p[i + 2]);
-            if (i + 3 + n > len) {
-                return CB_ATT_ERR_BAD_FORMAT;
-            }
-            dropped |= usb_keyboard_type(p + i + 3, n) < n;
-            i += 3 + n;
-        } else {
-            return CB_ATT_ERR_BAD_FORMAT;
-        }
-    }
-    return dropped ? CB_ATT_ERR_QUEUE_FULL : 0;
-}
-
-/* Sends decrypted content to the agent if it's running, otherwise types it. */
-static int route(const char *mime, const uint8_t *data, size_t len, bool *via_agent)
-{
-    if (!usb_keyboard_mounted()) {
-        return CB_ATT_ERR_USB_NOT_CONNECTED;
-    }
-    if (strcmp(mime, CB_MIME_INPUT) == 0) {
-        return handle_input(data, len);
-    }
-    *via_agent = agent_link_send_clip(mime, data, len);
-    if (*via_agent) {
-        return 0;
-    }
-    if (strcmp(mime, "text/plain") != 0) {
-        return CB_ATT_ERR_NEEDS_AGENT;
-    }
-    if (len > TYPE_LIMIT_BYTES) {
-        return CB_ATT_ERR_TOO_LONG_TO_TYPE;
-    }
-    return usb_keyboard_type(data, len) < len ? CB_ATT_ERR_QUEUE_FULL : 0;
-}
+static const router_outputs_t s_router_out = {
+    .usb_mounted = usb_keyboard_mounted,
+    .agent_send = agent_link_send_clip,
+    .type_text = usb_keyboard_type,
+    .hid_key = usb_hid_key,
+    .hid_char = usb_hid_char,
+    .hid_mouse = usb_hid_mouse,
+};
 
 /*
  * Decrypts a complete message in place and delivers it. Used for single-write
  * messages (NimBLE task) and reassembled transfers (transfer worker task).
- * Plaintext is [mime length][mime][data].
  */
 static int deliver_message(uint8_t *msg, size_t len)
 {
     uint8_t *plain = msg + CBC_HEADER_LEN; /* GCM decrypts in place */
     size_t plain_len = 0;
-    bool via_agent = false;
-    char mime[CB_MIME_MAX + 1] = "";
+    router_result_t r = { 0 };
 
     int rc = pairing_decrypt(msg, len, plain, &plain_len);
     if (rc == 0) {
-        size_t mime_len = plain_len ? plain[0] : 0;
-        if (plain_len == 0 || mime_len == 0 || mime_len > CB_MIME_MAX || 1 + mime_len > plain_len) {
-            rc = CB_ATT_ERR_BAD_FORMAT;
-        } else {
-            memcpy(mime, plain + 1, mime_len);
-            mime[mime_len] = '\0';
-            rc = route(mime, plain + 1 + mime_len, plain_len - 1 - mime_len, &via_agent);
-        }
+        rc = router_deliver(&s_router_out, plain, plain_len, &r);
     }
     if (plain_len) {
         memset(plain, 0, plain_len);
@@ -132,9 +76,9 @@ static int deliver_message(uint8_t *msg, size_t len)
         set_error(status_error_for(rc));
         return rc;
     }
-    if (strcmp(mime, CB_MIME_INPUT) != 0) {
-        ESP_LOGI(TAG, "%s %s, %u bytes", via_agent ? "sent to agent:" : "typing", mime,
-                 (unsigned)plain_len);
+    if (strcmp(r.mime, CB_MIME_INPUT) != 0) {
+        ESP_LOGI(TAG, "%s %s, %u bytes", r.via_agent ? "sent to agent:" : "typing", r.mime,
+                 (unsigned)r.data_len);
     }
     set_error(CB_ERR_NONE);
     return 0;

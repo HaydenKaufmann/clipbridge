@@ -1,9 +1,13 @@
 #include "cb_crypto.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#include "esp_log.h"
+#include "cb_log.h"
+#ifdef ESP_PLATFORM
 #include "esp_random.h"
+#endif
 #include "mbedtls/ecdh.h"
 #include "mbedtls/ecp.h"
 #include "mbedtls/gcm.h"
@@ -22,13 +26,20 @@ static const uint8_t NONCE_PREFIX_APP_TO_DEV[4] = { 0, 0, 0, 1 };
 
 /* ---------- Helpers ---------- */
 
-static int rng(void *ctx, unsigned char *buf, size_t len)
+void cbc_random(uint8_t *out, size_t len)
 {
-    esp_fill_random(buf, len);
-    return 0;
+#ifdef ESP_PLATFORM
+    esp_fill_random(out, len); /* hardware RNG; true random while the radio is on */
+#else
+    arc4random_buf(out, len); /* host builds (unit tests): the OS CSPRNG */
+#endif
 }
 
-void cbc_random(uint8_t *out, size_t len) { esp_fill_random(out, len); }
+static int rng(void *ctx, unsigned char *buf, size_t len)
+{
+    cbc_random(buf, len);
+    return 0;
+}
 
 typedef struct {
     const void *data;
