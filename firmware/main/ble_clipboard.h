@@ -80,3 +80,6 @@ void ble_clipboard_set_pairing_status(const uint8_t status[CB_PAIR_STATUS_LEN]);
 /* Sets the advertised name (<= CB_NAME_MAX bytes). Call before init for the initial name;
  * later calls take effect at once if advertising, else at the next advertisement. */
 void ble_clipboard_set_name(const char *name);
+
+/* The name being advertised. */
+const char *ble_clipboard_name(void);

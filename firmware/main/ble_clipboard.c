@@ -375,6 +375,8 @@ void ble_clipboard_set_name(const char *name)
     }
 }
 
+const char *ble_clipboard_name(void) { return s_name; }
+
 static void on_sync(void)
 {
     int rc = ble_hs_util_ensure_addr(0);

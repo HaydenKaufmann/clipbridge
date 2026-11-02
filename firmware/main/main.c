@@ -191,9 +191,10 @@ static void on_console_open(void)
         pairing_get_status(ps);
     }
     ESP_LOGI(TAG,
-             "ClipBridge: crypto self-test %s, USB %s, agent %s, pairing state %d, "
+             "%s: crypto self-test %s, USB %s, agent %s, pairing state %d, "
              "app %02x%02x%02x%02x, counter %llu, PSRAM free %u KB",
-             s_crypto_ok ? "passed" : "FAILED", usb_keyboard_mounted() ? "attached" : "detached",
+             ble_clipboard_name(), s_crypto_ok ? "passed" : "FAILED",
+             usb_keyboard_mounted() ? "attached" : "detached",
              agent_link_present() ? "present" : "absent", ps[0], ps[1], ps[2], ps[3], ps[4],
              s_crypto_ok ? (unsigned long long)pairing_counter() : 0ULL,
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024));
