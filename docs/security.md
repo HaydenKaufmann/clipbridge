@@ -24,7 +24,7 @@ what protects them, against whom, and where the protection ends.
 | Malware on the computer | Yes, whatever reaches that computer (as with any clipboard) | It already can |
 | Someone who steals the dongle | Only traffic they recorded earlier (its keys aren't encrypted at rest) | No more than plugging in any keyboard |
 | Someone with a copy of the app's files (a backup, a stolen locked phone) | No: history is encrypted, and its key never leaves the phone's Keychain | No |
-| Someone with your unlocked phone | Yes (app history) | Yes, while in range |
+| Someone with your unlocked phone | History and the library, except categories marked sensitive (those need Face ID or the passcode) | Yes, while in range |
 
 ## Crypto
 

@@ -5,7 +5,6 @@ class ClipEntry {
   final DateTime createdAt;
   final DateTime lastUsedAt;
   final int sendCount;
-  final bool pinned;
 
   const ClipEntry({
     required this.id,
@@ -13,7 +12,6 @@ class ClipEntry {
     required this.createdAt,
     required this.lastUsedAt,
     required this.sendCount,
-    required this.pinned,
   });
 
   factory ClipEntry.fromRow(Map<String, Object?> row) => ClipEntry(
@@ -22,6 +20,5 @@ class ClipEntry {
     createdAt: DateTime.fromMillisecondsSinceEpoch(row['created_at'] as int),
     lastUsedAt: DateTime.fromMillisecondsSinceEpoch(row['last_used_at'] as int),
     sendCount: row['send_count'] as int,
-    pinned: (row['pinned'] as int) != 0,
   );
 }

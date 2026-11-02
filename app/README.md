@@ -27,16 +27,34 @@ xcrun devicectl device install app --device <identifier> build/ios/iphoneos/Runn
 
 ```
 lib/
-├── main.dart                     ProviderScope + MaterialApp (light/dark)
+├── main.dart                     ProviderScope + MaterialApp (light/dark), font licences
+├── theme/
+│   └── cb_theme.dart             splash palette, Silkscreen + JetBrains Mono, component styles
+├── splash/                       Game of Life launch animation
 ├── screens/
-│   ├── home_screen.dart          connection banner, search, history list, Send clipboard, compose
+│   ├── app_shell.dart            bottom tabs (CLIPBOARD / LIBRARY / REMOTE / DONGLE)
+│   ├── clipboard_screen.dart     status card, search, history, Send clipboard, compose
+│   ├── library_screen.dart       categories, saved items, Face ID lock for sensitive ones
+│   ├── library_editor.dart       item editor (text / shortcut / macro steps), category sheet
 │   ├── remote_screen.dart        trackpad, mouse buttons, live keyboard, modifier/special-key bar
-│   └── device_screen.dart        status, Pair / Forget, Clear history, ping, log
+│   └── dongle_screen.dart        connection, pairing, recent activity, full log, clear history
 ├── widgets/
+│   ├── cb_widgets.dart           header, square buttons, help sheet, search field, dot grid
+│   ├── key_picker.dart           modifier + key picker (⌘⇧4)
+│   ├── status_card.dart          connection summary on the Clipboard tab
+│   ├── walkthrough.dart          first-run "getting started" cards
 │   └── pairing_flow.dart         the pairing dialogs (instructions → code → BOOT confirm)
 ├── state/
 │   ├── dongle_controller.dart    scan, connect, reconnect, restore pairing, send, progress (Riverpod)
-│   └── history_controller.dart   history list + search query; save-then-send
+│   ├── history_controller.dart   app database, history list + search; save-then-send
+│   └── library_controller.dart   library list + search, run items, unlocked categories, Face ID
+├── data/
+│   └── app_database.dart         encrypted SQLite (SQLCipher): schema, upgrades, old-file import
+├── library/
+│   ├── library_item.dart         Category and LibraryItem models
+│   ├── macro_step.dart           text / key / wait steps, JSON, key names and labels
+│   ├── macro_runner.dart         compiles steps into input batches with pauses
+│   └── library_repository.dart   categories and items, FTS5 search
 ├── ble/
 │   ├── clipbridge_device.dart    GATT wrapper: ordered send queue, single-write vs chunked,
 │   │                             replay resync, status/pairing parsing, error messages
@@ -48,7 +66,7 @@ lib/
 │   └── key_store.dart            app key pair, paired dongles, last dongle id (Keychain)
 ├── history/
 │   ├── clip_entry.dart           model
-│   └── history_repository.dart   encrypted SQLite (SQLCipher), FTS5 triggers, upsert, prune, search, old-file import
+│   └── history_repository.dart   upsert, prune, FTS5 search
 ├── media/
 │   └── image_prep.dart           resize to ≤1920 px; PNG if ≤1.5 MB, else JPEG q85
 └── remote/
@@ -61,8 +79,12 @@ lib/
 | File | Covers |
 |---|---|
 | `test/crypto_test.dart` | every crypto step against `tools/test_vectors.json` (shared with the firmware) |
-| `test/history_repository_test.dart` | dedupe, pin ordering, prefix/accent-insensitive search, FTS cleanup on delete, clear, importing the old unencrypted file (runs on desktop SQLite via `sqflite_common_ffi`) |
+| `test/app_database_test.dart` | importing the old unencrypted file, schema 1 → 2 upgrade (pins become library items), raw-key format |
+| `test/app_shell_test.dart` | walkthrough first run vs returning, tab switching, help sheets |
+| `test/history_repository_test.dart` | dedupe, recency order, prefix/accent-insensitive search, FTS cleanup on delete, clear (runs on desktop SQLite via `sqflite_common_ffi`) |
+| `test/library_test.dart` | step JSON and labels, macro compilation and running, library repository and search |
 | `test/image_prep_test.dart` | small PNGs pass through; large photos become 1920-px JPEGs |
+| `test/status_card_test.dart` | what the status card says for every connection state |
 | `test/input_ops_test.dart` | byte-exact encoding of KEY / CHAR / MOUSE / TEXT ops |
 | `test/widget_test.dart` | UUIDs and Device Status parsing |
 

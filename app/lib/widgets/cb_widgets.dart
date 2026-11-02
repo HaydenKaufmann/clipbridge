@@ -148,6 +148,57 @@ class SectionLabel extends StatelessWidget {
   );
 }
 
+/// The "> grep …" search box with a SEARCH label.
+class SearchField extends StatelessWidget {
+  final String hint;
+  final TextEditingController controller;
+  final bool searching;
+  final void Function(String) onChanged;
+  final VoidCallback onClear;
+
+  const SearchField({
+    super.key,
+    required this.hint,
+    required this.controller,
+    required this.searching,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionLabel('Search'),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          onChanged: onChanged,
+          textInputAction: TextInputAction.search,
+          style: CbType.mono(14, scheme.onSurface),
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: Padding(
+              padding: const EdgeInsets.only(left: 12, right: 8),
+              child: Text('>', style: CbType.mono(15, scheme.primary)),
+            ),
+            prefixIconConstraints: const BoxConstraints(),
+            suffixIcon: searching
+                ? IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: onClear,
+                  )
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 /// The faint cell grid the mockups put behind screens.
 class CellBackground extends StatelessWidget {
   final Widget child;

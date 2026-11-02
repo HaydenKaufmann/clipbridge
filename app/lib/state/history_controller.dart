@@ -1,14 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:sqflite_sqlcipher/sqflite.dart';
+
+import '../data/app_database.dart';
 import '../history/clip_entry.dart';
 import '../history/history_repository.dart';
 import 'dongle_controller.dart';
 
-final historyRepositoryProvider = FutureProvider<HistoryRepository>((ref) async {
-  final repo = await HistoryRepository.openEncrypted(ref.read(keyStoreProvider));
-  ref.onDispose(repo.close);
-  return repo;
+/// The encrypted app database, shared by history and the library.
+final appDatabaseProvider = FutureProvider<Database>((ref) async {
+  final db = await AppDatabase.openEncrypted(ref.read(keyStoreProvider));
+  ref.onDispose(db.close);
+  return db;
 });
+
+final historyRepositoryProvider = FutureProvider<HistoryRepository>(
+  (ref) async => HistoryRepository(await ref.watch(appDatabaseProvider.future)),
+);
 
 final searchQueryProvider = NotifierProvider<SearchQuery, String>(SearchQuery.new);
 
@@ -46,11 +54,6 @@ class HistoryController extends AsyncNotifier<List<ClipEntry>> {
     }
   }
 
-  Future<void> setPinned(ClipEntry e, bool pinned) async {
-    await (await _repo).setPinned(e.id, pinned);
-    ref.invalidateSelf();
-  }
-
   Future<void> delete(ClipEntry e) async {
     await (await _repo).delete(e.id);
     ref.invalidateSelf();
@@ -58,14 +61,12 @@ class HistoryController extends AsyncNotifier<List<ClipEntry>> {
 
   /// Puts a deleted entry back (for the snackbar's Undo).
   Future<void> restore(ClipEntry e) async {
-    final repo = await _repo;
-    final restored = await repo.record(e.text);
-    if (e.pinned) await repo.setPinned(restored.id, true);
+    await (await _repo).record(e.text);
     ref.invalidateSelf();
   }
 
-  Future<void> clearUnpinned() async {
-    await (await _repo).clearUnpinned();
+  Future<void> clear() async {
+    await (await _repo).clear();
     ref.invalidateSelf();
   }
 }

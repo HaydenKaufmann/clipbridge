@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:clipbridge/history/clip_entry.dart';
+import 'package:clipbridge/library/library_item.dart';
 import 'package:clipbridge/screens/app_shell.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
+import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 
@@ -21,6 +23,14 @@ class _EmptyHistory extends HistoryController {
   Future<List<ClipEntry>> build() async => [];
 }
 
+class _EmptyLibrary extends LibraryController {
+  @override
+  Future<LibraryState> build() async => const LibraryState(
+    categories: [Category(id: Category.unsortedId, name: 'Unsorted')],
+    items: [],
+  );
+}
+
 Future<void> _pump(WidgetTester tester, {Brightness brightness = Brightness.light}) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -30,6 +40,7 @@ Future<void> _pump(WidgetTester tester, {Brightness brightness = Brightness.ligh
       overrides: [
         dongleProvider.overrideWith(_IdleDongle.new),
         historyProvider.overrideWith(_EmptyHistory.new),
+        libraryProvider.overrideWith(_EmptyLibrary.new),
       ],
       child: MaterialApp(
         theme: brightness == Brightness.light ? CbTheme.light() : CbTheme.dark(),
@@ -69,6 +80,10 @@ void main() {
   testWidgets('tabs switch screens, and the status card opens DONGLE', (tester) async {
     SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
     await _pump(tester, brightness: Brightness.dark);
+
+    await tester.tap(find.text('LIBRARY'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Save text, shortcuts and macros'), findsOneWidget);
 
     await tester.tap(find.text('REMOTE'));
     await tester.pumpAndSettle();
