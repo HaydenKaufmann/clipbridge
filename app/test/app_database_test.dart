@@ -108,6 +108,8 @@ void main() {
       contains('kubectl get pods -A'),
     );
     expect(await db.query('clips', where: 'pinned = 1'), isEmpty);
+    // Schema 3 adds the from-computer mark; old rows weren't fetched.
+    expect((await HistoryRepository(db).list()).every((e) => !e.fromComputer), isTrue);
   });
 
   test('reopening doesn\'t move the same pins twice', () async {

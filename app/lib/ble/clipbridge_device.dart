@@ -7,6 +7,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../crypto/clipbridge_crypto.dart';
+import 'clipboard_reply.dart';
 import 'clipbridge_uuids.dart';
 
 /// Decoded value of the Device Status characteristic (0x0003).
@@ -89,6 +90,7 @@ class ClipBridgeWriteException implements Exception {
   static const tooLongToType = 0x89;
   static const tooLarge = 0x8A;
   static const transferFailed = 0x8B;
+  static const clipboardEmpty = 0x8C;
 
   static const _messages = {
     notPaired: 'The dongle isn\'t paired with this phone.',
@@ -105,6 +107,7 @@ class ClipBridgeWriteException implements Exception {
         'That\'s too long to type. Run the ClipBridge agent on your computer to send it.',
     tooLarge: 'That\'s too large for the dongle (4 MB max).',
     transferFailed: 'The transfer was interrupted. Try again.',
+    clipboardEmpty: 'Your computer\'s clipboard is empty, or holds something other than text.',
   };
 
   /// For codes that arrive in a Transfer Control notification rather than a failed write.
@@ -144,6 +147,9 @@ class ClipBridgeDevice {
   late final BluetoothCharacteristic _sessionNonce;
   late final BluetoothCharacteristic _pairingStatus;
 
+  /// Clipboard Read; null on firmware from before computer → phone.
+  BluetoothCharacteristic? _clipboardRead;
+
   SecretKey? _sessionKey;
   int _nextCounter = 1;
 
@@ -178,6 +184,9 @@ class ClipBridgeDevice {
     cb._clipboard = chr(clip, ClipBridgeUuids.clipboardWrite);
     cb._control = chr(clip, ClipBridgeUuids.transferControl);
     cb._status = chr(clip, ClipBridgeUuids.deviceStatus);
+    cb._clipboardRead = clip.characteristics
+        .where((c) => c.uuid == ClipBridgeUuids.clipboardRead)
+        .firstOrNull;
 
     final crypto = svc(ClipBridgeUuids.cryptoService);
     cb._keyExchange = chr(crypto, ClipBridgeUuids.keyExchange);
@@ -187,6 +196,7 @@ class ClipBridgeDevice {
     await cb._control.setNotifyValue(true);
     await cb._status.setNotifyValue(true);
     await cb._pairingStatus.setNotifyValue(true);
+    await cb._clipboardRead?.setNotifyValue(true);
     return cb;
   }
 
@@ -353,6 +363,45 @@ class ClipBridgeDevice {
       await _control.write([_ctrlCancel, ...idBytes]);
     } catch (_) {
       // Best effort: the dongle also drops the transfer on disconnect.
+    }
+  }
+
+  /// Whether the firmware can send the computer's clipboard.
+  bool get canReadClipboard => _clipboardRead != null;
+
+  /// Asks for the computer's clipboard (needs the desktop agent). Throws
+  /// [ClipBridgeWriteException] if the dongle can't provide it.
+  Future<ComputerClipboard> fetchClipboard({Duration timeout = const Duration(seconds: 10)}) async {
+    final read = _clipboardRead;
+    final key = _sessionKey;
+    if (read == null) throw StateError('firmware too old');
+    if (key == null) throw StateError('not paired');
+
+    final requestId = ClipBridgeCrypto.randomBytes(ReplyAssembler.requestIdLength);
+    final assembler = ReplyAssembler(requestId);
+    final done = Completer<Uint8List>();
+    final sub = read.onValueReceived.listen((frame) {
+      if (done.isCompleted) return;
+      try {
+        final msg = assembler.add(frame);
+        if (msg != null) done.complete(msg);
+      } on ReplyError catch (e) {
+        done.completeError(ClipBridgeWriteException.code(e.code));
+      } catch (e) {
+        done.completeError(e);
+      }
+    });
+    try {
+      // Listening first: the reply can start before the write's response arrives.
+      await _serial(() => _sendPayload('x-cb/get', requestId, null));
+      final msg = await done.future.timeout(
+        timeout,
+        onTimeout: () =>
+            throw ClipBridgeWriteException.code(ClipBridgeWriteException.transferFailed),
+      );
+      return await assembler.open((m) => ClipBridgeCrypto.decryptFromDevice(key, m), msg);
+    } finally {
+      await sub.cancel();
     }
   }
 

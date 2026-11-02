@@ -20,6 +20,7 @@ class ClipBridgeCrypto {
   static const _messageVersion = 2;
   static const maxMimeLength = 63;
   static const _noncePrefixAppToDevice = [0, 0, 0, 1];
+  static const _noncePrefixDeviceToApp = [0, 0, 0, 2];
 
   static final _x25519 = X25519();
   static final _sha256 = Sha256();
@@ -94,6 +95,21 @@ class ClipBridgeCrypto {
     final nonce = [..._noncePrefixAppToDevice, ...headerBytes.sublist(1)];
     final box = await _aesGcm.encrypt(plaintext, secretKey: key, nonce: nonce, aad: headerBytes);
     return Uint8List.fromList([...headerBytes, ...box.concatenation(nonce: false, mac: true)]);
+  }
+
+  /// Authenticates and decrypts a dongle → app message (nonce prefix 2).
+  /// Throws [SecretBoxAuthenticationError] if it was tampered with.
+  static Future<Uint8List> decryptFromDevice(SecretKey key, List<int> msg) async {
+    if (msg.length < messageOverhead || msg[0] != _messageVersion) {
+      throw const FormatException('not a ClipBridge message');
+    }
+    final header = msg.sublist(0, headerLength);
+    final box = SecretBox(
+      msg.sublist(headerLength, msg.length - tagLength),
+      nonce: [..._noncePrefixDeviceToApp, ...header.sublist(1)],
+      mac: Mac(msg.sublist(msg.length - tagLength)),
+    );
+    return Uint8List.fromList(await _aesGcm.decrypt(box, secretKey: key, aad: header));
   }
 
   static bool constantTimeEquals(List<int> a, List<int> b) {

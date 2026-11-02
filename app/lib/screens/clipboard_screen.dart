@@ -77,6 +77,42 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
     await _sendImage(image);
   }
 
+  /// Copies the computer's clipboard onto this phone (needs the desktop agent).
+  Future<void> _fetchFromComputer() async {
+    if (_sending) return;
+    final dongle = ref.read(dongleProvider.notifier);
+    if (!ref.read(dongleProvider).canSend) {
+      _snack('Not connected to a paired dongle.');
+      return;
+    }
+    if (!dongle.canFetch) {
+      _snack('Update the dongle\'s firmware to get your computer\'s clipboard.');
+      return;
+    }
+    setState(() => _sending = true);
+    try {
+      final clip = await dongle.fetchFromComputer();
+      final text = clip.text;
+      if (text == null || text.isEmpty) {
+        _snack('Your computer\'s clipboard has nothing this phone can take.');
+        return;
+      }
+      await Clipboard.setData(ClipboardData(text: text));
+      await ref.read(historyProvider.notifier).addFromComputer(text);
+      _snack('Copied your computer\'s clipboard to this phone');
+    } on ClipBridgeWriteException catch (e) {
+      _snack(
+        e.code == ClipBridgeWriteException.needsAgent
+            ? 'Start the ClipBridge agent on your computer to get its clipboard.'
+            : e.message,
+      );
+    } catch (e) {
+      _snack(_errorText(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   /// Images aren't kept in history; they go straight to the computer.
   Future<void> _sendImage(Uint8List encoded) async {
     if (_sending) return;
@@ -192,6 +228,10 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
       (
         Icons.content_paste_go,
         'SEND CLIPBOARD sends whatever your phone last copied: text or an image.',
+      ),
+      (
+        Icons.download_outlined,
+        'The arrow gets your computer\'s clipboard onto this phone. It needs the ClipBridge agent.',
       ),
       (Icons.edit_outlined, 'The pencil lets you type something to send instead.'),
       (
@@ -320,6 +360,15 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
                   SizedBox.square(
                     dimension: 54,
                     child: SquareIconButton(
+                      tooltip: 'Get your computer\'s clipboard',
+                      onPressed: _sending ? null : _fetchFromComputer,
+                      child: const Icon(Icons.download_outlined),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox.square(
+                    dimension: 54,
+                    child: SquareIconButton(
                       tooltip: 'Type something to send',
                       onPressed: _sending ? null : _compose,
                       child: const Icon(Icons.edit_outlined),
@@ -427,8 +476,10 @@ class _ClipTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final failed = entry.sendCount == 0;
-    final meta = failed
+    final failed = entry.sendCount == 0 && !entry.fromComputer;
+    final meta = entry.fromComputer
+        ? 'from computer · ${_relative(entry.lastUsedAt)}'
+        : failed
         ? 'not sent · tap to retry'
         : '${_relative(entry.lastUsedAt)} · ×${entry.sendCount}';
     final radius = BorderRadius.circular(6);

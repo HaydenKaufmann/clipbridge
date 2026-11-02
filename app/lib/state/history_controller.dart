@@ -54,6 +54,12 @@ class HistoryController extends AsyncNotifier<List<ClipEntry>> {
     }
   }
 
+  /// Records text fetched from the computer's clipboard.
+  Future<void> addFromComputer(String text) async {
+    await (await _repo).record(text, fromComputer: true);
+    ref.invalidateSelf();
+  }
+
   Future<void> delete(ClipEntry e) async {
     await (await _repo).delete(e.id);
     ref.invalidateSelf();

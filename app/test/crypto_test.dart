@@ -53,4 +53,28 @@ void main() {
     );
     expect(_toHex(msg), v['message']);
   });
+
+  test('dongle → app replies decrypt, and only in their own direction', () async {
+    final key = SecretKey(b('session_key'));
+    final plain = await ClipBridgeCrypto.decryptFromDevice(key, b('reply_message'));
+    expect(plain.sublist(0, 8), b('reply_request_id'));
+    expect(
+      plain.sublist(8),
+      ClipBridgeCrypto.encodePayload(
+        v['mime'] as String,
+        utf8.encode(v['reply_content'] as String),
+      ),
+    );
+
+    // An app → dongle message isn't a valid dongle → app message, even with the same key.
+    await expectLater(
+      ClipBridgeCrypto.decryptFromDevice(key, b('message')),
+      throwsA(isA<SecretBoxAuthenticationError>()),
+    );
+    final tampered = b('reply_message')..[20] ^= 1;
+    await expectLater(
+      ClipBridgeCrypto.decryptFromDevice(key, tampered),
+      throwsA(isA<SecretBoxAuthenticationError>()),
+    );
+  });
 }
