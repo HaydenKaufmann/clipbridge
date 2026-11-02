@@ -42,14 +42,14 @@ class DongleScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('CLEAR HISTORY?'),
-        content: const Text('Deletes everything except pinned items.'),
+        content: const Text('Deletes everything in history. The library isn\'t touched.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CLEAR')),
         ],
       ),
     );
-    if (ok == true) await ref.read(historyProvider.notifier).clearUnpinned();
+    if (ok == true) await ref.read(historyProvider.notifier).clear();
   }
 
   void _showHelp(BuildContext context) => showHelpSheet(
@@ -115,7 +115,7 @@ class DongleScreen extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'clear history (keeps pins)',
+                            'clear history (library stays)',
                             style: CbType.mono(13, scheme.error),
                           ),
                         ),

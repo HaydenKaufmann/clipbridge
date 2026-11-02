@@ -8,13 +8,14 @@ import '../theme/cb_theme.dart';
 import '../widgets/walkthrough.dart';
 import 'clipboard_screen.dart';
 import 'dongle_screen.dart';
+import 'library_screen.dart';
 import 'remote_screen.dart';
 
 /// Which bottom tab is showing; screens switch it (the status card opens DONGLE).
 final selectedTabProvider = NotifierProvider<SelectedTab, int>(SelectedTab.new);
 
 class SelectedTab extends Notifier<int> {
-  static const clipboard = 0, remote = 1, dongle = 2;
+  static const clipboard = 0, library = 1, remote = 2, dongle = 3;
 
   @override
   int build() => clipboard;
@@ -28,6 +29,7 @@ class AppShell extends ConsumerWidget {
 
   static const _tabs = [
     (Icons.content_paste_outlined, 'CLIPBOARD', 'Send your clipboard and history'),
+    (Icons.bookmarks_outlined, 'LIBRARY', 'Saved text, shortcuts and macros'),
     (Icons.desktop_mac_outlined, 'REMOTE', 'Trackpad and keyboard'),
     (Icons.usb_rounded, 'DONGLE', 'Pairing, status and log'),
   ];
@@ -52,7 +54,12 @@ class AppShell extends ConsumerWidget {
                   removeBottom: !keyboardUp,
                   child: IndexedStack(
                     index: tab,
-                    children: const [ClipboardScreen(), RemoteScreen(), DongleScreen()],
+                    children: const [
+                      ClipboardScreen(),
+                      LibraryScreen(),
+                      RemoteScreen(),
+                      DongleScreen(),
+                    ],
                   ),
                 ),
                 if (tab == SelectedTab.clipboard) const WalkthroughCard(),
@@ -166,7 +173,10 @@ class _Tab extends StatelessWidget {
                 const SizedBox(height: 8),
                 Icon(icon, size: 22, color: color),
                 const SizedBox(height: 4),
-                Text(label, style: CbType.pixel(11, color)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, style: CbType.pixel(10, color)),
+                ),
               ],
             ),
           ),

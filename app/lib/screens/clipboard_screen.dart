@@ -7,6 +7,7 @@ import 'package:pasteboard/pasteboard.dart';
 
 import '../ble/clipbridge_device.dart';
 import '../history/clip_entry.dart';
+import '../library/library_item.dart';
 import '../media/image_prep.dart';
 import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
@@ -15,6 +16,7 @@ import '../widgets/cb_widgets.dart';
 import '../widgets/status_card.dart';
 import '../widgets/walkthrough.dart';
 import 'app_shell.dart';
+import 'library_editor.dart';
 
 /// The main tab: send what's on the phone's clipboard, and the history of what was sent.
 class ClipboardScreen extends ConsumerStatefulWidget {
@@ -123,6 +125,9 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
     if (text != null) await _send(text);
   }
 
+  void _saveToLibrary(ClipEntry e) =>
+      unawaited(openLibraryEditor(context, LibraryItem.text(e.text)));
+
   Future<void> _delete(ClipEntry e) async {
     await ref.read(historyProvider.notifier).delete(e);
     _snack(
@@ -159,11 +164,11 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
               },
             ),
             ListTile(
-              leading: Icon(e.pinned ? Icons.push_pin_outlined : Icons.push_pin),
-              title: Text(e.pinned ? 'Unpin' : 'Pin'),
+              leading: const Icon(Icons.bookmark_add_outlined),
+              title: const Text('Save to library'),
               onTap: () {
                 Navigator.pop(ctx);
-                unawaited(ref.read(historyProvider.notifier).setPinned(e, !e.pinned));
+                _saveToLibrary(e);
               },
             ),
             ListTile(
@@ -191,12 +196,13 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
       (Icons.edit_outlined, 'The pencil lets you type something to send instead.'),
       (
         Icons.touch_app_outlined,
-        'Tap a history item to send it again. Hold it for more: copy, pin, delete.',
+        'Tap a history item to send it again. Hold it for more: copy, save, delete.',
       ),
       (
-        Icons.swipe_left_outlined,
-        'Swipe an item left to delete it. Pinned items stay when you clear history.',
+        Icons.bookmark_add_outlined,
+        'Save the things you reuse to the LIBRARY, where you can name and sort them.',
       ),
+      (Icons.swipe_left_outlined, 'Swipe an item left to delete it.'),
       (Icons.lock_outline, 'Everything is encrypted between this phone and your dongle.'),
     ],
     onReplayWalkthrough: ref.read(walkthroughProvider.notifier).start,
@@ -231,7 +237,8 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                child: _SearchField(
+                child: SearchField(
+                  hint: 'grep history',
                   controller: _search,
                   searching: searching,
                   onChanged: ref.read(searchQueryProvider.notifier).set,
@@ -252,7 +259,7 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
                           showSections: !searching,
                           onTap: (e) => _send(e.text),
                           onLongPress: _showActions,
-                          onPin: (e) => ref.read(historyProvider.notifier).setPinned(e, !e.pinned),
+                          onSave: _saveToLibrary,
                           onDelete: _delete,
                         ),
                 ),
@@ -328,53 +335,6 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
   }
 }
 
-class _SearchField extends StatelessWidget {
-  final TextEditingController controller;
-  final bool searching;
-  final void Function(String) onChanged;
-  final VoidCallback onClear;
-
-  const _SearchField({
-    required this.controller,
-    required this.searching,
-    required this.onChanged,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionLabel('Search'),
-        const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          onChanged: onChanged,
-          textInputAction: TextInputAction.search,
-          style: CbType.mono(14, scheme.onSurface),
-          decoration: InputDecoration(
-            hintText: 'grep history',
-            prefixIcon: Padding(
-              padding: const EdgeInsets.only(left: 12, right: 8),
-              child: Text('>', style: CbType.mono(15, scheme.primary)),
-            ),
-            prefixIconConstraints: const BoxConstraints(),
-            suffixIcon: searching
-                ? IconButton(
-                    tooltip: 'Clear search',
-                    icon: const Icon(Icons.close, size: 18),
-                    onPressed: onClear,
-                  )
-                : null,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _EmptyHistory extends StatelessWidget {
   final bool searching;
   const _EmptyHistory({required this.searching});
@@ -410,7 +370,7 @@ class _HistoryList extends StatelessWidget {
   final bool showSections;
   final void Function(ClipEntry) onTap;
   final void Function(ClipEntry) onLongPress;
-  final void Function(ClipEntry) onPin;
+  final void Function(ClipEntry) onSave;
   final void Function(ClipEntry) onDelete;
 
   const _HistoryList({
@@ -418,7 +378,7 @@ class _HistoryList extends StatelessWidget {
     required this.showSections,
     required this.onTap,
     required this.onLongPress,
-    required this.onPin,
+    required this.onSave,
     required this.onDelete,
   });
 
@@ -427,7 +387,7 @@ class _HistoryList extends StatelessWidget {
     final items = <Widget>[];
     String? section;
     for (final e in entries) {
-      final s = e.pinned ? 'Pinned' : 'Recent';
+      const s = 'Recent';
       if (showSections && s != section) {
         section = s;
         items.add(Padding(padding: const EdgeInsets.fromLTRB(0, 12, 0, 8), child: SectionLabel(s)));
@@ -439,7 +399,7 @@ class _HistoryList extends StatelessWidget {
             entry: e,
             onTap: () => onTap(e),
             onLongPress: () => onLongPress(e),
-            onPin: () => onPin(e),
+            onSave: () => onSave(e),
             onDelete: () => onDelete(e),
           ),
         ),
@@ -453,14 +413,14 @@ class _ClipTile extends StatelessWidget {
   final ClipEntry entry;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
-  final VoidCallback onPin;
+  final VoidCallback onSave;
   final VoidCallback onDelete;
 
   const _ClipTile({
     required this.entry,
     required this.onTap,
     required this.onLongPress,
-    required this.onPin,
+    required this.onSave,
     required this.onDelete,
   });
 
@@ -484,24 +444,17 @@ class _ClipTile extends StatelessWidget {
       ),
       onDismissed: (_) => onDelete(),
       child: Material(
-        color: entry.pinned ? CbColors.raised(scheme) : CbColors.card(scheme),
-        shape: entry.pinned
-            ? RoundedRectangleBorder(borderRadius: radius)
-            : RoundedRectangleBorder(
-                borderRadius: radius,
-                side: BorderSide(color: CbColors.grid(scheme)),
-              ),
+        color: CbColors.card(scheme),
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(color: CbColors.grid(scheme)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
-          child: Container(
-            decoration: entry.pinned
-                ? BoxDecoration(
-                    border: Border(left: BorderSide(color: scheme.primary, width: 4)),
-                  )
-                : null,
-            padding: EdgeInsets.fromLTRB(entry.pinned ? 8 : 12, 6, 0, 6),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 0, 6),
             child: Row(
               children: [
                 Expanded(
@@ -526,13 +479,9 @@ class _ClipTile extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: entry.pinned ? 'Unpin' : 'Pin to the top',
-                  icon: Icon(
-                    entry.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                    size: 18,
-                    color: entry.pinned ? scheme.primary : scheme.onSurfaceVariant,
-                  ),
-                  onPressed: onPin,
+                  tooltip: 'Save to library',
+                  icon: Icon(Icons.bookmark_add_outlined, size: 18, color: scheme.onSurfaceVariant),
+                  onPressed: onSave,
                 ),
               ],
             ),
