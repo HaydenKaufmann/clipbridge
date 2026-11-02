@@ -130,11 +130,42 @@ static void test_pairing_code_is_six_digits(void)
     TEST_ASSERT_EQUAL_UINT32(v->code, cbc_pair_code(v->dev_pub, v->app_pub, v->nd, v->na));
 }
 
+/* ---------- Dongle -> app ---------- */
+
+static void test_encrypt_to_app_matches_vector(void)
+{
+    const vectors_t *v = vectors();
+    uint8_t plain[128];
+    memcpy(plain, v->reply_request_id, 8);
+    size_t plen = 8 + encode_payload(v->mime, (const uint8_t *)v->reply_content,
+                                     strlen(v->reply_content), plain + 8);
+    uint8_t msg[128 + CBC_MSG_OVERHEAD];
+    TEST_ASSERT_EQUAL_INT(CBC_OK,
+                          cbc_encrypt_to_app(v->session_key, v->reply_counter, plain, plen, msg));
+    TEST_ASSERT_EQUAL_size_t(v->reply_message_len, plen + CBC_MSG_OVERHEAD);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(v->reply_message, msg, v->reply_message_len);
+}
+
+static void test_directions_dont_share_nonces(void)
+{
+    /* The same counter and plaintext in the other direction must not decrypt as app -> dongle. */
+    const vectors_t *v = vectors();
+    uint8_t plain[] = "\x0atext/plainhi";
+    uint8_t msg[sizeof(plain) + CBC_MSG_OVERHEAD], out[sizeof(msg)];
+    TEST_ASSERT_EQUAL_INT(CBC_OK, cbc_encrypt_to_app(v->session_key, 9, plain, sizeof(plain), msg));
+    size_t out_len = 0;
+    uint64_t c = 0;
+    TEST_ASSERT_EQUAL_INT(CBC_ERR_AUTH,
+                          cbc_decrypt(v->session_key, msg, sizeof(msg), out, &out_len, &c));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
     RUN_TEST(test_boot_self_test_passes);
     RUN_TEST(test_encrypt_helper_matches_vector);
+    RUN_TEST(test_encrypt_to_app_matches_vector);
+    RUN_TEST(test_directions_dont_share_nonces);
     RUN_TEST(test_public_key_and_shared_secret);
     RUN_TEST(test_keygen_produces_distinct_working_keys);
     RUN_TEST(test_message_counter_parsing);

@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "esp_app_desc.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -16,9 +17,11 @@ static const char *TAG = "agent";
 
 #define PREFIX         "#CB1 "
 #define PRESENCE_MS    5000
-#define RX_BUFFER_SIZE 1024
-#define MAX_LINE       128 /* agent -> dongle lines are short */
+#define RX_BUFFER_SIZE 16384 /* room for CLIPBOARD replies arriving at USB speed */
+/* Longest agent -> dongle line: a CLIPBOARD reply of CB_REPLY_MAX bytes in base64. */
+#define MAX_LINE       (4 * (CB_REPLY_MAX / 3 + 1) + 128)
 #define CLIP_SLICE     768 /* bytes encoded per base64 step; multiple of 3 */
+#define GET_TIMEOUT_MS 3000
 
 static StreamBufferHandle_t s_rx;
 static agent_presence_cb_t s_on_presence;
@@ -26,6 +29,13 @@ static volatile TickType_t s_last_hello;
 static volatile bool s_present;
 static uint32_t s_next_id = 1;
 static SemaphoreHandle_t s_send_lock;
+static agent_clip_reply_cb_t s_on_reply;
+
+/* The clipboard request waiting for an answer (agent task and NimBLE task). */
+static portMUX_TYPE s_pending_lock = portMUX_INITIALIZER_UNLOCKED;
+static bool s_pending;
+static uint8_t s_pending_id[CB_REQ_ID_LEN];
+static TickType_t s_pending_since;
 
 bool agent_link_present(void) { return s_present; }
 
@@ -80,6 +90,118 @@ bool agent_link_send_clip(const char *mime, const uint8_t *data, size_t len)
     return true;
 }
 
+bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN])
+{
+    if (!s_present) {
+        return false;
+    }
+    char line[64];
+    int n = snprintf(line, sizeof(line), PREFIX "GET ");
+    for (int i = 0; i < CB_REQ_ID_LEN; i++) {
+        n += snprintf(line + n, sizeof(line) - n, "%02x", id[i]);
+    }
+    line[n++] = '\n';
+
+    portENTER_CRITICAL(&s_pending_lock);
+    memcpy(s_pending_id, id, CB_REQ_ID_LEN);
+    s_pending_since = xTaskGetTickCount();
+    s_pending = true;
+    portEXIT_CRITICAL(&s_pending_lock);
+
+    xSemaphoreTake(s_send_lock, portMAX_DELAY);
+    write_line(line, n);
+    xSemaphoreGive(s_send_lock);
+    ESP_LOGI(TAG, "asked the agent for its clipboard");
+    return true;
+}
+
+/* Takes the pending request if `id` (hex) is the one waiting. */
+static bool take_pending(const char *hex, uint8_t id[CB_REQ_ID_LEN])
+{
+    if (strlen(hex) != 2 * CB_REQ_ID_LEN) {
+        return false;
+    }
+    for (int i = 0; i < CB_REQ_ID_LEN; i++) {
+        unsigned v;
+        if (sscanf(hex + 2 * i, "%2x", &v) != 1) {
+            return false;
+        }
+        id[i] = (uint8_t)v;
+    }
+    bool match = false;
+    portENTER_CRITICAL(&s_pending_lock);
+    if (s_pending && memcmp(id, s_pending_id, CB_REQ_ID_LEN) == 0) {
+        s_pending = false;
+        match = true;
+    }
+    portEXIT_CRITICAL(&s_pending_lock);
+    return match;
+}
+
+/* CLIPBOARD <id> <mime> <base64> */
+static void handle_clipboard(char *args)
+{
+    char *save = NULL;
+    const char *id_hex = strtok_r(args, " ", &save);
+    const char *mime = strtok_r(NULL, " ", &save);
+    const char *b64 = strtok_r(NULL, " ", &save);
+    uint8_t id[CB_REQ_ID_LEN];
+    if (!id_hex || !mime || !take_pending(id_hex, id)) {
+        ESP_LOGW(TAG, "ignored a clipboard reply nobody asked for");
+        return;
+    }
+    if (strlen(mime) > CB_MIME_MAX) {
+        s_on_reply(id, CB_ATT_ERR_BAD_FORMAT, NULL, NULL, 0);
+        return;
+    }
+    size_t b64_len = b64 ? strlen(b64) : 0;
+    uint8_t *data = heap_caps_malloc(CB_REPLY_MAX, MALLOC_CAP_SPIRAM);
+    size_t len = 0;
+    int rc =
+        data ? mbedtls_base64_decode(data, CB_REPLY_MAX, &len, (const unsigned char *)b64, b64_len)
+             : -1;
+    if (rc != 0) {
+        heap_caps_free(data);
+        s_on_reply(id,
+                   rc == MBEDTLS_ERR_BASE64_BUFFER_TOO_SMALL ? CB_ATT_ERR_TOO_LARGE
+                                                             : CB_ATT_ERR_BAD_FORMAT,
+                   NULL, NULL, 0);
+        return;
+    }
+    ESP_LOGI(TAG, "agent sent its clipboard (%s, %u bytes)", mime, (unsigned)len);
+    s_on_reply(id, 0, mime, data, len);
+}
+
+/* NONE <id> <reason> */
+static void handle_none(char *args)
+{
+    char *save = NULL;
+    const char *id_hex = strtok_r(args, " ", &save);
+    const char *reason = strtok_r(NULL, "", &save);
+    uint8_t id[CB_REQ_ID_LEN];
+    if (id_hex && take_pending(id_hex, id)) {
+        ESP_LOGI(TAG, "agent has nothing to send (%s)", reason ? reason : "no reason");
+        s_on_reply(id, CB_ATT_ERR_CLIP_EMPTY, NULL, NULL, 0);
+    }
+}
+
+static void check_timeout(void)
+{
+    uint8_t id[CB_REQ_ID_LEN];
+    bool expired = false;
+    portENTER_CRITICAL(&s_pending_lock);
+    if (s_pending && xTaskGetTickCount() - s_pending_since > pdMS_TO_TICKS(GET_TIMEOUT_MS)) {
+        s_pending = false;
+        memcpy(id, s_pending_id, CB_REQ_ID_LEN);
+        expired = true;
+    }
+    portEXIT_CRITICAL(&s_pending_lock);
+    if (expired) {
+        ESP_LOGW(TAG, "agent didn't send its clipboard in time");
+        s_on_reply(id, CB_ATT_ERR_TRANSFER_FAILED, NULL, NULL, 0);
+    }
+}
+
 static void handle_line(char *line)
 {
     if (strncmp(line, PREFIX, strlen(PREFIX)) != 0) {
@@ -100,6 +222,10 @@ static void handle_line(char *line)
         ESP_LOGI(TAG, "agent set clipboard for clip %s", cmd + 4);
     } else if (strncmp(cmd, "NAK ", 4) == 0) {
         ESP_LOGW(TAG, "agent failed clip %s", cmd + 4);
+    } else if (strncmp(cmd, "CLIPBOARD ", 10) == 0) {
+        handle_clipboard(cmd + 10);
+    } else if (strncmp(cmd, "NONE ", 5) == 0) {
+        handle_none(cmd + 5);
     }
 }
 
@@ -119,13 +245,14 @@ static void set_present(bool present)
 
 static void agent_task(void *arg)
 {
-    char line[MAX_LINE];
+    char *line = heap_caps_malloc(MAX_LINE, MALLOC_CAP_SPIRAM);
+    assert(line);
     size_t len = 0;
     bool overflow = false;
-    uint8_t buf[64];
+    uint8_t buf[512];
 
     for (;;) {
-        size_t n = xStreamBufferReceive(s_rx, buf, sizeof(buf), pdMS_TO_TICKS(500));
+        size_t n = xStreamBufferReceive(s_rx, buf, sizeof(buf), pdMS_TO_TICKS(200));
         for (size_t i = 0; i < n; i++) {
             char c = (char)buf[i];
             if (c == '\n' || c == '\r') {
@@ -135,7 +262,7 @@ static void agent_task(void *arg)
                 }
                 len = 0;
                 overflow = false;
-            } else if (len < sizeof(line) - 1) {
+            } else if (len < MAX_LINE - 1) {
                 line[len++] = c;
             } else {
                 overflow = true;
@@ -145,12 +272,14 @@ static void agent_task(void *arg)
         bool fresh =
             s_last_hello != 0 && xTaskGetTickCount() - s_last_hello < pdMS_TO_TICKS(PRESENCE_MS);
         set_present(fresh);
+        check_timeout();
     }
 }
 
-void agent_link_init(agent_presence_cb_t on_presence)
+void agent_link_init(agent_presence_cb_t on_presence, agent_clip_reply_cb_t on_reply)
 {
     s_on_presence = on_presence;
+    s_on_reply = on_reply;
     s_rx = xStreamBufferCreate(RX_BUFFER_SIZE, 1);
     s_send_lock = xSemaphoreCreateMutex();
     assert(s_rx && s_send_lock);

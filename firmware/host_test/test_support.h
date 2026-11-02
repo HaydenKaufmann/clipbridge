@@ -19,6 +19,11 @@ typedef struct {
     char content[64];
     uint8_t message[256];
     size_t message_len;
+    uint64_t reply_counter;
+    uint8_t reply_request_id[8];
+    char reply_content[64];
+    uint8_t reply_message[256];
+    size_t reply_message_len;
 } vectors_t;
 
 /* Loads tools/test_vectors.json once; fails the current test if it can't. */

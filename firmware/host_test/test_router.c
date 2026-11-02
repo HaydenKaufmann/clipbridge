@@ -29,6 +29,8 @@ static struct {
     int type_calls;
     char name[CB_NAME_MAX + 1];
     int name_calls;
+    uint8_t get_id[CB_REQ_ID_LEN];
+    int get_calls;
 } f;
 
 static bool fake_mounted(void) { return f.mounted; }
@@ -80,6 +82,16 @@ static void fake_set_name(const char *name)
     snprintf(f.name, sizeof(f.name), "%s", name);
 }
 
+static bool fake_request(const uint8_t id[CB_REQ_ID_LEN])
+{
+    if (!f.agent_present) {
+        return false;
+    }
+    f.get_calls++;
+    memcpy(f.get_id, id, CB_REQ_ID_LEN);
+    return true;
+}
+
 static const router_outputs_t out = {
     .usb_mounted = fake_mounted,
     .agent_send = fake_agent,
@@ -88,6 +100,7 @@ static const router_outputs_t out = {
     .hid_char = fake_char,
     .hid_mouse = fake_mouse,
     .set_name = fake_set_name,
+    .request_clipboard = fake_request,
 };
 
 void setUp(void)
@@ -355,6 +368,36 @@ static void test_bad_names_are_rejected(void)
     TEST_ASSERT_EQUAL_INT(0, f.name_calls);
 }
 
+/* ---------- Computer -> phone ---------- */
+
+static void test_get_asks_the_agent_with_the_request_id(void)
+{
+    f.agent_present = true;
+    const uint8_t id[CB_REQ_ID_LEN] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_GET, id, sizeof(id), NULL));
+    TEST_ASSERT_EQUAL_INT(1, f.get_calls);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(id, f.get_id, CB_REQ_ID_LEN);
+    TEST_ASSERT_EQUAL_INT(0, f.agent_calls + f.type_calls); /* not forwarded as a clip */
+}
+
+static void test_get_needs_the_agent(void)
+{
+    const uint8_t id[CB_REQ_ID_LEN] = { 0 };
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_NEEDS_AGENT, deliver(CB_MIME_GET, id, sizeof(id), NULL));
+    f.mounted = false;
+    f.agent_present = true;
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_USB_NOT_CONNECTED, deliver(CB_MIME_GET, id, sizeof(id), NULL));
+}
+
+static void test_get_needs_an_eight_byte_id(void)
+{
+    f.agent_present = true;
+    const uint8_t id[CB_REQ_ID_LEN + 1] = { 0 };
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_GET, id, 7, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_GET, id, 9, NULL));
+    TEST_ASSERT_EQUAL_INT(0, f.get_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -380,5 +423,8 @@ int main(void)
     RUN_TEST(test_name_is_set_even_without_a_computer);
     RUN_TEST(test_name_accepts_utf8_up_to_the_limit);
     RUN_TEST(test_bad_names_are_rejected);
+    RUN_TEST(test_get_asks_the_agent_with_the_request_id);
+    RUN_TEST(test_get_needs_the_agent);
+    RUN_TEST(test_get_needs_an_eight_byte_id);
     return UNITY_END();
 }

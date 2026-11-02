@@ -9,10 +9,10 @@
 /* ---------- Fake store ---------- */
 
 static struct {
-    bool fail_pairing, fail_reservation;
-    int pairing_saves, reservation_saves;
+    bool fail_pairing, fail_reservation, fail_out_reservation;
+    int pairing_saves, reservation_saves, out_reservation_saves;
     uint8_t saved_peer[CBC_KEY_LEN];
-    uint64_t saved_reserved;
+    uint64_t saved_reserved, saved_out_reserved;
 } st;
 
 static bool save_pairing(void *ctx, const uint8_t peer[CBC_KEY_LEN])
@@ -36,12 +36,23 @@ static bool save_reservation(void *ctx, uint64_t reserved)
     return true;
 }
 
+static bool save_out_reservation(void *ctx, uint64_t reserved)
+{
+    st.out_reservation_saves++;
+    if (st.fail_out_reservation) {
+        return false;
+    }
+    st.saved_out_reserved = reserved;
+    return true;
+}
+
 /* Deterministic Nd: the vectors' nonce, so commitment and code match the reference. */
 static void vector_random(void *ctx, uint8_t *out, size_t len) { memcpy(out, vectors()->nd, len); }
 
 static const pairing_store_t store = {
     .save_pairing = save_pairing,
     .save_reservation = save_reservation,
+    .save_out_reservation = save_out_reservation,
     .random = vector_random,
 };
 
@@ -497,6 +508,74 @@ static void test_led_patterns(void)
     TEST_ASSERT_TRUE(pairing_core_led(&p, 12345));
 }
 
+/* ---------- Dongle -> app counter ---------- */
+
+static uint64_t encrypt_once(void)
+{
+    uint8_t plain[] = "x", msg[sizeof(plain) + CBC_MSG_OVERHEAD];
+    size_t len = 0;
+    TEST_ASSERT_EQUAL_INT(0, pairing_core_encrypt(&p, &store, plain, sizeof(plain), msg, &len));
+    TEST_ASSERT_EQUAL_size_t(sizeof(msg), len);
+    uint64_t c = 0;
+    TEST_ASSERT_EQUAL_INT(CBC_OK, cbc_message_counter(msg, len, &c));
+    return c;
+}
+
+static void test_encrypt_needs_a_pairing(void)
+{
+    uint8_t plain[1] = { 0 }, msg[1 + CBC_MSG_OVERHEAD];
+    size_t len = 0;
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_NOT_PAIRED,
+                          pairing_core_encrypt(&p, &store, plain, 1, msg, &len));
+}
+
+static void test_outbound_counter_is_reserved_before_use(void)
+{
+    TEST_ASSERT_TRUE(pairing_core_restore(&p, vectors()->app_pub, 0));
+    TEST_ASSERT_EQUAL_UINT64(1, encrypt_once());
+    TEST_ASSERT_EQUAL_UINT64(1 + PAIRING_OUT_COUNTER_BLOCK, st.saved_out_reserved);
+    for (uint64_t i = 2; i <= 1 + PAIRING_OUT_COUNTER_BLOCK; i++) {
+        TEST_ASSERT_EQUAL_UINT64(i, encrypt_once());
+    }
+    TEST_ASSERT_EQUAL_INT(1, st.out_reservation_saves);
+    TEST_ASSERT_EQUAL_UINT64(2 + PAIRING_OUT_COUNTER_BLOCK, encrypt_once());
+    TEST_ASSERT_EQUAL_INT(2, st.out_reservation_saves);
+}
+
+static void test_outbound_counter_resumes_past_the_reservation_after_reboot(void)
+{
+    TEST_ASSERT_TRUE(pairing_core_restore(&p, vectors()->app_pub, 0));
+    encrypt_once();
+    encrypt_once();
+    uint64_t reserved = st.saved_out_reserved;
+
+    TEST_ASSERT_TRUE(pairing_core_init(&p, vectors()->dev_priv));
+    TEST_ASSERT_TRUE(pairing_core_restore(&p, vectors()->app_pub, 0));
+    pairing_core_restore_outbound(&p, reserved);
+    TEST_ASSERT_EQUAL_UINT64(reserved + 1, encrypt_once());
+}
+
+static void test_failed_outbound_reservation_refuses_to_encrypt(void)
+{
+    TEST_ASSERT_TRUE(pairing_core_restore(&p, vectors()->app_pub, 0));
+    st.fail_out_reservation = true;
+    uint8_t plain[1] = { 0 }, msg[1 + CBC_MSG_OVERHEAD];
+    size_t len = 0;
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_TRANSFER_FAILED,
+                          pairing_core_encrypt(&p, &store, plain, 1, msg, &len));
+    st.fail_out_reservation = false;
+    TEST_ASSERT_EQUAL_UINT64(1, encrypt_once()); /* nothing was used up */
+}
+
+static void test_pairing_again_keeps_the_outbound_counter(void)
+{
+    /* Same phone, same keys, same session key: counters must keep climbing. */
+    TEST_ASSERT_TRUE(pairing_core_restore(&p, vectors()->app_pub, 0));
+    pairing_core_restore_outbound(&p, 500);
+    pair();
+    TEST_ASSERT_EQUAL_UINT64(501, encrypt_once());
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -524,6 +603,11 @@ int main(void)
     RUN_TEST(test_bad_format_messages);
     RUN_TEST(test_counter_reservation_is_written_in_blocks);
     RUN_TEST(test_reboot_treats_reserved_block_as_used);
+    RUN_TEST(test_encrypt_needs_a_pairing);
+    RUN_TEST(test_outbound_counter_is_reserved_before_use);
+    RUN_TEST(test_outbound_counter_resumes_past_the_reservation_after_reboot);
+    RUN_TEST(test_failed_outbound_reservation_refuses_to_encrypt);
+    RUN_TEST(test_pairing_again_keeps_the_outbound_counter);
     RUN_TEST(test_failed_reservation_save_is_retried);
     RUN_TEST(test_reservation_saturates_instead_of_wrapping);
     RUN_TEST(test_led_patterns);

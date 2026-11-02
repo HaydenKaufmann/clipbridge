@@ -11,6 +11,7 @@
  * (firmware/host_test); the outputs are injected.
  *
  *   x-cb/name           -> renames the dongle (works without a computer)
+ *   x-cb/get            -> asks the agent for the computer's clipboard
  *   x-cb/input          -> USB HID ops, always
  *   agent present       -> desktop agent (any content type)
  *   text/plain <= 8 KB  -> typed via USB HID
@@ -31,6 +32,8 @@ typedef struct {
     bool (*hid_mouse)(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan);
     /* Stores and advertises a validated name (NUL-terminated, <= CB_NAME_MAX bytes). */
     void (*set_name)(const char *name);
+    /* Asks the agent for its clipboard. Returns false if no agent is present. */
+    bool (*request_clipboard)(const uint8_t id[CB_REQ_ID_LEN]);
 } router_outputs_t;
 
 typedef struct {

@@ -13,5 +13,9 @@
   "counter": 7,
   "mime": "text/plain",
   "content": "hello, ClipBridge",
-  "message": "02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e4852904202370df2604de"
+  "message": "02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e4852904202370df2604de",
+  "reply_counter": 3,
+  "reply_request_id": "c0c1c2c3c4c5c6c7",
+  "reply_content": "from the computer",
+  "reply_message": "020000000000000003d58312e4975519afb885b46ab4ab8befb28104bed890de187b99c2c68f66c047420701fb461455d45ad6b3fae7c69f1d9a239fb2"
 }

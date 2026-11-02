@@ -23,6 +23,7 @@ static const char SESSION_SALT[] = "ClipBridge session v1";
 
 #define MSG_VERSION 2
 static const uint8_t NONCE_PREFIX_APP_TO_DEV[4] = { 0, 0, 0, 1 };
+static const uint8_t NONCE_PREFIX_DEV_TO_APP[4] = { 0, 0, 0, 2 };
 
 /* ---------- Helpers ---------- */
 
@@ -229,6 +230,29 @@ cbc_err_t cbc_decrypt(const uint8_t key[CBC_KEY_LEN], const uint8_t *msg, size_t
     return CBC_OK;
 }
 
+cbc_err_t cbc_encrypt_to_app(const uint8_t key[CBC_KEY_LEN], uint64_t counter, const uint8_t *plain,
+                             size_t len, uint8_t *out)
+{
+    out[0] = MSG_VERSION;
+    for (int i = 0; i < 8; i++) {
+        out[1 + i] = (uint8_t)(counter >> (56 - 8 * i));
+    }
+    uint8_t nonce[12];
+    memcpy(nonce, NONCE_PREFIX_DEV_TO_APP, 4);
+    memcpy(nonce + 4, out + 1, 8);
+
+    mbedtls_gcm_context gcm;
+    mbedtls_gcm_init(&gcm);
+    int rc = mbedtls_gcm_setkey(&gcm, MBEDTLS_CIPHER_ID_AES, key, CBC_KEY_LEN * 8);
+    if (rc == 0) {
+        rc = mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, len, nonce, sizeof(nonce), out,
+                                       CBC_HEADER_LEN, plain, out + CBC_HEADER_LEN, CBC_TAG_LEN,
+                                       out + CBC_HEADER_LEN + len);
+    }
+    mbedtls_gcm_free(&gcm);
+    return rc == 0 ? CBC_OK : CBC_ERR_INTERNAL;
+}
+
 /* ---------- Self-test (vectors from tools/test_vectors.json) ---------- */
 
 static void hex(const char *s, uint8_t *out, size_t len)
@@ -293,6 +317,18 @@ bool cbc_selftest(void)
     msg[sizeof(msg) - 1] ^= 1;
     CHECK(cbc_decrypt(key, msg, sizeof(msg), pt, &pt_len, &counter) == CBC_ERR_AUTH,
           "tamper detect");
+
+    /* Dongle -> app (computer -> phone reply): [request id][mime length][mime][data]. */
+    uint8_t reply_plain[8 + 28], reply[sizeof(reply_plain) + CBC_MSG_OVERHEAD];
+    uint8_t exp_reply[sizeof(reply)];
+    hex("c0c1c2c3c4c5c6c7", reply_plain, 8);
+    memcpy(reply_plain + 8, "\x0atext/plainfrom the computer", 28);
+    hex("020000000000000003d58312e4975519afb885b46ab4ab8befb28104bed890de"
+        "187b99c2c68f66c047420701fb461455d45ad6b3fae7c69f1d9a239fb2",
+        exp_reply, sizeof(exp_reply));
+    CHECK(cbc_encrypt_to_app(key, 3, reply_plain, sizeof(reply_plain), reply) == CBC_OK &&
+              memcmp(reply, exp_reply, sizeof(reply)) == 0,
+          "encrypt to app");
 
     ESP_LOGI(TAG, "self-test passed");
     return true;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -15,6 +16,7 @@
  *   0x0001  Clipboard Write   (write, write-no-rsp) - encrypted message or transfer chunk
  *   0x0002  Transfer Control  (write / notify) - opcodes, acks
  *   0x0003  Device Status     (read / notify)  - USB state, mode, error
+ *   0x0004  Clipboard Read    (notify)         - the computer's clipboard, on request
  *
  *   0x1001  Crypto Service
  *   0x0010  Key Exchange      (read / write)   - pairing messages
@@ -83,3 +85,13 @@ void ble_clipboard_set_name(const char *name);
 
 /* The name being advertised. */
 const char *ble_clipboard_name(void);
+
+/*
+ * Notifies an encrypted reply on Clipboard Read, split into parts that fit the MTU
+ * (cb_protocol.h). Blocks while the stack is short of buffers; returns false if the
+ * phone disconnects or isn't subscribed.
+ */
+bool ble_clipboard_send_reply(const uint8_t *msg, size_t len);
+
+/* Notifies that a clipboard request has no reply: [0xDE][request id][CB_ATT_ERR_*]. */
+void ble_clipboard_send_reply_error(const uint8_t id[CB_REQ_ID_LEN], uint8_t err);

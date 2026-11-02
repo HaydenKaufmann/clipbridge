@@ -2,6 +2,9 @@
 #include <string.h>
 
 #include "esp_heap_caps.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "nvs.h"
@@ -88,7 +91,81 @@ static const router_outputs_t s_router_out = {
     .hid_char = usb_hid_char,
     .hid_mouse = usb_hid_mouse,
     .set_name = store_name,
+    .request_clipboard = agent_link_request_clip,
 };
+
+/* ---------- Computer -> phone: the agent's clipboard, encrypted to the app ---------- */
+
+typedef struct {
+    uint8_t id[CB_REQ_ID_LEN];
+    int status;
+    char mime[CB_MIME_MAX + 1];
+    uint8_t *data; /* heap; owned by the job */
+    size_t len;
+} reply_job_t;
+
+static QueueHandle_t s_replies;
+
+/* Agent task: hand the answer to the reply task, which may block while notifying. */
+static void on_clip_reply(const uint8_t id[CB_REQ_ID_LEN], int status, const char *mime,
+                          uint8_t *data, size_t len)
+{
+    reply_job_t job = { .status = status, .data = data, .len = len };
+    memcpy(job.id, id, CB_REQ_ID_LEN);
+    snprintf(job.mime, sizeof(job.mime), "%s", mime ? mime : "");
+    if (xQueueSend(s_replies, &job, 0) != pdTRUE) {
+        heap_caps_free(data);
+        ESP_LOGW(TAG, "reply queue full; dropped a clipboard reply");
+    }
+}
+
+/* Builds [request id][mime length][mime][data], encrypts it and notifies it in parts. */
+static int send_reply(const reply_job_t *job)
+{
+    size_t mime_len = strlen(job->mime);
+    size_t plain_len = CB_REQ_ID_LEN + 1 + mime_len + job->len;
+    uint8_t *plain = heap_caps_malloc(plain_len, MALLOC_CAP_SPIRAM);
+    uint8_t *msg = heap_caps_malloc(plain_len + CBC_MSG_OVERHEAD, MALLOC_CAP_SPIRAM);
+    int rc = CB_ATT_ERR_TOO_LARGE;
+    if (plain && msg) {
+        memcpy(plain, job->id, CB_REQ_ID_LEN);
+        plain[CB_REQ_ID_LEN] = (uint8_t)mime_len;
+        memcpy(plain + CB_REQ_ID_LEN + 1, job->mime, mime_len);
+        memcpy(plain + CB_REQ_ID_LEN + 1 + mime_len, job->data, job->len);
+        size_t msg_len = 0;
+        rc = pairing_encrypt(plain, plain_len, msg, &msg_len);
+        memset(plain, 0, plain_len);
+        if (rc == 0 && !ble_clipboard_send_reply(msg, msg_len)) {
+            rc = CB_ATT_ERR_TRANSFER_FAILED;
+        }
+    }
+    heap_caps_free(plain);
+    heap_caps_free(msg);
+    return rc;
+}
+
+static void reply_task(void *arg)
+{
+    reply_job_t job;
+    for (;;) {
+        xQueueReceive(s_replies, &job, portMAX_DELAY);
+        int rc = job.status;
+        if (rc == 0) {
+            rc = send_reply(&job);
+            if (rc == 0) {
+                ESP_LOGI(TAG, "sent the computer's clipboard to the phone (%u bytes)",
+                         (unsigned)job.len);
+            }
+        }
+        if (job.data) {
+            memset(job.data, 0, job.len);
+            heap_caps_free(job.data);
+        }
+        if (rc != 0) {
+            ble_clipboard_send_reply_error(job.id, (uint8_t)rc);
+        }
+    }
+}
 
 /*
  * Decrypts a complete message in place and delivers it. Used for single-write
@@ -113,7 +190,8 @@ static int deliver_message(uint8_t *msg, size_t len)
         set_error(status_error_for(rc));
         return rc;
     }
-    if (strcmp(r.mime, CB_MIME_INPUT) != 0 && strcmp(r.mime, CB_MIME_NAME) != 0) {
+    if (strcmp(r.mime, CB_MIME_INPUT) != 0 && strcmp(r.mime, CB_MIME_NAME) != 0 &&
+        strcmp(r.mime, CB_MIME_GET) != 0) {
         ESP_LOGI(TAG, "%s %s, %u bytes", r.via_agent ? "sent to agent:" : "typing", r.mime,
                  (unsigned)r.data_len);
     }
@@ -210,7 +288,10 @@ void app_main(void)
     ESP_ERROR_CHECK(err);
 
     ESP_LOGI(TAG, "ClipBridge firmware starting");
-    agent_link_init(on_agent_presence);
+    s_replies = xQueueCreate(2, sizeof(reply_job_t));
+    assert(s_replies);
+    xTaskCreatePinnedToCore(reply_task, "reply", 4096, NULL, 3, NULL, 1);
+    agent_link_init(on_agent_presence, on_clip_reply);
     usb_keyboard_init(on_usb_state, on_console_open, agent_link_rx);
 
     /* Refuse to run with broken crypto rather than accept forged messages. */

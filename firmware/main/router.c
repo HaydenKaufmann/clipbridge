@@ -92,6 +92,12 @@ static int route(const router_outputs_t *out, const char *mime, const uint8_t *d
     if (strcmp(mime, CB_MIME_INPUT) == 0) {
         return router_handle_input(out, data, len);
     }
+    if (strcmp(mime, CB_MIME_GET) == 0) {
+        if (len != CB_REQ_ID_LEN) {
+            return CB_ATT_ERR_BAD_FORMAT;
+        }
+        return out->request_clipboard(data) ? 0 : CB_ATT_ERR_NEEDS_AGENT;
+    }
     *via_agent = out->agent_send(mime, data, len);
     if (*via_agent) {
         return 0;

@@ -52,5 +52,12 @@ cbc_err_t cbc_message_counter(const uint8_t *msg, size_t len, uint64_t *counter)
 cbc_err_t cbc_decrypt(const uint8_t key[CBC_KEY_LEN], const uint8_t *msg, size_t len, uint8_t *out,
                       size_t *out_len, uint64_t *counter);
 
+/*
+ * Encrypts a dongle→app message (nonce prefix 2). `out` must hold len + CBC_MSG_OVERHEAD
+ * bytes. The caller must never reuse a counter with the same key.
+ */
+cbc_err_t cbc_encrypt_to_app(const uint8_t key[CBC_KEY_LEN], uint64_t counter, const uint8_t *plain,
+                             size_t len, uint8_t *out);
+
 /* Checks every primitive against tools/test_vectors.json. */
 bool cbc_selftest(void);

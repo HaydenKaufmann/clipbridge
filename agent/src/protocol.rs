@@ -6,6 +6,9 @@ use base64::engine::general_purpose::STANDARD;
 
 pub const PREFIX: &str = "#CB1 ";
 
+/// Most clipboard bytes sent to the phone (CB_REPLY_MAX in firmware).
+pub const REPLY_MAX: usize = 64 * 1024;
+
 #[derive(Debug, PartialEq)]
 pub enum DeviceLine<'a> {
     /// Reply to HELLO, with the firmware version.
@@ -16,6 +19,8 @@ pub enum DeviceLine<'a> {
         mime: &'a str,
         data: Vec<u8>,
     },
+    /// The phone wants this computer's clipboard; the id goes back in the reply.
+    Get(&'a str),
     /// A protocol line we couldn't make sense of.
     Malformed(&'a str),
     /// Anything else: the dongle's log output.
@@ -40,6 +45,12 @@ pub fn parse(line: &str) -> DeviceLine<'_> {
                 Err(_) => DeviceLine::Malformed(line),
             }
         }
+        Some("GET") => match parts.next() {
+            Some(id) if id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                DeviceLine::Get(id)
+            }
+            _ => DeviceLine::Malformed(line),
+        },
         _ => DeviceLine::Malformed(line),
     }
 }
@@ -59,6 +70,19 @@ pub fn ack(id: &str) -> String {
 pub fn nak(id: &str, reason: &str) -> String {
     // The reason is the last field, but keep it on one line.
     format!("{PREFIX}NAK {id} {}\n", reason.replace(['\r', '\n'], " "))
+}
+
+/// The answer to GET: the clipboard's text, or NONE with why there's nothing to send.
+/// Only text goes to the phone for now.
+pub fn get_reply(id: &str, text: Option<&str>, has_image: bool) -> String {
+    match text {
+        Some(t) if !t.is_empty() && t.len() <= REPLY_MAX => {
+            format!("{PREFIX}CLIPBOARD {id} text/plain {}\n", STANDARD.encode(t))
+        }
+        Some(t) if t.len() > REPLY_MAX => format!("{PREFIX}NONE {id} too-large\n"),
+        _ if has_image => format!("{PREFIX}NONE {id} image\n"),
+        _ => format!("{PREFIX}NONE {id} empty\n"),
+    }
 }
 
 #[cfg(test)]
@@ -99,6 +123,45 @@ mod tests {
             DeviceLine::Malformed(_)
         ));
         assert!(matches!(parse("#CB1 WAT"), DeviceLine::Malformed(_)));
+    }
+
+    #[test]
+    fn parses_get() {
+        assert_eq!(
+            parse("#CB1 GET 0011223344556677\n"),
+            DeviceLine::Get("0011223344556677")
+        );
+        assert!(matches!(parse("#CB1 GET 0011"), DeviceLine::Malformed(_)));
+        assert!(matches!(
+            parse("#CB1 GET 00112233445566zz"),
+            DeviceLine::Malformed(_)
+        ));
+        assert!(matches!(parse("#CB1 GET"), DeviceLine::Malformed(_)));
+    }
+
+    #[test]
+    fn answers_get() {
+        let id = "0011223344556677";
+        assert_eq!(
+            get_reply(id, Some("hello, ClipBridge"), false),
+            "#CB1 CLIPBOARD 0011223344556677 text/plain aGVsbG8sIENsaXBCcmlkZ2U=\n"
+        );
+        assert_eq!(
+            get_reply(id, Some(""), false),
+            format!("#CB1 NONE {id} empty\n")
+        );
+        assert_eq!(
+            get_reply(id, None, false),
+            format!("#CB1 NONE {id} empty\n")
+        );
+        assert_eq!(get_reply(id, None, true), format!("#CB1 NONE {id} image\n"));
+        let big = "x".repeat(REPLY_MAX + 1);
+        assert_eq!(
+            get_reply(id, Some(&big), false),
+            format!("#CB1 NONE {id} too-large\n")
+        );
+        let max = "x".repeat(REPLY_MAX);
+        assert!(get_reply(id, Some(&max), false).starts_with("#CB1 CLIPBOARD "));
     }
 
     #[test]
