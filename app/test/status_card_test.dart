@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:clipbridge/ble/clipbridge_device.dart';
+import 'package:clipbridge/ble/known_dongle.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/widgets/status_card.dart';
 
@@ -51,5 +52,25 @@ void main() {
     expect(clip.tone, StatusTone.ready);
     expect(clip.detail, contains('clipboard'));
     expect(typing.detail, contains('types'));
+  });
+
+  test('names the dongle once there are names', () {
+    const known = [
+      KnownDongle(id: 'w', name: 'Work Mac', publicKey: 'k'),
+      KnownDongle(id: 'd', name: 'Desktop', publicKey: 'k'),
+    ];
+    expect(
+      statusSummary(const DongleState(known: known, targetId: 'd')).detail,
+      'looking for Desktop',
+    );
+    expect(statusSummary(const DongleState()).detail, 'looking for your dongle');
+    expect(
+      statusSummary(
+        const DongleState(
+          known: [KnownDongle(id: 'w', name: 'Work Mac', publicKey: 'k')],
+        ),
+      ).detail,
+      'looking for Work Mac',
+    );
   });
 }

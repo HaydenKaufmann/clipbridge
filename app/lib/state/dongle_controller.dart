@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ble/clipbridge_device.dart';
 import '../ble/clipbridge_uuids.dart';
+import '../ble/known_dongle.dart';
 import '../crypto/clipbridge_crypto.dart';
 import '../crypto/key_store.dart';
 import '../pairing/pairing_session.dart';
@@ -24,6 +25,8 @@ class DongleState {
   final bool paired; // session key active: sends are encrypted to this dongle
   final double? progress; // 0..1 while a send is in flight
   final List<String> log;
+  final List<KnownDongle> known; // paired dongles, with the user's names
+  final String? targetId; // the dongle to connect to; null = any paired one
 
   const DongleState({
     this.connection = DongleConnection.searching,
@@ -34,13 +37,29 @@ class DongleState {
     this.paired = false,
     this.progress,
     this.log = const [],
+    this.known = const [],
+    this.targetId,
   });
 
   bool get canSend => connection == DongleConnection.connected && paired;
 
+  /// The connected dongle, if it's one this phone has paired with.
+  KnownDongle? get current {
+    final id = device?.device.remoteId.str;
+    return id == null ? null : known.where((d) => d.id == id).firstOrNull;
+  }
+
+  /// The connected dongle's name: the user's, else what it advertises.
   String get name {
+    if (current case final d?) return d.name;
     final n = device?.device.platformName ?? '';
     return n.isEmpty ? 'ClipBridge' : n;
+  }
+
+  /// What the app is looking for while not connected.
+  String get targetName {
+    final t = known.where((d) => d.id == targetId).firstOrNull;
+    return t?.name ?? (known.length == 1 ? known.single.name : 'your dongle');
   }
 
   DongleState copyWith({
@@ -54,6 +73,9 @@ class DongleState {
     double? progress,
     bool clearProgress = false,
     List<String>? log,
+    List<KnownDongle>? known,
+    String? targetId,
+    bool clearTarget = false,
   }) => DongleState(
     connection: connection ?? this.connection,
     device: clearDevice ? null : (device ?? this.device),
@@ -63,6 +85,8 @@ class DongleState {
     paired: clearDevice ? false : (paired ?? this.paired),
     progress: clearProgress ? null : (progress ?? this.progress),
     log: log ?? this.log,
+    known: known ?? this.known,
+    targetId: clearTarget ? null : (targetId ?? this.targetId),
   );
 }
 
@@ -80,6 +104,9 @@ class DongleController extends Notifier<DongleState> {
   Timer? _retry;
   bool _connecting = false;
 
+  /// Bumped when the user picks another dongle, so a scan in progress starts over.
+  int _generation = 0;
+
   KeyStore get _keys => ref.read(keyStoreProvider);
 
   @override
@@ -95,6 +122,7 @@ class DongleController extends Notifier<DongleState> {
         state = state.copyWith(connection: DongleConnection.bluetoothOff);
       }
     });
+    unawaited(_loadKnown());
     ref.onDispose(() {
       unawaited(_adapterSub?.cancel());
       _retry?.cancel();
@@ -102,6 +130,17 @@ class DongleController extends Notifier<DongleState> {
       unawaited(state.device?.disconnect());
     });
     return const DongleState();
+  }
+
+  Future<void> _loadKnown() async {
+    final known = await _keys.knownDongles();
+    final target = await _keys.lastDeviceId();
+    if (ref.mounted) state = state.copyWith(known: known, targetId: target);
+  }
+
+  Future<void> _saveKnown(List<KnownDongle> known) async {
+    state = state.copyWith(known: known);
+    await _keys.saveKnownDongles(known);
   }
 
   void _log(String line) {
@@ -128,9 +167,11 @@ class DongleController extends Notifier<DongleState> {
   Future<void> _connect() async {
     if (_connecting || state.connection == DongleConnection.connected) return;
     _connecting = true;
+    final generation = _generation;
     try {
       state = state.copyWith(connection: DongleConnection.searching);
       final target = await _find();
+      if (generation != _generation) return; // retried below with the new choice
       if (target == null) {
         _scheduleRetry();
         return;
@@ -138,7 +179,6 @@ class DongleController extends Notifier<DongleState> {
       state = state.copyWith(connection: DongleConnection.connecting);
       _log('Connecting to ${target.remoteId.str}');
       final cb = await ClipBridgeDevice.connect(target);
-      await _keys.setLastDeviceId(target.remoteId.str);
       _attach(cb);
       await _restoreSession();
     } catch (e) {
@@ -147,39 +187,96 @@ class DongleController extends Notifier<DongleState> {
       _scheduleRetry();
     } finally {
       _connecting = false;
+      if (generation != _generation && ref.mounted) unawaited(_connect());
     }
   }
 
-  /// Scans for dongles, preferring the one used last.
+  /// Scans until the dongle to connect to shows up (see [chooseDongle]).
   Future<BluetoothDevice?> _find() async {
-    final lastId = await _keys.lastDeviceId();
-    final found = <ScanResult>[];
-    final sub = FlutterBluePlus.onScanResults.listen(
-      (rs) => found
-        ..clear()
-        ..addAll(rs),
-    );
+    final target = await _keys.lastDeviceId();
+    final known = {for (final d in await _keys.knownDongles()) d.id};
+    final found = <String, ScanResult>{};
+    List<NearbyDongle> nearby() => [for (final r in found.values) _nearby(r)];
+
+    final sub = FlutterBluePlus.onScanResults.listen((rs) {
+      for (final r in rs) {
+        found[r.device.remoteId.str] = r;
+      }
+    });
     try {
       await FlutterBluePlus.startScan(
         withServices: [ClipBridgeUuids.service],
         timeout: _scanTimeout,
       );
-      // Stop as soon as the remembered dongle shows up, or any dongle after a moment.
+      // Stop as soon as the target shows up; otherwise give everything a moment to appear.
       final deadline = DateTime.now().add(_scanTimeout);
+      final settle = DateTime.now().add(const Duration(seconds: 2));
       while (DateTime.now().isBefore(deadline) && FlutterBluePlus.isScanningNow) {
-        if (found.any((r) => r.device.remoteId.str == lastId)) break;
-        if (lastId == null && found.isNotEmpty) break;
+        if (target != null && found.containsKey(target)) break;
+        if (DateTime.now().isAfter(settle) &&
+            chooseDongle(found: nearby(), target: target, known: known) != null) {
+          break;
+        }
         await Future<void>.delayed(const Duration(milliseconds: 250));
       }
     } finally {
       await FlutterBluePlus.stopScan();
       await sub.cancel();
     }
-    if (found.isEmpty) return null;
-    final remembered = found.where((r) => r.device.remoteId.str == lastId);
-    if (remembered.isNotEmpty) return remembered.first.device;
-    found.sort((a, b) => b.rssi.compareTo(a.rssi));
-    return found.first.device;
+    final id = chooseDongle(found: nearby(), target: target, known: known);
+    return id == null ? null : found[id]!.device;
+  }
+
+  static NearbyDongle _nearby(ScanResult r) => NearbyDongle(
+    id: r.device.remoteId.str,
+    advertisedName: r.advertisementData.advName.isNotEmpty
+        ? r.advertisementData.advName
+        : (r.device.platformName.isNotEmpty ? r.device.platformName : 'ClipBridge'),
+    rssi: r.rssi,
+  );
+
+  /// Scans briefly and lists dongles in range that aren't connected to this phone.
+  Future<List<NearbyDongle>> scanNearby({Duration duration = const Duration(seconds: 4)}) async {
+    final found = <String, ScanResult>{};
+    final sub = FlutterBluePlus.onScanResults.listen((rs) {
+      for (final r in rs) {
+        found[r.device.remoteId.str] = r;
+      }
+    });
+    try {
+      if (FlutterBluePlus.isScanningNow) {
+        // The reconnect loop is already scanning for ClipBridge dongles; listen in.
+        await Future<void>.delayed(duration);
+      } else {
+        await FlutterBluePlus.startScan(withServices: [ClipBridgeUuids.service], timeout: duration);
+        await FlutterBluePlus.isScanning.where((s) => !s).first;
+      }
+    } finally {
+      await sub.cancel();
+    }
+    return [for (final r in found.values) _nearby(r)]..sort((a, b) => b.rssi.compareTo(a.rssi));
+  }
+
+  /// Makes [id] the dongle to use and connects to it, dropping the current one.
+  /// [id] may be a dongle that isn't paired yet, to pair with it.
+  Future<void> switchTo(String id) async {
+    await _keys.setLastDeviceId(id);
+    state = state.copyWith(targetId: id);
+    if (state.device?.device.remoteId.str == id) return;
+    _retry?.cancel();
+    final old = state.device;
+    _dropDevice();
+    if (old != null) {
+      _log('Switching dongles');
+      await old.disconnect();
+    }
+    _generation++;
+    if (_connecting) {
+      // Cut the current scan short; that attempt starts over for the new choice.
+      await FlutterBluePlus.stopScan();
+    } else {
+      await _connect();
+    }
   }
 
   void _attach(ClipBridgeDevice cb) {
@@ -252,6 +349,7 @@ class DongleController extends Notifier<DongleState> {
         await cb.startSession(await _keys.sessionKeyFor(devPub));
         state = state.copyWith(paired: true);
         _log('Paired — messages are encrypted');
+        await _remember(cb, devPub);
       } else {
         _log('Not paired with this dongle');
       }
@@ -291,12 +389,78 @@ class DongleController extends Notifier<DongleState> {
     await session.device.startSession(await _keys.sessionKeyFor(session.devicePublicKey));
     if (ref.mounted) state = state.copyWith(paired: true);
     _log('Paired — messages are encrypted');
+    await _remember(session.device, session.devicePublicKey);
   }
 
-  /// Forgets the dongle on this phone. The dongle keeps its side until re-paired.
+  /// Adds a paired dongle to the list (or updates it) and makes it the one to use.
+  Future<void> _remember(ClipBridgeDevice cb, List<int> devPub) async {
+    if (!ref.mounted) return;
+    final id = cb.device.remoteId.str;
+    final key = base64Encode(devPub);
+    final now = DateTime.now();
+    final known = [...state.known];
+    final i = known.indexWhere((d) => d.id == id);
+    if (i >= 0) {
+      known[i] = known[i].copyWith(lastConnected: now);
+    } else {
+      final advertised = cb.device.platformName;
+      known.add(
+        KnownDongle(
+          id: id,
+          name: KnownDongle.cleanName(advertised) ?? 'ClipBridge',
+          publicKey: key,
+          lastConnected: now,
+        ),
+      );
+    }
+    await _saveKnown(known);
+    await _keys.setLastDeviceId(id);
+    state = state.copyWith(targetId: id);
+  }
+
+  /// Renames a dongle here and, if it's connected, on the dongle itself so it
+  /// advertises the new name. Older firmware ignores that part.
+  Future<void> rename(KnownDongle d, String name) async {
+    final clean = KnownDongle.cleanName(name);
+    if (clean == null) return;
+    await _saveKnown([for (final k in state.known) k.id == d.id ? k.copyWith(name: clean) : k]);
+    if (state.canSend && state.device?.device.remoteId.str == d.id) {
+      try {
+        await sendPayload(nameMime, utf8.encode(clean));
+      } catch (e) {
+        _log('The dongle kept its old name: $e');
+      }
+    }
+  }
+
+  static const nameMime = 'x-cb/name';
+
+  /// Forgets a dongle on this phone: its pairing key and its place in the list.
+  /// The dongle keeps its side until it's paired again.
+  Future<void> forgetDongle(KnownDongle d) async {
+    await _keys.forget(base64Decode(d.publicKey));
+    await _saveKnown([
+      for (final k in state.known)
+        if (k.id != d.id) k,
+    ]);
+    if (state.targetId == d.id) {
+      await _keys.setLastDeviceId(null);
+      state = state.copyWith(clearTarget: true);
+    }
+    if (state.device?.device.remoteId.str == d.id) {
+      state.device!.endSession();
+      state = state.copyWith(paired: false);
+    }
+    _log('Forgot ${d.name}');
+  }
+
+  /// Forgets the connected dongle on this phone.
   Future<void> forget() async {
     final cb = state.device;
     if (cb == null) return;
+    final d = state.current;
+    if (d != null) return forgetDongle(d);
+    // Paired before dongles were listed: forget it by its key.
     await _keys.forget(await cb.readDevicePublicKey());
     cb.endSession();
     state = state.copyWith(paired: false);

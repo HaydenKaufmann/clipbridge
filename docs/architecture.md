@@ -259,6 +259,7 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **Image transfers are slow (~16 KB/s)** | A 537 KB JPEG took ~35 s. The fast-link request (DLE, 2M PHY, 15 ms interval) doesn't appear to take effect; measure the negotiated parameters before tuning. |
 | **US keyboard layout only** | Typing and CHAR ops use the US HID table; non-ASCII becomes `?`. With the agent, text goes via the clipboard and any Unicode works. |
 | **One paired phone per dongle** | Pairing a new phone replaces the old one. |
+| **One dongle connected at a time** | A phone can pair with several dongles and switch between them, but stays connected to one. Dongles that aren't connected show when they were last seen, not whether they're in range. |
 | **Images aren't saved to history** | History stores text only. |
 | **iOS only tested** | Android permissions are declared but the app hasn't been run on Android. |
 | **Agent start-at-login is macOS-only** | The agent itself should run on Linux and Windows; launchd install is macOS. |
