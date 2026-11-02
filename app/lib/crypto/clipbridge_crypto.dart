@@ -10,13 +10,15 @@ class ClipBridgeCrypto {
   static const keyLength = 32;
   static const nonceLength = 16;
   static const fingerprintLength = 8;
+  static const pairingIdLength = 8;
   static const headerLength = 9;
   static const tagLength = 16;
   static const messageOverhead = headerLength + tagLength;
 
   static final _commitLabel = utf8.encode('ClipBridge commit v1');
   static final _codeLabel = utf8.encode('ClipBridge pair v1');
-  static final _sessionSalt = utf8.encode('ClipBridge session v1');
+  static final _sessionSalt = utf8.encode('ClipBridge session v2');
+  static final _pairingIdLabel = utf8.encode('ClipBridge pairing id v1');
   static const _messageVersion = 2;
   static const maxMimeLength = 63;
   static const _noncePrefixAppToDevice = [0, 0, 0, 1];
@@ -67,14 +69,27 @@ class ClipBridgeCrypto {
     return (v % 1000000).toString().padLeft(6, '0');
   }
 
-  static Future<SecretKey> sessionKey(List<int> shared, List<int> devPub, List<int> appPub) {
+  /// Per-pairing key: the pairing nonces make it fresh each time the same phone
+  /// and dongle pair again, so restarting the message counter never reuses a
+  /// GCM nonce.
+  static Future<SecretKey> sessionKey(
+    List<int> shared,
+    List<int> devPub,
+    List<int> appPub,
+    List<int> nd,
+    List<int> na,
+  ) {
     // In package:cryptography, HKDF's `nonce` is the RFC 5869 salt.
     return _hkdf.deriveKey(
       secretKey: SecretKey(shared),
       nonce: _sessionSalt,
-      info: [...devPub, ...appPub],
+      info: [...devPub, ...appPub, ...nd, ...na],
     );
   }
+
+  /// Public id of one pairing, which the dongle reports in Pairing Status.
+  static Future<Uint8List> pairingId(List<int> nd, List<int> na) async =>
+      (await _sha([_pairingIdLabel, nd, na])).sublist(0, pairingIdLength);
 
   static Future<Uint8List> fingerprint(List<int> publicKey) async =>
       (await _sha([publicKey])).sublist(0, fingerprintLength);

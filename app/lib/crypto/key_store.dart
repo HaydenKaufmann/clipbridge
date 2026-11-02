@@ -42,14 +42,19 @@ class KeyStore {
     return _pairedPrefix + fp.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
-  Future<bool> isPaired(List<int> devicePublicKey) async {
+  /// The stored pairing with this dongle, or null. Pairings saved before
+  /// per-pairing keys hold only the dongle's key; they count as not paired, so
+  /// the app asks to pair again.
+  Future<StoredPairing?> pairingWith(List<int> devicePublicKey) async {
     final stored = await _storage.read(key: await _slot(devicePublicKey));
-    return stored != null &&
-        ClipBridgeCrypto.constantTimeEquals(base64Decode(stored), devicePublicKey);
+    return stored == null ? null : StoredPairing.decode(base64Decode(stored), devicePublicKey);
   }
 
-  Future<void> savePairing(List<int> devicePublicKey) async {
-    await _storage.write(key: await _slot(devicePublicKey), value: base64Encode(devicePublicKey));
+  Future<void> savePairing(List<int> devicePublicKey, List<int> nd, List<int> na) async {
+    await _storage.write(
+      key: await _slot(devicePublicKey),
+      value: base64Encode([...devicePublicKey, ...nd, ...na]),
+    );
   }
 
   Future<void> forget(List<int> devicePublicKey) async {
@@ -84,10 +89,41 @@ class KeyStore {
     return key;
   }
 
-  /// Session key for a paired dongle.
-  Future<SecretKey> sessionKeyFor(List<int> devicePublicKey) async {
+  /// Session key for a pairing.
+  Future<SecretKey> sessionKeyFor(StoredPairing pairing) async {
     final kp = await appKeyPair();
-    final shared = await ClipBridgeCrypto.sharedSecret(kp, devicePublicKey);
-    return ClipBridgeCrypto.sessionKey(shared, devicePublicKey, await appPublicKey());
+    final shared = await ClipBridgeCrypto.sharedSecret(kp, pairing.devicePublicKey);
+    return ClipBridgeCrypto.sessionKey(
+      shared,
+      pairing.devicePublicKey,
+      await appPublicKey(),
+      pairing.nd,
+      pairing.na,
+    );
   }
+}
+
+/// One pairing with a dongle: its public key and the two pairing nonces the
+/// session key is derived from. Stored as `dev_pub ‖ Nd ‖ Na`.
+class StoredPairing {
+  final Uint8List devicePublicKey;
+  final Uint8List nd;
+  final Uint8List na;
+
+  StoredPairing(this.devicePublicKey, this.nd, this.na);
+
+  static const _length = ClipBridgeCrypto.keyLength + 2 * ClipBridgeCrypto.nonceLength;
+
+  /// Null for a record that isn't a current-format pairing with [devicePublicKey].
+  static StoredPairing? decode(List<int> b, List<int> devicePublicKey) {
+    const k = ClipBridgeCrypto.keyLength, n = ClipBridgeCrypto.nonceLength;
+    if (b.length != _length ||
+        !ClipBridgeCrypto.constantTimeEquals(b.sublist(0, k), devicePublicKey)) {
+      return null;
+    }
+    final bytes = Uint8List.fromList(b);
+    return StoredPairing(bytes.sublist(0, k), bytes.sublist(k, k + n), bytes.sublist(k + n));
+  }
+
+  Future<Uint8List> pairingId() => ClipBridgeCrypto.pairingId(nd, na);
 }

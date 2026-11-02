@@ -123,10 +123,10 @@ sequenceDiagram
     A->>U: shows 123 456
     U->>U: compare codes
     U->>D: short-press BOOT (LED solid → off)
-    D->>D: store app_pub, derive session key
-    D-->>A: Pairing Status: paired, fingerprint(app_pub)
+    D->>D: store app_pub, Nd, Na; derive session key
+    D-->>A: Pairing Status: paired, fingerprint(app_pub), pairing id
     U->>A: Codes match
-    A->>A: store dev_pub in Keychain, derive session key
+    A->>A: store dev_pub, Nd, Na in Keychain, derive session key
 ```
 
 ### Remote control

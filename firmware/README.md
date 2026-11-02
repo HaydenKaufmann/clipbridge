@@ -56,7 +56,7 @@ cmake -S host_test -B ../build/host_test && cmake --build ../build/host_test
 ctest --test-dir ../build/host_test --output-on-failure
 ```
 
-78 tests for the router, chunked transfers, the pairing state machine, the replay counter and
+80 tests for the router, chunked transfers, the pairing state machine, the replay counter and
 crypto, built with AddressSanitizer and UBSan. No board needed.
 
 ## Configuration (`sdkconfig.defaults`)

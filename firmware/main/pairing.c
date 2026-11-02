@@ -22,9 +22,12 @@ static const char *TAG = "pairing";
 
 #define NVS_NAMESPACE   "cbpair"
 #define NVS_DEV_PRIV    "dev_priv"
-#define NVS_PEER_PUB    "peer_pub"
-#define NVS_COUNTER     "counter"     /* counter reservation, not the last value */
+#define NVS_PAIRING     "pairing"  /* peer_pub || Nd || Na, one blob so it's never half-written */
+#define NVS_OLD_PEER    "peer_pub" /* pairing from before per-pairing keys; ignored */
+#define NVS_COUNTER     "counter"  /* counter reservation, not the last value */
 #define NVS_OUT_COUNTER "out_counter" /* dongle -> app reservation; never reset */
+
+#define PAIRING_BLOB_LEN (CBC_KEY_LEN + 2 * CBC_NONCE_LEN)
 
 /* The decisions live in pairing_core.c (host-testable); this adds the lock, NVS, GPIO and task. */
 static SemaphoreHandle_t s_lock;
@@ -36,10 +39,19 @@ static uint32_t now_ms(void) { return (uint32_t)(esp_timer_get_time() / 1000); }
 
 /* ---------- NVS-backed store ---------- */
 
-static bool save_pairing(void *ctx, const uint8_t peer_pub[CBC_KEY_LEN])
+static bool save_pairing(void *ctx, const uint8_t peer_pub[CBC_KEY_LEN],
+                         const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN])
 {
-    nvs_set_blob(s_nvs, NVS_PEER_PUB, peer_pub, CBC_KEY_LEN);
+    uint8_t blob[PAIRING_BLOB_LEN];
+    memcpy(blob, peer_pub, CBC_KEY_LEN);
+    memcpy(blob + CBC_KEY_LEN, nd, CBC_NONCE_LEN);
+    memcpy(blob + CBC_KEY_LEN + CBC_NONCE_LEN, na, CBC_NONCE_LEN);
+    /* The blob first: if power fails before the counter reset, the old (higher) reservation stays. */
+    if (nvs_set_blob(s_nvs, NVS_PAIRING, blob, sizeof(blob)) != ESP_OK) {
+        return false;
+    }
     nvs_set_u64(s_nvs, NVS_COUNTER, 0);
+    nvs_erase_key(s_nvs, NVS_OLD_PEER);
     return nvs_commit(s_nvs) == ESP_OK;
 }
 
@@ -178,18 +190,24 @@ static void load_or_create_device_key(uint8_t priv[CBC_KEY_LEN])
 
 static void load_pairing(void)
 {
-    uint8_t peer_pub[CBC_KEY_LEN];
-    size_t len = CBC_KEY_LEN;
-    if (nvs_get_blob(s_nvs, NVS_PEER_PUB, peer_pub, &len) != ESP_OK || len != CBC_KEY_LEN) {
+    uint8_t blob[PAIRING_BLOB_LEN];
+    size_t len = sizeof(blob);
+    if (nvs_get_blob(s_nvs, NVS_PAIRING, blob, &len) != ESP_OK || len != sizeof(blob)) {
+        size_t old_len = 0;
+        if (nvs_get_blob(s_nvs, NVS_OLD_PEER, NULL, &old_len) == ESP_OK) {
+            ESP_LOGW(TAG, "pairing from older firmware can't be used; pair again");
+        }
         ESP_LOGI(TAG, "not paired; hold BOOT for 2 s to pair");
         return;
     }
+    const uint8_t *peer_pub = blob;
     uint64_t reserved = 0;
     nvs_get_u64(s_nvs, NVS_COUNTER, &reserved);
     uint64_t out_reserved = 0;
     nvs_get_u64(s_nvs, NVS_OUT_COUNTER, &out_reserved);
     pairing_core_restore_outbound(&s_core, out_reserved);
-    if (!pairing_core_restore(&s_core, peer_pub, reserved)) {
+    if (!pairing_core_restore(&s_core, peer_pub, blob + CBC_KEY_LEN,
+                              blob + CBC_KEY_LEN + CBC_NONCE_LEN, reserved)) {
         ESP_LOGE(TAG, "failed to derive session key");
         return;
     }

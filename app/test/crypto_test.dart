@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:clipbridge/ble/clipbridge_device.dart';
 import 'package:clipbridge/crypto/clipbridge_crypto.dart';
+import 'package:clipbridge/crypto/key_store.dart';
 
 List<int> _hex(String s) => [
   for (var i = 0; i < s.length; i += 2) int.parse(s.substring(i, i + 2), radix: 16),
@@ -39,7 +41,13 @@ void main() {
   });
 
   test('session key and message encryption', () async {
-    final key = await ClipBridgeCrypto.sessionKey(b('shared'), b('dev_pub'), b('app_pub'));
+    final key = await ClipBridgeCrypto.sessionKey(
+      b('shared'),
+      b('dev_pub'),
+      b('app_pub'),
+      b('nd'),
+      b('na'),
+    );
     expect(_toHex(await key.extractBytes()), v['session_key']);
 
     final payload = ClipBridgeCrypto.encodePayload(
@@ -76,5 +84,47 @@ void main() {
       ClipBridgeCrypto.decryptFromDevice(key, tampered),
       throwsA(isA<SecretBoxAuthenticationError>()),
     );
+  });
+
+  test('re-pairing the same phone and dongle gives a new key and pairing id', () async {
+    final na2 = List<int>.filled(ClipBridgeCrypto.nonceLength, 0x55);
+    final k1 = await ClipBridgeCrypto.sessionKey(
+      b('shared'),
+      b('dev_pub'),
+      b('app_pub'),
+      b('nd'),
+      b('na'),
+    );
+    final k2 = await ClipBridgeCrypto.sessionKey(
+      b('shared'),
+      b('dev_pub'),
+      b('app_pub'),
+      b('nd'),
+      na2,
+    );
+    expect(_toHex(await k2.extractBytes()), isNot(_toHex(await k1.extractBytes())));
+    expect(_toHex(await ClipBridgeCrypto.pairingId(b('nd'), b('na'))), v['pairing_id']);
+    expect(_toHex(await ClipBridgeCrypto.pairingId(b('nd'), na2)), isNot(v['pairing_id']));
+  });
+
+  test('pairing status carries the pairing id', () {
+    final s = PairingStatus.fromBytes([4, ...b('app_fingerprint'), ...b('pairing_id')]);
+    expect(s.state, PairState.paired);
+    expect(s.isPairing(b('app_fingerprint'), b('pairing_id')), isTrue);
+    expect(s.isPairing(b('app_fingerprint'), List.filled(8, 0)), isFalse);
+
+    // Firmware from before per-pairing keys sends no id: never matches a pairing.
+    final old = PairingStatus.fromBytes([4, ...b('app_fingerprint')]);
+    expect(old.isPairedWith(b('app_fingerprint')), isTrue);
+    expect(old.isPairing(b('app_fingerprint'), b('pairing_id')), isFalse);
+  });
+
+  test('stored pairings: current format decodes, old dongle-key-only records do not', () {
+    final rec = [...b('dev_pub'), ...b('nd'), ...b('na')];
+    final p = StoredPairing.decode(rec, b('dev_pub'))!;
+    expect(_toHex(p.nd), v['nd']);
+    expect(_toHex(p.na), v['na']);
+    expect(StoredPairing.decode(b('dev_pub'), b('dev_pub')), isNull);
+    expect(StoredPairing.decode(rec, b('app_pub')), isNull);
   });
 }

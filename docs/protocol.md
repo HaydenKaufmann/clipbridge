@@ -24,10 +24,14 @@ All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
 | **Crypto Service** | `0x1001` | | |
 | Key Exchange | `0x0010` | read, write | pairing messages (below) |
 | Session Nonce | `0x0011` | read, notify | last accepted counter, u64 big-endian |
-| Pairing Status | `0x0012` | read, notify | `[state][fingerprint 8]` |
+| Pairing Status | `0x0012` | read, notify | `[state][fingerprint 8][pairing id 8]` |
 
 Pairing states: `0` unpaired, `1` window open, `2` exchanging, `3` awaiting confirm, `4` paired.
-The fingerprint is `SHA-256(paired app public key)[0:8]`, or zeros when unpaired.
+The fingerprint is `SHA-256(paired app public key)[0:8]` and the pairing id is
+`SHA-256("ClipBridge pairing id v1" ‖ Nd ‖ Na)[0:8]` (see [Session key](#session-key)), both
+zeros when unpaired. While a new pairing is in progress both still describe the old one. The
+pairing id changes every time, even when the same phone pairs again, so the app waits for
+*its* id after the BOOT press instead of mistaking the old pairing for the new one.
 
 ### ATT application errors
 
@@ -69,15 +73,26 @@ a random nonce before seeing the other's, which leaves an attacker a 1-in-10^6 g
    `code = u32be(SHA-256("ClipBridge pair v1" ‖ dev_pub ‖ app_pub ‖ Nd ‖ Na)[0:4]) mod 1 000 000`,
    shown as 6 digits. The dongle types it on the computer; the app shows it.
 8. If the codes match, the user taps **Codes match** in the app and short-presses BOOT on
-   the dongle. Both sides store the peer key only after their own confirmation.
+   the dongle. Both sides store the peer key and both nonces only after their own
+   confirmation; the app waits until Pairing Status shows this pairing's id.
 
 ## Session key
 
 ```
 shared = X25519(own_priv, peer_pub)
-key    = HKDF-SHA256(ikm = shared, salt = "ClipBridge session v1",
-                     info = dev_pub ‖ app_pub, length = 32)
+key    = HKDF-SHA256(ikm = shared, salt = "ClipBridge session v2",
+                     info = dev_pub ‖ app_pub ‖ Nd ‖ Na, length = 32)
 ```
+
+`Nd` and `Na` are the nonces from this pairing, so every pairing gets a new key, even
+between the same phone and dongle. That's what makes it safe for the message counter to
+start again at 0 after pairing: a (key, nonce) pair is never used twice. (Version 1 used
+`info = dev_pub ‖ app_pub` only, so re-pairing the same phone reused the old key from
+counter 0 again, repeating AES-GCM nonces.)
+
+Each side keeps `peer_pub ‖ Nd ‖ Na` and re-derives the key after a reboot or reconnect.
+Pairings stored before version 2 hold only the peer key; both sides ignore them and the user
+pairs again.
 
 ## Encrypted message
 

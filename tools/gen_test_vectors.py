@@ -16,7 +16,8 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 COMMIT_LABEL = b"ClipBridge commit v1"
 CODE_LABEL = b"ClipBridge pair v1"
-SESSION_SALT = b"ClipBridge session v1"
+SESSION_SALT = b"ClipBridge session v2"
+PAIRING_ID_LABEL = b"ClipBridge pairing id v1"
 MSG_VERSION = 2
 NONCE_PREFIX_APP_TO_DEV = b"\x00\x00\x00\x01"
 NONCE_PREFIX_DEV_TO_APP = b"\x00\x00\x00\x02"
@@ -35,9 +36,14 @@ def pair_code(dev_pub, app_pub, nd, na):
     return struct.unpack(">I", h[:4])[0] % 1_000_000
 
 
-def session_key(own_priv, peer_pub, dev_pub, app_pub):
+def session_key(own_priv, peer_pub, dev_pub, app_pub, nd, na):
+    """Fresh per pairing: Nd and Na differ every time, even for the same two keys."""
     shared = own_priv.exchange(X25519PublicKey.from_public_bytes(peer_pub))
-    return HKDF(hashes.SHA256(), 32, SESSION_SALT, dev_pub + app_pub).derive(shared), shared
+    return HKDF(hashes.SHA256(), 32, SESSION_SALT, dev_pub + app_pub + nd + na).derive(shared), shared
+
+
+def pairing_id(nd, na):
+    return hashlib.sha256(PAIRING_ID_LABEL + nd + na).digest()[:8]
 
 
 def encode_payload(mime: str, data: bytes) -> bytes:
@@ -70,9 +76,10 @@ def main():
     app_priv = X25519PrivateKey.from_private_bytes(app_priv_raw)
     dev_pub, app_pub = raw_pub(dev_priv), raw_pub(app_priv)
 
-    key_dev, shared = session_key(dev_priv, app_pub, dev_pub, app_pub)
-    key_app, _ = session_key(app_priv, dev_pub, dev_pub, app_pub)
+    key_dev, shared = session_key(dev_priv, app_pub, dev_pub, app_pub, nd, na)
+    key_app, _ = session_key(app_priv, dev_pub, dev_pub, app_pub, nd, na)
     assert key_dev == key_app
+    assert session_key(dev_priv, app_pub, dev_pub, app_pub, nd, bytes(16))[0] != key_dev
 
     v = {
         "dev_priv": dev_priv_raw.hex(),
@@ -85,6 +92,7 @@ def main():
         "commitment": commitment(dev_pub, app_pub, nd).hex(),
         "code": f"{pair_code(dev_pub, app_pub, nd, na):06d}",
         "session_key": key_dev.hex(),
+        "pairing_id": pairing_id(nd, na).hex(),
         "app_fingerprint": hashlib.sha256(app_pub).digest()[:8].hex(),
         "counter": counter,
         "mime": mime,

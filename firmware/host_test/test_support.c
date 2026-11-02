@@ -73,6 +73,7 @@ const vectors_t *vectors(void)
     HEX(na);
     HEX(commitment);
     HEX(session_key);
+    HEX(pairing_id);
     HEX(app_fingerprint);
     v.message_len = HEX(message);
     HEX(reply_request_id);

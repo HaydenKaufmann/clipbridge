@@ -8,14 +8,15 @@
   "na": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
   "commitment": "83cbd9e6a44954582411db5ea2fd7b6bc326a9606a75b4ee9af04c4b1441bcfe",
   "code": "664806",
-  "session_key": "8a8bcf9550d7c6d4722fb019024b65612b4b8bc8b2b3e5465ced124757d9fcb7",
+  "session_key": "6c7c3878335668ecb68fb0308c8941a1f8ab8ad7d1ead8e0d7ff263838ba2459",
+  "pairing_id": "4d97296c1b4cbf4f",
   "app_fingerprint": "f35e5616160a30bf",
   "counter": 7,
   "mime": "text/plain",
   "content": "hello, ClipBridge",
-  "message": "02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e4852904202370df2604de",
+  "message": "02000000000000000788ce9be5a6981ba8f55b00f8b031c86da00194690aedfd12f408794e1a035546eec1936d1fffc4413639b533",
   "reply_counter": 3,
   "reply_request_id": "c0c1c2c3c4c5c6c7",
   "reply_content": "from the computer",
-  "reply_message": "020000000000000003d58312e4975519afb885b46ab4ab8befb28104bed890de187b99c2c68f66c047420701fb461455d45ad6b3fae7c69f1d9a239fb2"
+  "reply_message": "020000000000000003ce705e9fe486a7eddef66474362428e05ba237a0b2589b5e7f4478c6dfbc1aabca52312846f80082c89c4592a041b35046529226"
 }

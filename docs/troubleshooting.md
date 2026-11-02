@@ -92,6 +92,10 @@ wake that computer if it's asleep.
 **"That's too long to type…" / "Images need the ClipBridge agent…"**
 Without the agent, the dongle can only type text up to 8 KB. Install and start the agent.
 
+**"The dongle has a different pairing with this phone — pair again" / "Not paired" after updating**
+Each pairing has its own key, and pairings made before firmware and app both had this change
+can't be used. Update both, then pair again.
+
 **"The dongle couldn't decrypt the message. Try pairing again."**
 The two sides' keys don't match — e.g. the dongle was factory-reset or re-paired with another
 app install. Device details → Forget, then pair again.

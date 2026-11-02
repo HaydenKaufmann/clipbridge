@@ -21,7 +21,7 @@ FIRMWARE = ROOT / "firmware" / "main" / "cb_crypto.c"
 # JSON fields that the firmware self-test embeds as hex("...") literals.
 HEX_FIELDS = [
     "dev_priv", "app_priv", "dev_pub", "app_pub", "shared", "nd", "na",
-    "commitment", "session_key", "app_fingerprint", "message",
+    "commitment", "session_key", "pairing_id", "app_fingerprint", "message",
     "reply_request_id", "reply_message",
 ]
 

@@ -13,6 +13,7 @@
 #define CBC_NONCE_LEN       16 /* pairing nonces Nd / Na */
 #define CBC_HASH_LEN        32
 #define CBC_FINGERPRINT_LEN 8
+#define CBC_PAIRING_ID_LEN  8
 #define CBC_TAG_LEN         16
 #define CBC_HEADER_LEN      9 /* [version][counter u64 BE] */
 #define CBC_MSG_OVERHEAD    (CBC_HEADER_LEN + CBC_TAG_LEN)
@@ -37,8 +38,17 @@ void cbc_commitment(const uint8_t dev_pub[CBC_KEY_LEN], const uint8_t app_pub[CB
 uint32_t cbc_pair_code(const uint8_t dev_pub[CBC_KEY_LEN], const uint8_t app_pub[CBC_KEY_LEN],
                        const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN]);
 
+/*
+ * Per-pairing session key: the pairing nonces make it fresh every time the same
+ * two keys pair again, so a reset message counter never repeats a GCM nonce.
+ */
 int cbc_session_key(const uint8_t shared[CBC_KEY_LEN], const uint8_t dev_pub[CBC_KEY_LEN],
-                    const uint8_t app_pub[CBC_KEY_LEN], uint8_t key[CBC_KEY_LEN]);
+                    const uint8_t app_pub[CBC_KEY_LEN], const uint8_t nd[CBC_NONCE_LEN],
+                    const uint8_t na[CBC_NONCE_LEN], uint8_t key[CBC_KEY_LEN]);
+
+/* Public id of one pairing, shown in Pairing Status so the app can tell pairings apart. */
+void cbc_pairing_id(const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN],
+                    uint8_t out[CBC_PAIRING_ID_LEN]);
 
 void cbc_fingerprint(const uint8_t pub[CBC_KEY_LEN], uint8_t out[CBC_FINGERPRINT_LEN]);
 

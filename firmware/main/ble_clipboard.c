@@ -91,9 +91,14 @@ static int read_write_flat(struct ble_gatt_access_ctxt *ctxt, uint8_t *buf, uint
     return 0;
 }
 
+/* Largest value served by append_locked(); every one must fit. */
+#define VALUE_COPY_MAX 32
+_Static_assert(sizeof(cb_status_t) <= VALUE_COPY_MAX, "status too big to copy");
+_Static_assert(CB_PAIR_STATUS_LEN <= VALUE_COPY_MAX, "pairing status too big to copy");
+
 static int append_locked(struct ble_gatt_access_ctxt *ctxt, const void *value, size_t len)
 {
-    uint8_t copy[16];
+    uint8_t copy[VALUE_COPY_MAX];
     assert(len <= sizeof(copy));
     portENTER_CRITICAL(&s_value_lock);
     memcpy(copy, value, len);
