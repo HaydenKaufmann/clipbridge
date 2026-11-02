@@ -246,7 +246,7 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **Rust for the agent** | Single binary with no runtime to install; `arboard` and `serialport` work on macOS, Windows and Linux. |
 | **package:cryptography, not pointycastle** | pointycastle has no X25519. |
 | **Riverpod** | Less boilerplate than Bloc for a first Flutter project; the requirements sheet asked for one or the other, used consistently. |
-| **sqflite + FTS5, not drift** | No code generation; FTS5 ships with iOS's SQLite. |
+| **sqflite_sqlcipher + FTS5, not drift** | No code generation, same API as sqflite, and SQLCipher's iOS build includes FTS5. The database key is a random raw key, so there's no slow passphrase derivation on each open. |
 | **Builds outside the project folder** | ESP-IDF breaks on the space in "ESP Clipboard"; `flash.sh` builds in `~/esp/builds/clipbridge`. |
 
 ## Limitations and future work

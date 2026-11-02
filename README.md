@@ -41,7 +41,7 @@ clipboard instantly — and images work too.
 flowchart LR
     subgraph Phone["iPhone — app/ (Flutter)"]
         UI[Home · Remote · Device screens]
-        Hist[(SQLite history<br/>FTS5 search)]
+        Hist[(Encrypted history<br/>SQLCipher + FTS5)]
         Crypto[X25519 / AES-GCM<br/>keys in Keychain]
     end
     subgraph Dongle["XIAO ESP32-S3 — firmware/ (ESP-IDF)"]

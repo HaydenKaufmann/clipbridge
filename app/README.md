@@ -48,7 +48,7 @@ lib/
 │   └── key_store.dart            app key pair, paired dongles, last dongle id (Keychain)
 ├── history/
 │   ├── clip_entry.dart           model
-│   └── history_repository.dart   SQLite schema, FTS5 triggers, upsert, prune, search
+│   └── history_repository.dart   encrypted SQLite (SQLCipher), FTS5 triggers, upsert, prune, search, old-file import
 ├── media/
 │   └── image_prep.dart           resize to ≤1920 px; PNG if ≤1.5 MB, else JPEG q85
 └── remote/
@@ -61,7 +61,7 @@ lib/
 | File | Covers |
 |---|---|
 | `test/crypto_test.dart` | every crypto step against `tools/test_vectors.json` (shared with the firmware) |
-| `test/history_repository_test.dart` | dedupe, pin ordering, prefix/accent-insensitive search, FTS cleanup on delete, clear (runs on desktop SQLite via `sqflite_common_ffi`) |
+| `test/history_repository_test.dart` | dedupe, pin ordering, prefix/accent-insensitive search, FTS cleanup on delete, clear, importing the old unencrypted file (runs on desktop SQLite via `sqflite_common_ffi`) |
 | `test/image_prep_test.dart` | small PNGs pass through; large photos become 1920-px JPEGs |
 | `test/input_ops_test.dart` | byte-exact encoding of KEY / CHAR / MOUSE / TEXT ops |
 | `test/widget_test.dart` | UUIDs and Device Status parsing |

@@ -13,6 +13,13 @@ class KeyStore {
   static const _appPrivateKey = 'app_private_key';
   static const _pairedPrefix = 'paired_device:';
   static const _lastDeviceId = 'last_device_id';
+  static const _databaseKey = 'database_key';
+
+  /// Kept out of backups and off other devices, so a copy of the database
+  /// is unreadable anywhere but this phone.
+  static const _thisDeviceOnly = IOSOptions(
+    accessibility: KeychainAccessibility.first_unlock_this_device,
+  );
 
   SimpleKeyPair? _keyPair;
 
@@ -51,6 +58,18 @@ class KeyStore {
   Future<String?> lastDeviceId() => _storage.read(key: _lastDeviceId);
 
   Future<void> setLastDeviceId(String id) => _storage.write(key: _lastDeviceId, value: id);
+
+  /// The key the local database is encrypted with, or null if none was made yet.
+  Future<Uint8List?> databaseKey() async {
+    final stored = await _storage.read(key: _databaseKey, iOptions: _thisDeviceOnly);
+    return stored == null ? null : base64Decode(stored);
+  }
+
+  Future<Uint8List> createDatabaseKey() async {
+    final key = ClipBridgeCrypto.randomBytes(ClipBridgeCrypto.keyLength);
+    await _storage.write(key: _databaseKey, value: base64Encode(key), iOptions: _thisDeviceOnly);
+    return key;
+  }
 
   /// Session key for a paired dongle.
   Future<SecretKey> sessionKeyFor(List<int> devicePublicKey) async {

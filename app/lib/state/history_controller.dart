@@ -5,7 +5,7 @@ import '../history/history_repository.dart';
 import 'dongle_controller.dart';
 
 final historyRepositoryProvider = FutureProvider<HistoryRepository>((ref) async {
-  final repo = await HistoryRepository.open();
+  final repo = await HistoryRepository.openEncrypted(ref.read(keyStoreProvider));
   ref.onDispose(repo.close);
   return repo;
 });
