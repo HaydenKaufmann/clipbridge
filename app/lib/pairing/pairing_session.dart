@@ -22,6 +22,7 @@ class PairingSession {
 
   late Uint8List devicePublicKey;
   late Uint8List _appFingerprint;
+  late Uint8List _nd, _na;
 
   PairingSession(this.device, this.keyStore);
 
@@ -55,17 +56,23 @@ class PairingSession {
         'don\'t pair, and try again somewhere else.',
       );
     }
+    _nd = nd;
+    _na = na;
     return ClipBridgeCrypto.pairCode(devicePublicKey, appPub, nd, na);
   }
 
   /// Call after the user confirms the codes match. Waits for the BOOT press on
-  /// the dongle, then saves the pairing.
-  Future<void> confirm({Duration timeout = const Duration(seconds: 60)}) async {
-    final pairedHere = device.pairingUpdates
-        .where((s) => s.state == PairState.paired && s.isPairedWith(_appFingerprint))
-        .first;
+  /// the dongle, then saves the pairing and returns it.
+  ///
+  /// Matches on the pairing id, not just this app's fingerprint: when this
+  /// phone was already paired, the dongle reports the old pairing until BOOT is
+  /// pressed (and again if the confirmation times out).
+  Future<StoredPairing> confirm({Duration timeout = const Duration(seconds: 60)}) async {
+    final id = await ClipBridgeCrypto.pairingId(_nd, _na);
+    bool done(PairingStatus s) => s.state == PairState.paired && s.isPairing(_appFingerprint, id);
+    final pairedHere = device.pairingUpdates.where(done).first;
     final now = await device.readPairingStatus();
-    if (now.state == PairState.paired && now.isPairedWith(_appFingerprint)) {
+    if (done(now)) {
       pairedHere.ignore();
     } else {
       try {
@@ -76,6 +83,7 @@ class PairingSession {
         );
       }
     }
-    await keyStore.savePairing(devicePublicKey);
+    await keyStore.savePairing(devicePublicKey, _nd, _na);
+    return StoredPairing(devicePublicKey, _nd, _na);
   }
 }

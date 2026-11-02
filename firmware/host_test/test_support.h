@@ -12,7 +12,7 @@
 
 typedef struct {
     uint8_t dev_priv[32], app_priv[32], dev_pub[32], app_pub[32], shared[32];
-    uint8_t nd[16], na[16], commitment[32], session_key[32], app_fingerprint[8];
+    uint8_t nd[16], na[16], commitment[32], session_key[32], pairing_id[8], app_fingerprint[8];
     uint32_t code;
     uint64_t counter;
     char mime[64];

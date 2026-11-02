@@ -217,6 +217,10 @@ which flashing doesn't touch).
 
 **Update the app**: rebuild and reinstall as in step 3. Pairing and history survive.
 
+One exception: the update that gave each pairing its own session key (protocol "session v2")
+can't use pairings made before it. After updating both the firmware and the app past it,
+pair once more (hold BOOT for 2 s, then **Pair** in the app).
+
 **Forget a pairing on the phone**: Device details → **Forget**.
 
 **Factory-reset the dongle** (new device key, no pairing):

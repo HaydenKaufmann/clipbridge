@@ -346,11 +346,15 @@ class DongleController extends Notifier<DongleState> {
       final devPub = await cb.readDevicePublicKey();
       final status = await cb.readPairingStatus();
       state = state.copyWith(pairing: status);
-      if (status.isPairedWith(await _myFingerprint()) && await _keys.isPaired(devPub)) {
-        await cb.startSession(await _keys.sessionKeyFor(devPub));
+      final pairing = await _keys.pairingWith(devPub);
+      final id = await pairing?.pairingId();
+      if (pairing != null && id != null && status.isPairing(await _myFingerprint(), id)) {
+        await cb.startSession(await _keys.sessionKeyFor(pairing), id);
         state = state.copyWith(paired: true);
         _log('Paired — messages are encrypted');
         await _remember(cb, devPub);
+      } else if (pairing != null && status.isPairedWith(await _myFingerprint())) {
+        _log('The dongle has a different pairing with this phone — pair again');
       } else {
         _log('Not paired with this dongle');
       }
@@ -364,10 +368,17 @@ class DongleController extends Notifier<DongleState> {
   Future<void> _onPairingUpdate(PairingStatus s) async {
     if (!ref.mounted) return;
     state = state.copyWith(pairing: s);
-    if (state.paired && !s.isPairedWith(await _myFingerprint())) {
+    final fp = await _myFingerprint();
+    // Read after the await: finishPairing may have started the new pairing's session meanwhile.
+    final id = state.device?.sessionPairingId;
+    if (state.paired && (id == null || !s.isPairing(fp, id))) {
       state.device?.endSession();
       state = state.copyWith(paired: false);
-      _log('Dongle is now paired with a different phone');
+      _log(
+        s.isPairedWith(fp)
+            ? 'Dongle was paired again'
+            : 'Dongle is now paired with a different phone',
+      );
     }
   }
 
@@ -386,8 +397,11 @@ class DongleController extends Notifier<DongleState> {
   /// After the user confirms the codes: waits for the BOOT press, then saves.
   Future<void> finishPairing(PairingSession session) async {
     _log('Waiting for BOOT press on the dongle…');
-    await session.confirm();
-    await session.device.startSession(await _keys.sessionKeyFor(session.devicePublicKey));
+    final pairing = await session.confirm();
+    await session.device.startSession(
+      await _keys.sessionKeyFor(pairing),
+      await pairing.pairingId(),
+    );
     if (ref.mounted) state = state.copyWith(paired: true);
     _log('Paired — messages are encrypted');
     await _remember(session.device, session.devicePublicKey);

@@ -31,7 +31,7 @@ what protects them, against whom, and where the protection ends.
 | Purpose | Algorithm | Implementation (dongle / app) |
 |---|---|---|
 | Key agreement | X25519 (RFC 7748) | mbedTLS 3.6 / package:cryptography |
-| Key derivation | HKDF-SHA256, salt `"ClipBridge session v1"`, info `dev_pub ‖ app_pub` | mbedTLS / package:cryptography |
+| Key derivation | HKDF-SHA256, salt `"ClipBridge session v2"`, info `dev_pub ‖ app_pub ‖ Nd ‖ Na` (fresh per pairing) | mbedTLS / package:cryptography |
 | Message encryption | AES-256-GCM, 96-bit nonce, 128-bit tag | mbedTLS (hardware AES) / package:cryptography |
 | Pairing commitment and code | SHA-256 | mbedTLS / package:cryptography |
 | History at rest | SQLCipher 4 (AES-256), raw 256-bit key in the Keychain, this device only | SQLCipher via sqflite_sqlcipher |
@@ -48,9 +48,9 @@ Long-term keys:
 | Key | Where | Protected by |
 |---|---|---|
 | Dongle X25519 private key | ESP32 NVS (flash), generated on first boot | nothing beyond physical possession (see below) |
-| Paired app's public key | ESP32 NVS | integrity only matters; it's public |
+| Paired app's public key and the pairing nonces | ESP32 NVS | integrity only matters; they're public |
 | App X25519 private key | iOS Keychain via `flutter_secure_storage` | iOS data protection (device unlocked) |
-| Paired dongles' public keys | iOS Keychain | |
+| Paired dongles' public keys and the pairing nonces | iOS Keychain | |
 | Session key | RAM only, re-derived on boot/connect | |
 
 ## Pairing
@@ -77,7 +77,8 @@ button for 2 s, lasts 60 s, and the dongle stores the new key only after a secon
 A nearby attacker can't pair with your dongle, and can't replace your pairing.
 
 **Both sides confirm.** The app stores the dongle's key only after the user taps
-*Codes match* **and** the dongle reports it's paired with this app's key fingerprint.
+*Codes match* **and** the dongle reports it's paired with this app's key fingerprint and this
+pairing's id.
 
 ## Messages and replay protection
 
@@ -85,7 +86,9 @@ Every message — clipboard content or trackpad movement — is AES-256-GCM encr
 session key, with:
 
 - a **64-bit counter** in the header, used as the nonce (with a direction prefix), so a nonce
-  is never reused under one key;
+  is never reused under one key. The counter starts over at each pairing, which is safe
+  because each pairing derives a new key from its pairing nonces, even when the same phone
+  pairs with the same dongle again;
 - the **header as associated data**, so the counter can't be altered;
 - the **content type inside the encryption**, so an attacker can't learn or change whether
   something is text, an image or input.
@@ -150,8 +153,8 @@ dongle can:
 - read its flash (including the dongle's private key and the paired app's public key) over USB;
 - flash their own firmware.
 
-The session key comes from the dongle's private key and the app's public key, and both are
-in that flash. So anyone who extracts the dongle's key can decrypt **any traffic from that
+The session key comes from the dongle's private key, the app's public key and the pairing
+nonces, and all of them are in that flash. So anyone who extracts the dongle's key can decrypt **any traffic from that
 pairing they recorded earlier**: there's no forward secrecy. Re-pairing alone doesn't change
 this, because it keeps the dongle's key; erasing the dongle's NVS and then re-pairing
 generates a new one.

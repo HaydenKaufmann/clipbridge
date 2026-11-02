@@ -19,7 +19,8 @@ static const char *TAG = "crypto";
 
 static const char COMMIT_LABEL[] = "ClipBridge commit v1";
 static const char CODE_LABEL[] = "ClipBridge pair v1";
-static const char SESSION_SALT[] = "ClipBridge session v1";
+static const char SESSION_SALT[] = "ClipBridge session v2";
+static const char PAIRING_ID_LABEL[] = "ClipBridge pairing id v1";
 
 #define MSG_VERSION 2
 static const uint8_t NONCE_PREFIX_APP_TO_DEV[4] = { 0, 0, 0, 1 };
@@ -165,15 +166,31 @@ uint32_t cbc_pair_code(const uint8_t dev_pub[CBC_KEY_LEN], const uint8_t app_pub
 }
 
 int cbc_session_key(const uint8_t shared[CBC_KEY_LEN], const uint8_t dev_pub[CBC_KEY_LEN],
-                    const uint8_t app_pub[CBC_KEY_LEN], uint8_t key[CBC_KEY_LEN])
+                    const uint8_t app_pub[CBC_KEY_LEN], const uint8_t nd[CBC_NONCE_LEN],
+                    const uint8_t na[CBC_NONCE_LEN], uint8_t key[CBC_KEY_LEN])
 {
-    uint8_t info[2 * CBC_KEY_LEN];
+    uint8_t info[2 * CBC_KEY_LEN + 2 * CBC_NONCE_LEN];
     memcpy(info, dev_pub, CBC_KEY_LEN);
     memcpy(info + CBC_KEY_LEN, app_pub, CBC_KEY_LEN);
+    memcpy(info + 2 * CBC_KEY_LEN, nd, CBC_NONCE_LEN);
+    memcpy(info + 2 * CBC_KEY_LEN + CBC_NONCE_LEN, na, CBC_NONCE_LEN);
     int rc = mbedtls_hkdf(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256),
                           (const uint8_t *)SESSION_SALT, sizeof(SESSION_SALT) - 1, shared,
                           CBC_KEY_LEN, info, sizeof(info), key, CBC_KEY_LEN);
     return rc == 0 ? 0 : -1;
+}
+
+void cbc_pairing_id(const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN],
+                    uint8_t out[CBC_PAIRING_ID_LEN])
+{
+    const part_t parts[] = {
+        { PAIRING_ID_LABEL, sizeof(PAIRING_ID_LABEL) - 1 },
+        { nd, CBC_NONCE_LEN },
+        { na, CBC_NONCE_LEN },
+    };
+    uint8_t h[CBC_HASH_LEN];
+    sha256_parts(parts, 3, h);
+    memcpy(out, h, CBC_PAIRING_ID_LEN);
 }
 
 void cbc_fingerprint(const uint8_t pub[CBC_KEY_LEN], uint8_t out[CBC_FINGERPRINT_LEN])
@@ -275,16 +292,17 @@ static void hex(const char *s, uint8_t *out, size_t len)
 bool cbc_selftest(void)
 {
     uint8_t dev_priv[32], app_priv[32], dev_pub[32], app_pub[32], nd[16], na[16];
-    uint8_t exp_shared[32], exp_commit[32], exp_key[32], exp_fp[8], msg[53];
+    uint8_t exp_shared[32], exp_commit[32], exp_key[32], exp_id[8], exp_fp[8], msg[53];
     hex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a", dev_priv, 32);
     hex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb", app_priv, 32);
     hex("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742", exp_shared, 32);
     hex("101112131415161718191a1b1c1d1e1f", nd, 16);
     hex("a0a1a2a3a4a5a6a7a8a9aaabacadaeaf", na, 16);
     hex("83cbd9e6a44954582411db5ea2fd7b6bc326a9606a75b4ee9af04c4b1441bcfe", exp_commit, 32);
-    hex("8a8bcf9550d7c6d4722fb019024b65612b4b8bc8b2b3e5465ced124757d9fcb7", exp_key, 32);
+    hex("6c7c3878335668ecb68fb0308c8941a1f8ab8ad7d1ead8e0d7ff263838ba2459", exp_key, 32);
+    hex("4d97296c1b4cbf4f", exp_id, 8);
     hex("f35e5616160a30bf", exp_fp, 8);
-    hex("02000000000000000722eede853ae7cbe3af64660c7a2d270b1e5804fcfddb0a95b59fb80bf96c64ceb0e4852904202370df2604de",
+    hex("02000000000000000788ce9be5a6981ba8f55b00f8b031c86da00194690aedfd12f408794e1a035546eec1936d1fffc4413639b533",
         msg, sizeof(msg));
 
     uint8_t exp_dev_pub[32], exp_app_pub[32];
@@ -296,14 +314,17 @@ bool cbc_selftest(void)
     CHECK(cbc_x25519_public(app_priv, app_pub) == 0 && memcmp(app_pub, exp_app_pub, 32) == 0,
           "app pub");
 
-    uint8_t shared[32], key[32], commit[32], fp[8];
+    uint8_t shared[32], key[32], commit[32], id[8], fp[8];
     CHECK(cbc_x25519_shared(dev_priv, app_pub, shared) == 0 && memcmp(shared, exp_shared, 32) == 0,
           "shared");
     cbc_commitment(dev_pub, app_pub, nd, commit);
     CHECK(memcmp(commit, exp_commit, 32) == 0, "commitment");
     CHECK(cbc_pair_code(dev_pub, app_pub, nd, na) == 664806, "pair code");
-    CHECK(cbc_session_key(shared, dev_pub, app_pub, key) == 0 && memcmp(key, exp_key, 32) == 0,
+    CHECK(cbc_session_key(shared, dev_pub, app_pub, nd, na, key) == 0 &&
+              memcmp(key, exp_key, 32) == 0,
           "session key");
+    cbc_pairing_id(nd, na, id);
+    CHECK(memcmp(id, exp_id, 8) == 0, "pairing id");
     cbc_fingerprint(app_pub, fp);
     CHECK(memcmp(fp, exp_fp, 8) == 0, "fingerprint");
 
@@ -323,8 +344,8 @@ bool cbc_selftest(void)
     uint8_t exp_reply[sizeof(reply)];
     hex("c0c1c2c3c4c5c6c7", reply_plain, 8);
     memcpy(reply_plain + 8, "\x0atext/plainfrom the computer", 28);
-    hex("020000000000000003d58312e4975519afb885b46ab4ab8befb28104bed890de"
-        "187b99c2c68f66c047420701fb461455d45ad6b3fae7c69f1d9a239fb2",
+    hex("020000000000000003ce705e9fe486a7eddef66474362428e05ba237a0b2589b"
+        "5e7f4478c6dfbc1aabca52312846f80082c89c4592a041b35046529226",
         exp_reply, sizeof(exp_reply));
     CHECK(cbc_encrypt_to_app(key, 3, reply_plain, sizeof(reply_plain), reply) == CBC_OK &&
               memcmp(reply, exp_reply, sizeof(reply)) == 0,

@@ -54,22 +54,31 @@ enum PairState { unpaired, windowOpen, exchanging, awaitingConfirm, paired }
 
 /// Decoded value of the Pairing Status characteristic (0x0012).
 class PairingStatus {
+  static const _fp = ClipBridgeCrypto.fingerprintLength, _id = ClipBridgeCrypto.pairingIdLength;
+
   final PairState state;
   final Uint8List fingerprint; // of the paired app's public key, zeros if unpaired
+  final Uint8List pairingId; // of the current pairing; zeros if unpaired or older firmware
 
-  PairingStatus(this.state, this.fingerprint);
+  PairingStatus(this.state, this.fingerprint, this.pairingId);
 
   factory PairingStatus.fromBytes(List<int> b) {
-    if (b.length < 1 + ClipBridgeCrypto.fingerprintLength) {
+    if (b.length < 1 + _fp) {
       throw FormatException('pairing status too short: $b');
     }
     final state = b[0] < PairState.values.length ? PairState.values[b[0]] : PairState.unpaired;
-    return PairingStatus(state, Uint8List.fromList(b.sublist(1, 9)));
+    final id = b.length >= 1 + _fp + _id ? b.sublist(1 + _fp, 1 + _fp + _id) : List.filled(_id, 0);
+    return PairingStatus(state, Uint8List.fromList(b.sublist(1, 1 + _fp)), Uint8List.fromList(id));
   }
 
   bool isPairedWith(List<int> appFingerprint) =>
       state != PairState.unpaired &&
       ClipBridgeCrypto.constantTimeEquals(fingerprint, appFingerprint);
+
+  /// The dongle's current pairing is this one: this app's key and these nonces.
+  /// Re-pairing the same phone changes the id, so this tells the pairings apart.
+  bool isPairing(List<int> appFingerprint, List<int> id) =>
+      isPairedWith(appFingerprint) && ClipBridgeCrypto.constantTimeEquals(pairingId, id);
 }
 
 /// A write the dongle rejected, with its ATT application error code.
@@ -151,6 +160,7 @@ class ClipBridgeDevice {
   BluetoothCharacteristic? _clipboardRead;
 
   SecretKey? _sessionKey;
+  Uint8List? _sessionPairingId;
   int _nextCounter = 1;
 
   /// Sends run one at a time so messages reach the dongle in counter order.
@@ -243,13 +253,21 @@ class ClipBridgeDevice {
 
   bool get hasSession => _sessionKey != null;
 
-  /// Enables [sendText]. Continues from the dongle's last accepted counter.
-  Future<void> startSession(SecretKey key) async {
+  /// Pairing id the current session's key belongs to.
+  Uint8List? get sessionPairingId => _sessionPairingId;
+
+  /// Enables [sendText]. Continues from the dongle's last accepted counter,
+  /// which is safe because each pairing has its own key.
+  Future<void> startSession(SecretKey key, List<int> pairingId) async {
     _nextCounter = await readCounter() + 1;
     _sessionKey = key;
+    _sessionPairingId = Uint8List.fromList(pairingId);
   }
 
-  void endSession() => _sessionKey = null;
+  void endSession() {
+    _sessionKey = null;
+    _sessionPairingId = null;
+  }
 
   Future<void> sendText(String text, {void Function(double)? onProgress}) =>
       sendPayload('text/plain', utf8.encode(text), onProgress: onProgress);

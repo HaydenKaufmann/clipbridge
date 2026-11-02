@@ -17,7 +17,7 @@
 #define CB_ATT_ERR_TRANSFER_FAILED   0x8B /* missing/out-of-order chunks or unknown transfer */
 #define CB_ATT_ERR_CLIP_EMPTY 0x8C /* computer clipboard empty, or nothing the app can take */
 
-/* Pairing Status characteristic: [state][fingerprint 8] */
+/* Pairing Status characteristic: [state][fingerprint 8][pairing id 8] */
 typedef enum {
     CB_PAIR_UNPAIRED = 0,
     CB_PAIR_WINDOW_OPEN = 1,
@@ -26,7 +26,7 @@ typedef enum {
     CB_PAIR_PAIRED = 4,
 } cb_pair_state_t;
 
-#define CB_PAIR_STATUS_LEN 9
+#define CB_PAIR_STATUS_LEN 17
 
 /* Key Exchange message types (first byte) */
 #define CB_KX_DEVICE_KEY 0x00 /* read:  [0x00][dev_pub 32] */

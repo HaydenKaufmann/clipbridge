@@ -44,8 +44,13 @@ typedef enum {
 } pairing_phase_t;
 
 typedef struct {
-    /* Persist a new pairing and reset the counter reservation to 0. */
-    bool (*save_pairing)(void *ctx, const uint8_t peer_pub[CBC_KEY_LEN]);
+    /*
+     * Persist a new pairing (the peer key and both nonces, which the session key
+     * is derived from) and reset the counter reservation to 0. The reset is safe
+     * only because every pairing has a fresh key.
+     */
+    bool (*save_pairing)(void *ctx, const uint8_t peer_pub[CBC_KEY_LEN],
+                         const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN]);
     bool (*save_reservation)(void *ctx, uint64_t reserved);
     /* Persist the dongle -> app counter reservation. */
     bool (*save_out_reservation)(void *ctx, uint64_t reserved);
@@ -59,6 +64,7 @@ typedef struct {
     uint8_t dev_pub[CBC_KEY_LEN];
     bool paired;
     uint8_t peer_pub[CBC_KEY_LEN];
+    uint8_t pairing_id[CBC_PAIRING_ID_LEN];
     uint8_t session_key[CBC_KEY_LEN];
     uint64_t counter;      /* last accepted */
     uint64_t reserved;     /* persisted upper bound; counter <= reserved */
@@ -70,6 +76,7 @@ typedef struct {
     uint32_t deadline_ms;
     uint8_t pending_app_pub[CBC_KEY_LEN];
     uint8_t nd[CBC_NONCE_LEN];
+    uint8_t na[CBC_NONCE_LEN];
     uint8_t commit[CBC_HASH_LEN];
 
     /* BOOT button edge tracking */
@@ -83,6 +90,7 @@ bool pairing_core_init(pairing_core_t *p, const uint8_t dev_priv[CBC_KEY_LEN]);
 
 /* Restore a stored pairing at boot. The whole reserved block counts as used. */
 bool pairing_core_restore(pairing_core_t *p, const uint8_t peer_pub[CBC_KEY_LEN],
+                          const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN],
                           uint64_t reserved);
 
 /* Restore the dongle -> app counter reservation at boot; the whole block counts as used. */

@@ -17,21 +17,25 @@ bool pairing_core_init(pairing_core_t *p, const uint8_t dev_priv[CBC_KEY_LEN])
 }
 
 static bool derive_session_key(const pairing_core_t *p, const uint8_t peer_pub[CBC_KEY_LEN],
+                               const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN],
                                uint8_t key[CBC_KEY_LEN])
 {
     uint8_t shared[CBC_KEY_LEN];
     bool ok = cbc_x25519_shared(p->dev_priv, peer_pub, shared) == 0 &&
-              cbc_session_key(shared, p->dev_pub, peer_pub, key) == 0;
+              cbc_session_key(shared, p->dev_pub, peer_pub, nd, na, key) == 0;
     memset(shared, 0, sizeof(shared));
     return ok;
 }
 
-bool pairing_core_restore(pairing_core_t *p, const uint8_t peer_pub[CBC_KEY_LEN], uint64_t reserved)
+bool pairing_core_restore(pairing_core_t *p, const uint8_t peer_pub[CBC_KEY_LEN],
+                          const uint8_t nd[CBC_NONCE_LEN], const uint8_t na[CBC_NONCE_LEN],
+                          uint64_t reserved)
 {
-    if (!derive_session_key(p, peer_pub, p->session_key)) {
+    if (!derive_session_key(p, peer_pub, nd, na, p->session_key)) {
         return false;
     }
     memcpy(p->peer_pub, peer_pub, CBC_KEY_LEN);
+    cbc_pairing_id(nd, na, p->pairing_id);
     /* Treat the whole reserved block as used: some of it may have been accepted. */
     p->reserved = reserved;
     p->counter = reserved;
@@ -55,8 +59,9 @@ void pairing_core_status(const pairing_core_t *p, uint8_t out[CB_PAIR_STATUS_LEN
     }
     if (p->paired) {
         cbc_fingerprint(p->peer_pub, out + 1);
+        memcpy(out + 1 + CBC_FINGERPRINT_LEN, p->pairing_id, CBC_PAIRING_ID_LEN);
     } else {
-        memset(out + 1, 0, CBC_FINGERPRINT_LEN);
+        memset(out + 1, 0, CBC_FINGERPRINT_LEN + CBC_PAIRING_ID_LEN);
     }
 }
 
@@ -67,6 +72,7 @@ static void set_phase(pairing_core_t *p, pairing_phase_t phase, uint32_t now_ms)
     if (phase == PAIRING_PHASE_IDLE) {
         memset(p->pending_app_pub, 0, sizeof(p->pending_app_pub));
         memset(p->nd, 0, sizeof(p->nd));
+        memset(p->na, 0, sizeof(p->na));
         memset(p->commit, 0, sizeof(p->commit));
     }
 }
@@ -74,18 +80,20 @@ static void set_phase(pairing_core_t *p, pairing_phase_t phase, uint32_t now_ms)
 static bool commit_pairing(pairing_core_t *p, const pairing_store_t *store)
 {
     uint8_t key[CBC_KEY_LEN];
-    if (!derive_session_key(p, p->pending_app_pub, key)) {
+    if (!derive_session_key(p, p->pending_app_pub, p->nd, p->na, key)) {
         ESP_LOGE(TAG, "key derivation failed");
         return false;
     }
-    if (!store->save_pairing(store->ctx, p->pending_app_pub)) {
+    if (!store->save_pairing(store->ctx, p->pending_app_pub, p->nd, p->na)) {
         ESP_LOGE(TAG, "failed to save pairing");
         memset(key, 0, sizeof(key));
         return false;
     }
     memcpy(p->peer_pub, p->pending_app_pub, CBC_KEY_LEN);
+    cbc_pairing_id(p->nd, p->na, p->pairing_id);
     memcpy(p->session_key, key, CBC_KEY_LEN);
     memset(key, 0, sizeof(key));
+    /* A new key, so counters start over without repeating a (key, nonce) pair. */
     p->counter = 0;
     p->reserved = 0;
     p->paired = true;
@@ -134,7 +142,8 @@ int pairing_core_kx_write(pairing_core_t *p, const pairing_store_t *store, const
         if (p->phase != PAIRING_PHASE_COMMITTED) {
             return CB_ATT_ERR_PAIRING_SEQUENCE;
         }
-        *code = cbc_pair_code(p->dev_pub, p->pending_app_pub, p->nd, data + 1);
+        memcpy(p->na, data + 1, CBC_NONCE_LEN);
+        *code = cbc_pair_code(p->dev_pub, p->pending_app_pub, p->nd, p->na);
         *have_code = true;
         set_phase(p, PAIRING_PHASE_AWAITING_CONFIRM, now_ms);
         ESP_LOGI(TAG, "pairing code %06lu; short-press BOOT to confirm", (unsigned long)*code);
