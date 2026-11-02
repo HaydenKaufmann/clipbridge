@@ -15,6 +15,7 @@
 #define CB_ATT_ERR_TOO_LONG_TO_TYPE  0x89
 #define CB_ATT_ERR_TOO_LARGE         0x8A
 #define CB_ATT_ERR_TRANSFER_FAILED   0x8B /* missing/out-of-order chunks or unknown transfer */
+#define CB_ATT_ERR_CLIP_EMPTY 0x8C /* computer clipboard empty, or nothing the app can take */
 
 /* Pairing Status characteristic: [state][fingerprint 8] */
 typedef enum {
@@ -85,3 +86,21 @@ typedef enum {
  */
 #define CB_MIME_NAME "x-cb/name"
 #define CB_NAME_MAX  20
+
+/*
+ * Computer -> phone: content type CB_MIME_GET asks for the computer's clipboard; its
+ * payload is a request id (CB_REQ_ID_LEN random bytes). Needs the desktop agent. The
+ * reply is notified on Clipboard Read (0x0004):
+ *   [0xD0][offset u32][bytes]    part of the encrypted reply (more follows)
+ *   [0xD1][offset u32][bytes]    last part
+ *   [0xDE][request id 8][error]  no reply (CB_ATT_ERR_*), not encrypted
+ * The reply is one dongle -> app message (nonce prefix 2) whose plaintext is
+ * [request id][mime length][mime][data].
+ */
+#define CB_MIME_GET        "x-cb/get"
+#define CB_REQ_ID_LEN      8
+#define CB_REPLY_MAX       (64 * 1024) /* clipboard bytes the dongle relays */
+#define CB_READ_PART       0xD0
+#define CB_READ_LAST       0xD1
+#define CB_READ_ERROR      0xDE
+#define CB_READ_HEADER_LEN 5

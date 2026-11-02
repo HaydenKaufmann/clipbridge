@@ -33,6 +33,12 @@ size_t pairing_kx_read(uint8_t out[CB_KX_MAX_LEN]);
 int pairing_kx_write(const uint8_t *data, size_t len);
 
 /*
+ * Encrypt a dongle -> app message. `out` must hold len + CBC_MSG_OVERHEAD bytes.
+ * Returns 0 or a CB_ATT_ERR_* code.
+ */
+int pairing_encrypt(const uint8_t *plain, size_t len, uint8_t *out, size_t *out_len);
+
+/*
  * Authenticate, replay-check and decrypt a Clipboard Write message.
  * `out` must hold len bytes. Returns 0 or a CB_ATT_ERR_* code.
  */

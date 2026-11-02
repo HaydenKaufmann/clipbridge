@@ -23,6 +23,7 @@ static const ble_uuid128_t s_svc_uuid = CB_UUID(0x1000);
 static const ble_uuid128_t s_clip_uuid = CB_UUID(0x0001);
 static const ble_uuid128_t s_control_uuid = CB_UUID(0x0002);
 static const ble_uuid128_t s_status_uuid = CB_UUID(0x0003);
+static const ble_uuid128_t s_read_uuid = CB_UUID(0x0004);
 static const ble_uuid128_t s_crypto_svc_uuid = CB_UUID(0x1001);
 static const ble_uuid128_t s_kx_uuid = CB_UUID(0x0010);
 static const ble_uuid128_t s_nonce_uuid = CB_UUID(0x0011);
@@ -36,6 +37,8 @@ static bool s_gap_ready;
 static uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t s_control_val_handle;
 static uint16_t s_status_val_handle;
+static uint16_t s_read_val_handle;
+static volatile bool s_read_subscribed;
 static uint16_t s_nonce_val_handle;
 static uint16_t s_pair_val_handle;
 static bool s_control_subscribed;
@@ -180,6 +183,12 @@ static const struct ble_gatt_svc_def s_gatt_svcs[] = {
                     .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY,
                     .val_handle = &s_status_val_handle,
                 },
+                {
+                    .uuid = &s_read_uuid.u,
+                    .access_cb = gatt_access,
+                    .flags = BLE_GATT_CHR_F_NOTIFY,
+                    .val_handle = &s_read_val_handle,
+                },
                 { 0 },
             },
     },
@@ -225,6 +234,51 @@ static void notify(uint16_t val_handle, bool subscribed, const void *data, size_
     if (rc != 0) {
         ESP_LOGW(TAG, "notify failed rc=%d", rc);
     }
+}
+
+bool ble_clipboard_send_reply(const uint8_t *msg, size_t len)
+{
+    uint8_t frame[CB_READ_HEADER_LEN + 512];
+    size_t off = 0;
+    while (off < len) {
+        uint16_t conn = s_conn_handle;
+        if (conn == BLE_HS_CONN_HANDLE_NONE || !s_read_subscribed) {
+            return false;
+        }
+        size_t room = ble_att_mtu(conn) - 3 - CB_READ_HEADER_LEN;
+        if (room > sizeof(frame) - CB_READ_HEADER_LEN) {
+            room = sizeof(frame) - CB_READ_HEADER_LEN;
+        }
+        size_t n = len - off < room ? len - off : room;
+        frame[0] = off + n == len ? CB_READ_LAST : CB_READ_PART;
+        for (int i = 0; i < 4; i++) {
+            frame[1 + i] = (uint8_t)(off >> (24 - 8 * i));
+        }
+        memcpy(frame + CB_READ_HEADER_LEN, msg + off, n);
+
+        /* Out of buffers means the link is busy: wait for notifications to drain. */
+        struct os_mbuf *om = ble_hs_mbuf_from_flat(frame, CB_READ_HEADER_LEN + n);
+        int rc = om ? ble_gatts_notify_custom(conn, s_read_val_handle, om) : BLE_HS_ENOMEM;
+        if (rc == BLE_HS_ENOMEM) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+            continue;
+        }
+        if (rc != 0) {
+            ESP_LOGW(TAG, "reply notify failed rc=%d", rc);
+            return false;
+        }
+        off += n;
+    }
+    return true;
+}
+
+void ble_clipboard_send_reply_error(const uint8_t id[CB_REQ_ID_LEN], uint8_t err)
+{
+    uint8_t frame[1 + CB_REQ_ID_LEN + 1];
+    frame[0] = CB_READ_ERROR;
+    memcpy(frame + 1, id, CB_REQ_ID_LEN);
+    frame[1 + CB_REQ_ID_LEN] = err;
+    notify(s_read_val_handle, s_read_subscribed, frame, sizeof(frame));
 }
 
 void ble_clipboard_set_status(const cb_status_t *status)
@@ -283,6 +337,7 @@ static int gap_event(struct ble_gap_event *event, void *arg)
         s_status_subscribed = false;
         s_nonce_subscribed = false;
         s_pair_subscribed = false;
+        s_read_subscribed = false;
         if (s_cb.on_disconnect) {
             s_cb.on_disconnect();
         }
@@ -300,6 +355,8 @@ static int gap_event(struct ble_gap_event *event, void *arg)
             s_status_subscribed = on;
         } else if (h == s_nonce_val_handle) {
             s_nonce_subscribed = on;
+        } else if (h == s_read_val_handle) {
+            s_read_subscribed = on;
         } else if (h == s_pair_val_handle) {
             s_pair_subscribed = on;
         }

@@ -7,7 +7,7 @@ over USB serial. For the why, see [architecture.md](architecture.md) and
 - [GATT](#gatt) · [ATT application errors](#att-application-errors)
 - [Pairing](#pairing) · [Session key](#session-key)
 - [Encrypted message](#encrypted-message) · [Chunked transfers](#chunked-transfers)
-- [Remote control](#remote-control-trackpad-and-keyboard) · [Dongle name](#dongle-name) · [Routing](#routing)
+- [Remote control](#remote-control-trackpad-and-keyboard) · [Dongle name](#dongle-name) · [Computer → phone](#computer--phone) · [Routing](#routing)
 - [Desktop agent](#desktop-agent-usb-cdc)
 
 All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
@@ -20,6 +20,7 @@ All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
 | Clipboard Write | `0x0001` | write, write-no-rsp | encrypted message, or a transfer chunk |
 | Transfer Control | `0x0002` | write, notify | chunked transfers (below); `[0x05]` ping → `[0xAC 0x05]` |
 | Device Status | `0x0003` | read, notify | `[version=1][usb 0/1][mode 0=typing, 1=agent clipboard][error]` |
+| Clipboard Read | `0x0004` | notify | the computer's clipboard, on request ([below](#computer--phone)) |
 | **Crypto Service** | `0x1001` | | |
 | Key Exchange | `0x0010` | read, write | pairing messages (below) |
 | Session Nonce | `0x0011` | read, notify | last accepted counter, u64 big-endian |
@@ -46,6 +47,7 @@ Writes fail with these codes so the app finds out immediately:
 | `0x89` | text too long to type (over 8 KB); needs the agent |
 | `0x8A` | too large (over 4 MB) or out of memory |
 | `0x8B` | transfer failed: missing chunks or unknown transfer |
+| `0x8C` | the computer's clipboard is empty, or holds nothing the phone can take |
 
 ## Pairing
 
@@ -148,9 +150,42 @@ phone can rename the dongle.
 Until it is named, a dongle advertises `ClipBridge-XXXX`, where `XXXX` is the end of its
 Bluetooth address, so two new dongles can be told apart.
 
+## Computer → phone
+
+The phone asks for the computer's clipboard; nothing leaves the computer unless it asks.
+It needs the desktop agent.
+
+1. The phone sends an encrypted message of type `x-cb/get` whose data is a random 8-byte
+   request id. Without an agent the write fails with `0x88`.
+2. The dongle asks the agent (`#CB1 GET`, below). The agent answers with the clipboard's
+   text (at most 64 KB) or says why there's nothing to send.
+3. The dongle encrypts the reply *to* the phone and notifies it on Clipboard Read.
+
+```
+plaintext = [request id 8][mime length][mime][data]
+header    = [0x02][counter u64 BE]
+nonce     = [00 00 00 02][counter u64 BE]        prefix 2 = dongle → app
+msg       = header ‖ AES-256-GCM(key, nonce, plaintext, aad = header) ‖ tag
+```
+
+Clipboard Read notifications:
+
+| Frame | Meaning |
+|---|---|
+| `[0xD0][offset u32][bytes]` | part of `msg`, more follows |
+| `[0xD1][offset u32][bytes]` | the last part |
+| `[0xDE][request id 8][error]` | no reply (`0x8C` empty, `0x8A` too big, `0x8B` the agent didn't answer in 3 s); not encrypted |
+
+The phone checks that the request id inside the decrypted reply is the one it sent, so an
+old reply can't be passed off as a new one. The dongle → app counter is reserved in flash
+*before* it's used (blocks of 100) and never goes back to 0, not even when the same phone
+pairs again: the session key depends only on the two long-term keys, so a repeated counter
+would repeat a GCM nonce. If the reservation can't be saved, the dongle doesn't send.
+
 ## Routing
 
-After decryption, `x-cb/name` is handled as above and `x-cb/input` goes to USB HID.
+After decryption, `x-cb/name` and `x-cb/get` are handled as above and `x-cb/input` goes
+to USB HID.
 Everything else goes to the desktop agent if one is present.
 Without an agent it types `text/plain` up to 8 KB and rejects anything else (`0x88`/`0x89`).
 
@@ -168,9 +203,13 @@ Agent lines start with `#CB1 ` and end with `\n`; the agent ignores every other 
 | dongle → agent | `#CB1 READY <firmware version>` | reply to each HELLO |
 | dongle → agent | `#CB1 CLIP <id> <mime> <base64>` | set the clipboard: `text/plain`, `text/html`, `image/png`, `image/jpeg` |
 | agent → dongle | `#CB1 ACK <id>` / `#CB1 NAK <id> <reason>` | result |
+| dongle → agent | `#CB1 GET <request id hex>` | the phone wants this computer's clipboard |
+| agent → dongle | `#CB1 CLIPBOARD <request id hex> text/plain <base64>` | the clipboard's text, up to 64 KB |
+| agent → dongle | `#CB1 NONE <request id hex> <reason>` | nothing to send: `empty`, `image` (not sent yet), `too-large` |
 
 CLIP lines can be megabytes long; the dongle streams them while holding the stdout lock,
-so log output never lands inside one. The agent counts as present for 5 s after its last HELLO. While it's present, decrypted
+so log output never lands inside one. The agent writes CLIPBOARD lines in 4 KB pieces with
+short pauses so the dongle's receive buffer keeps up. The agent counts as present for 5 s after its last HELLO. While it's present, decrypted
 text goes to the agent instead of being typed, and Device Status reports mode `1`.
 
 The dongle decrypts before handing text to the agent: setting the clipboard needs the

@@ -143,6 +143,25 @@ fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<
                 };
                 send(&mut port, &reply)?;
             }
+            DeviceLine::Get(id) => {
+                // Only the paired phone can ask: the dongle checked its encryption first.
+                let text = clipboard.get_text().ok();
+                let has_image = text.is_none() && clipboard.get_image().is_ok();
+                let reply = protocol::get_reply(id, text.as_deref(), has_image);
+                match &text {
+                    Some(t) if reply.contains(" CLIPBOARD ") => {
+                        println!(
+                            "Sent this clipboard to your phone ({} characters)",
+                            t.chars().count()
+                        )
+                    }
+                    _ => println!(
+                        "Your phone asked for the clipboard; nothing to send ({})",
+                        reply.trim_end().rsplit(' ').next().unwrap_or("")
+                    ),
+                }
+                send_paced(&mut port, &reply)?;
+            }
             DeviceLine::Malformed(l) => println!("Ignoring malformed line from dongle: {l}"),
             DeviceLine::Log(l) => {
                 if verbose && !l.trim().is_empty() {
@@ -151,6 +170,17 @@ fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<
             }
         }
     }
+}
+
+/// Writes a long line in pieces with short pauses, so the dongle's receive buffer
+/// keeps up (it drops bytes rather than blocking USB).
+fn send_paced(port: &mut Box<dyn SerialPort>, line: &str) -> Result<()> {
+    for piece in line.as_bytes().chunks(4096) {
+        port.write_all(piece)?;
+        port.flush()?;
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    Ok(())
 }
 
 fn send(port: &mut Box<dyn SerialPort>, line: &str) -> Result<()> {

@@ -1,6 +1,7 @@
 # ClipBridge agent
 
-A small desktop program that sets your computer's clipboard from the ClipBridge dongle.
+A small desktop program that sets your computer's clipboard from the ClipBridge dongle,
+and hands it to your phone when you ask.
 
 Without it, the dongle **types** text as a USB keyboard (plain text up to 8 KB, US layout).
 With it, content goes **straight onto the clipboard**: instant, nothing typed into the
@@ -11,6 +12,10 @@ focused window, any Unicode text, long text and images.
 | `text/plain` | text |
 | `text/html` | HTML (no plain-text alternative) |
 | `image/png`, `image/jpeg` | image (decoded to RGBA) |
+
+It also works the other way: when you tap **GET FROM COMPUTER** in the app, the agent
+sends this computer's clipboard text (up to 64 KB) back to your phone, encrypted by the
+dongle. It only sends when the paired phone asks. Images aren't sent to the phone yet.
 
 ## Install
 

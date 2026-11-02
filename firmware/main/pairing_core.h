@@ -28,6 +28,14 @@
  */
 #define PAIRING_COUNTER_BLOCK 1000
 
+/*
+ * Dongle -> app messages use their own counter, reserved the same way but strictly
+ * before use: a counter must never repeat under the same key, and the key only
+ * depends on the two long-term key pairs, so this counter never goes back to 0,
+ * not even when the same phone pairs again.
+ */
+#define PAIRING_OUT_COUNTER_BLOCK 100
+
 typedef enum {
     PAIRING_PHASE_IDLE,
     PAIRING_PHASE_WINDOW,           /* waiting for the app's public key */
@@ -39,6 +47,8 @@ typedef struct {
     /* Persist a new pairing and reset the counter reservation to 0. */
     bool (*save_pairing)(void *ctx, const uint8_t peer_pub[CBC_KEY_LEN]);
     bool (*save_reservation)(void *ctx, uint64_t reserved);
+    /* Persist the dongle -> app counter reservation. */
+    bool (*save_out_reservation)(void *ctx, uint64_t reserved);
     void (*random)(void *ctx, uint8_t *out, size_t len);
     void *ctx;
 } pairing_store_t;
@@ -50,8 +60,10 @@ typedef struct {
     bool paired;
     uint8_t peer_pub[CBC_KEY_LEN];
     uint8_t session_key[CBC_KEY_LEN];
-    uint64_t counter;  /* last accepted */
-    uint64_t reserved; /* persisted upper bound; counter <= reserved */
+    uint64_t counter;      /* last accepted */
+    uint64_t reserved;     /* persisted upper bound; counter <= reserved */
+    uint64_t out_counter;  /* last used for dongle -> app */
+    uint64_t out_reserved; /* persisted; out_counter <= out_reserved */
 
     /* In-progress pairing */
     pairing_phase_t phase;
@@ -73,6 +85,9 @@ bool pairing_core_init(pairing_core_t *p, const uint8_t dev_priv[CBC_KEY_LEN]);
 bool pairing_core_restore(pairing_core_t *p, const uint8_t peer_pub[CBC_KEY_LEN],
                           uint64_t reserved);
 
+/* Restore the dongle -> app counter reservation at boot; the whole block counts as used. */
+void pairing_core_restore_outbound(pairing_core_t *p, uint64_t out_reserved);
+
 void pairing_core_status(const pairing_core_t *p, uint8_t out[CB_PAIR_STATUS_LEN]);
 
 /* Key Exchange characteristic. */
@@ -91,6 +106,14 @@ int pairing_core_kx_write(pairing_core_t *p, const pairing_store_t *store, const
  */
 int pairing_core_decrypt(pairing_core_t *p, const pairing_store_t *store, const uint8_t *msg,
                          size_t len, uint8_t *out, size_t *out_len, uint64_t *counter);
+
+/*
+ * Encrypt a dongle -> app message with the next outbound counter. `out` must hold
+ * len + CBC_MSG_OVERHEAD bytes. Returns 0 or a CB_ATT_ERR_* code; refuses
+ * (CB_ATT_ERR_TRANSFER_FAILED) if the counter can't be reserved in storage first.
+ */
+int pairing_core_encrypt(pairing_core_t *p, const pairing_store_t *store, const uint8_t *plain,
+                         size_t len, uint8_t *out, size_t *out_len);
 
 /*
  * Feed the BOOT button state (sampled periodically) and the time. Handles long

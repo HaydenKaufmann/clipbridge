@@ -75,6 +75,10 @@ const vectors_t *vectors(void)
     HEX(session_key);
     HEX(app_fingerprint);
     v.message_len = HEX(message);
+    HEX(reply_request_id);
+    v.reply_message_len = HEX(reply_message);
+    v.reply_counter = strtoull(field(json, "reply_counter", buf, sizeof(buf)), NULL, 10);
+    field(json, "reply_content", v.reply_content, sizeof(v.reply_content));
 #undef HEX
     v.code = (uint32_t)strtoul(field(json, "code", buf, sizeof(buf)), NULL, 10);
     v.counter = strtoull(field(json, "counter", buf, sizeof(buf)), NULL, 10);

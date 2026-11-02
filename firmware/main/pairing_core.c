@@ -39,6 +39,12 @@ bool pairing_core_restore(pairing_core_t *p, const uint8_t peer_pub[CBC_KEY_LEN]
     return true;
 }
 
+void pairing_core_restore_outbound(pairing_core_t *p, uint64_t out_reserved)
+{
+    p->out_reserved = out_reserved;
+    p->out_counter = out_reserved;
+}
+
 void pairing_core_status(const pairing_core_t *p, uint8_t out[CB_PAIR_STATUS_LEN])
 {
     switch (p->phase) {
@@ -169,6 +175,35 @@ int pairing_core_decrypt(pairing_core_t *p, const pairing_store_t *store, const 
             ESP_LOGW(TAG, "couldn't persist counter reservation");
         }
     }
+    return 0;
+}
+
+int pairing_core_encrypt(pairing_core_t *p, const pairing_store_t *store, const uint8_t *plain,
+                         size_t len, uint8_t *out, size_t *out_len)
+{
+    if (!p->paired) {
+        return CB_ATT_ERR_NOT_PAIRED;
+    }
+    if (p->out_counter == UINT64_MAX) {
+        return CB_ATT_ERR_TRANSFER_FAILED;
+    }
+    uint64_t next = p->out_counter + 1;
+    if (next > p->out_reserved) {
+        uint64_t reserve = next > UINT64_MAX - PAIRING_OUT_COUNTER_BLOCK
+                               ? UINT64_MAX
+                               : next + PAIRING_OUT_COUNTER_BLOCK;
+        /* Reserve before use: after a reboot the counter resumes past the reservation. */
+        if (!store->save_out_reservation(store->ctx, reserve)) {
+            ESP_LOGW(TAG, "couldn't persist outbound counter; not sending");
+            return CB_ATT_ERR_TRANSFER_FAILED;
+        }
+        p->out_reserved = reserve;
+    }
+    if (cbc_encrypt_to_app(p->session_key, next, plain, len, out) != CBC_OK) {
+        return CB_ATT_ERR_TRANSFER_FAILED;
+    }
+    p->out_counter = next;
+    *out_len = len + CBC_MSG_OVERHEAD;
     return 0;
 }
 

@@ -20,10 +20,11 @@ static const char *TAG = "pairing";
 #define LED_GPIO    GPIO_NUM_21
 #define POLL_MS     20
 
-#define NVS_NAMESPACE "cbpair"
-#define NVS_DEV_PRIV  "dev_priv"
-#define NVS_PEER_PUB  "peer_pub"
-#define NVS_COUNTER   "counter" /* counter reservation, not the last value */
+#define NVS_NAMESPACE   "cbpair"
+#define NVS_DEV_PRIV    "dev_priv"
+#define NVS_PEER_PUB    "peer_pub"
+#define NVS_COUNTER     "counter"     /* counter reservation, not the last value */
+#define NVS_OUT_COUNTER "out_counter" /* dongle -> app reservation; never reset */
 
 /* The decisions live in pairing_core.c (host-testable); this adds the lock, NVS, GPIO and task. */
 static SemaphoreHandle_t s_lock;
@@ -47,11 +48,17 @@ static bool save_reservation(void *ctx, uint64_t reserved)
     return nvs_set_u64(s_nvs, NVS_COUNTER, reserved) == ESP_OK && nvs_commit(s_nvs) == ESP_OK;
 }
 
+static bool save_out_reservation(void *ctx, uint64_t reserved)
+{
+    return nvs_set_u64(s_nvs, NVS_OUT_COUNTER, reserved) == ESP_OK && nvs_commit(s_nvs) == ESP_OK;
+}
+
 static void random_bytes(void *ctx, uint8_t *out, size_t len) { cbc_random(out, len); }
 
 static const pairing_store_t s_store = {
     .save_pairing = save_pairing,
     .save_reservation = save_reservation,
+    .save_out_reservation = save_out_reservation,
     .random = random_bytes,
 };
 
@@ -105,6 +112,14 @@ int pairing_kx_write(const uint8_t *data, size_t len)
     if (have_code && s_cb.show_code) {
         s_cb.show_code(code);
     }
+    return rc;
+}
+
+int pairing_encrypt(const uint8_t *plain, size_t len, uint8_t *out, size_t *out_len)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    int rc = pairing_core_encrypt(&s_core, &s_store, plain, len, out, out_len);
+    xSemaphoreGive(s_lock);
     return rc;
 }
 
@@ -171,6 +186,9 @@ static void load_pairing(void)
     }
     uint64_t reserved = 0;
     nvs_get_u64(s_nvs, NVS_COUNTER, &reserved);
+    uint64_t out_reserved = 0;
+    nvs_get_u64(s_nvs, NVS_OUT_COUNTER, &out_reserved);
+    pairing_core_restore_outbound(&s_core, out_reserved);
     if (!pairing_core_restore(&s_core, peer_pub, reserved)) {
         ESP_LOGE(TAG, "failed to derive session key");
         return;
