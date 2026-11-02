@@ -33,7 +33,7 @@ lib/
 ├── splash/                       Game of Life launch animation
 ├── screens/
 │   ├── app_shell.dart            bottom tabs (CLIPBOARD / LIBRARY / REMOTE / DONGLE)
-│   ├── clipboard_screen.dart     status card, search, history, Send clipboard, compose
+│   ├── clipboard_screen.dart     status card, search, history, send / get clipboard, compose
 │   ├── library_screen.dart       categories, saved items, Face ID lock for sensitive ones
 │   ├── library_editor.dart       item editor (text / shortcut / macro steps), category sheet
 │   ├── remote_screen.dart        trackpad, mouse buttons, live keyboard, modifier/special-key bar
@@ -59,6 +59,7 @@ lib/
 ├── ble/
 │   ├── clipbridge_device.dart    GATT wrapper: ordered send queue, single-write vs chunked,
 │   │                             replay resync, status/pairing parsing, error messages
+│   ├── clipboard_reply.dart      reassembles and opens the computer's clipboard reply
 │   ├── clipbridge_uuids.dart     service and characteristic UUIDs
 │   └── known_dongle.dart         paired dongles and their names; which one to connect to
 ├── pairing/
@@ -80,7 +81,8 @@ lib/
 
 | File | Covers |
 |---|---|
-| `test/crypto_test.dart` | every crypto step against `tools/test_vectors.json` (shared with the firmware) |
+| `test/crypto_test.dart` | every crypto step against `tools/test_vectors.json` (shared with the firmware), both directions |
+| `test/clipboard_reply_test.dart` | joining reply parts, missing parts, error frames, request-id check |
 | `test/app_database_test.dart` | importing the old unencrypted file, schema 1 → 2 upgrade (pins become library items), raw-key format |
 | `test/app_shell_test.dart` | walkthrough first run vs returning, tab switching, help sheets |
 | `test/history_repository_test.dart` | dedupe, recency order, prefix/accent-insensitive search, FTS cleanup on delete, clear (runs on desktop SQLite via `sqflite_common_ffi`) |

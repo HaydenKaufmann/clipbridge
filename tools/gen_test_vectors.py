@@ -19,6 +19,7 @@ CODE_LABEL = b"ClipBridge pair v1"
 SESSION_SALT = b"ClipBridge session v1"
 MSG_VERSION = 2
 NONCE_PREFIX_APP_TO_DEV = b"\x00\x00\x00\x01"
+NONCE_PREFIX_DEV_TO_APP = b"\x00\x00\x00\x02"
 
 
 def raw_pub(priv: X25519PrivateKey) -> bytes:
@@ -46,9 +47,9 @@ def encode_payload(mime: str, data: bytes) -> bytes:
     return bytes([len(m)]) + m + data
 
 
-def encrypt(key, counter, plaintext):
+def encrypt(key, counter, plaintext, prefix=NONCE_PREFIX_APP_TO_DEV):
     header = bytes([MSG_VERSION]) + struct.pack(">Q", counter)
-    nonce = NONCE_PREFIX_APP_TO_DEV + struct.pack(">Q", counter)
+    nonce = prefix + struct.pack(">Q", counter)
     return header + AESGCM(key).encrypt(nonce, plaintext, header)
 
 
@@ -60,6 +61,10 @@ def main():
     counter = 7
     mime = "text/plain"
     content = b"hello, ClipBridge"
+    # Computer -> phone: the dongle's reply to a clipboard request.
+    reply_counter = 3
+    reply_request_id = bytes(range(0xC0, 0xC8))
+    reply_content = b"from the computer"
 
     dev_priv = X25519PrivateKey.from_private_bytes(dev_priv_raw)
     app_priv = X25519PrivateKey.from_private_bytes(app_priv_raw)
@@ -85,6 +90,13 @@ def main():
         "mime": mime,
         "content": content.decode(),
         "message": encrypt(key_dev, counter, encode_payload(mime, content)).hex(),
+        "reply_counter": reply_counter,
+        "reply_request_id": reply_request_id.hex(),
+        "reply_content": reply_content.decode(),
+        "reply_message": encrypt(
+            key_dev, reply_counter, reply_request_id + encode_payload(mime, reply_content),
+            NONCE_PREFIX_DEV_TO_APP,
+        ).hex(),
     }
     print(json.dumps(v, indent=2))
 

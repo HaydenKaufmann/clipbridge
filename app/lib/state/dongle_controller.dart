@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ble/clipboard_reply.dart';
 import '../ble/clipbridge_device.dart';
 import '../ble/clipbridge_uuids.dart';
 import '../ble/known_dongle.dart';
@@ -493,6 +494,22 @@ class DongleController extends Notifier<DongleState> {
       'Sent $mime, ${kb.toStringAsFixed(1)} KB in ${secs.toStringAsFixed(1)} s'
       '${kb > 8 ? ' (${(kb / secs).toStringAsFixed(0)} KB/s)' : ''}',
     );
+  }
+
+  /// Whether the connected dongle's firmware can send the computer's clipboard.
+  bool get canFetch => state.device?.canReadClipboard ?? false;
+
+  /// Fetches the computer's clipboard through the dongle and the desktop agent.
+  Future<ComputerClipboard> fetchFromComputer() async {
+    final cb = state.device;
+    if (cb == null || !state.paired) throw StateError('Not connected to a paired dongle.');
+    final watch = Stopwatch()..start();
+    final clip = await cb.fetchClipboard();
+    _log(
+      'Got the computer\'s clipboard (${clip.mime}, ${clip.data.length} bytes) '
+      'in ${(watch.elapsedMilliseconds / 1000).toStringAsFixed(1)} s',
+    );
+    return clip;
   }
 
   /// Remote-control input (see remote/input_ops.dart). Fire-and-forget.

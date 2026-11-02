@@ -63,4 +63,12 @@ void main() {
     expect(await repo.list(), isEmpty);
     expect(await repo.list(query: 'one'), isEmpty);
   });
+
+  test('text from the computer is marked, and the latest use decides', () async {
+    await repo.record('from mac', fromComputer: true);
+    expect((await repo.list()).single.fromComputer, isTrue);
+    await repo.record('from mac', sent: true);
+    final e = (await repo.list()).single;
+    expect((e.fromComputer, e.sendCount), (false, 1));
+  });
 }

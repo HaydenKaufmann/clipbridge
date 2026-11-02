@@ -13,17 +13,19 @@ class HistoryRepository {
   HistoryRepository(this._db);
 
   /// Adds [text] or, if it's already in history, moves it to the top.
-  Future<ClipEntry> record(String text, {bool sent = false}) async {
+  /// [fromComputer] marks text fetched from the computer; the latest use decides.
+  Future<ClipEntry> record(String text, {bool sent = false, bool fromComputer = false}) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     await _db.rawInsert(
       '''
-      INSERT INTO clips(text, created_at, last_used_at, send_count)
-      VALUES (?, ?, ?, ?)
+      INSERT INTO clips(text, created_at, last_used_at, send_count, from_computer)
+      VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(text) DO UPDATE SET
         last_used_at = excluded.last_used_at,
-        send_count = send_count + excluded.send_count
+        send_count = send_count + excluded.send_count,
+        from_computer = excluded.from_computer
     ''',
-      [text, now, now, sent ? 1 : 0],
+      [text, now, now, sent ? 1 : 0, fromComputer ? 1 : 0],
     );
     await _prune();
     final rows = await _db.query('clips', where: 'text = ?', whereArgs: [text]);

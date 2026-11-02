@@ -9,10 +9,10 @@ import '../library/macro_step.dart';
 /// The app's one SQLite database: history and the library. On the phone it is
 /// encrypted with SQLCipher; see [openEncrypted].
 ///
-/// Schema versions: 1 = history, 2 = adds the library.
+/// Schema versions: 1 = history, 2 = adds the library, 3 = marks history from the computer.
 class AppDatabase {
   static const fileName = 'clipbridge.db';
-  static const version = 2;
+  static const version = 3;
 
   /// The unencrypted database from before encryption at rest; imported once, then deleted.
   static const legacyFileName = 'history.db';
@@ -58,6 +58,11 @@ class AppDatabase {
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createLibrary(db);
+          if (from < 3) {
+            await db.execute(
+              'ALTER TABLE clips ADD COLUMN from_computer INTEGER NOT NULL DEFAULT 0',
+            );
+          }
         },
         password: password,
       ),
@@ -137,7 +142,8 @@ class AppDatabase {
           created_at INTEGER NOT NULL,
           last_used_at INTEGER NOT NULL,
           send_count INTEGER NOT NULL DEFAULT 0,
-          pinned INTEGER NOT NULL DEFAULT 0 -- from schema 1; pins now move to the library
+          pinned INTEGER NOT NULL DEFAULT 0, -- from schema 1; pins now move to the library
+          from_computer INTEGER NOT NULL DEFAULT 0 -- fetched from the computer, not sent to it
         )''')
       ..execute('CREATE INDEX clips_order ON clips(pinned DESC, last_used_at DESC)')
       // External-content FTS table kept in sync by triggers.
