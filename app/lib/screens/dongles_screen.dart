@@ -9,9 +9,10 @@ import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
 
-/// Connection, pairing and recent activity for the dongle.
-class DongleScreen extends ConsumerWidget {
-  const DongleScreen({super.key});
+/// What the app opens on: the dongles to pick from, then the connected one's
+/// status, pairing and recent activity. DONGLE in the tab bar comes back here.
+class DonglesScreen extends ConsumerWidget {
+  const DonglesScreen({super.key});
 
   Future<void> _confirmForget(BuildContext context, WidgetRef ref) async {
     final ok = await showDialog<bool>(
@@ -55,7 +56,7 @@ class DongleScreen extends ConsumerWidget {
 
   void _showHelp(BuildContext context) => showHelpSheet(
     context,
-    title: 'DONGLE',
+    title: 'DONGLES',
     tips: const [
       (
         Icons.usb_rounded,
@@ -71,7 +72,11 @@ class DongleScreen extends ConsumerWidget {
       ),
       (
         Icons.devices_other,
-        'Several dongles? Pair each once, name them, and tap one to send to it. The app connects to one at a time.',
+        'Tap a dongle to connect; a new one is paired first. Several? Pair each once and name them with ⋯. The app connects to one at a time.',
+      ),
+      (
+        Icons.desktop_mac_outlined,
+        'Once connected, the app opens on REMOTE. DONGLE in the tab bar brings you back here.',
       ),
       (
         Icons.refresh,
@@ -93,7 +98,8 @@ class DongleScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ScreenHeader(
-                title: 'DONGLE',
+                title: 'CLIPBRIDGE',
+                showMark: true,
                 actions: [HelpButton(onPressed: () => _showHelp(context))],
               ),
               Expanded(
@@ -105,8 +111,10 @@ class DongleScreen extends ConsumerWidget {
                     const SectionLabel('Connection'),
                     const SizedBox(height: 8),
                     _ConnectionCard(state: s),
-                    const SizedBox(height: 14),
-                    _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
+                    if (s.device != null) ...[
+                      const SizedBox(height: 14),
+                      _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
+                    ],
                     const SizedBox(height: 18),
                     _RecentActivity(log: s.log),
                     const SizedBox(height: 14),
