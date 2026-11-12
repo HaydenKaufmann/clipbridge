@@ -207,6 +207,42 @@ back to typing within 5 seconds.
 - **Key row**: tap ⌘ ⌃ ⌥ ⇧ then a key or letter for a shortcut (⌘C, ⌘Tab, ⌘Space…);
   esc, tab, arrows, delete, home/end and page up/down tap once.
 
+**Library**
+
+- Save text, one-key **shortcuts** (⌘⇧4) and **macros**: keys, text and pauses played in
+  order. Tap an item to send or play it; ⋯ edits, copies or deletes it.
+- Hold a category chip to rename it, delete it or mark it **sensitive**; sensitive
+  categories need Face ID to open.
+
+### DuckyScript
+
+The import button (file icon) in the Library header turns a DuckyScript into a macro: paste
+it, or open a `.txt` file from the Files app. The parsed steps are listed as you go, then
+open in the item editor; nothing is saved until you tap **Save** there, and an import is
+never played on its own. The phone does the parsing; the dongle only ever sees the
+resulting key presses, sent to your own paired dongle when you tap the macro.
+
+| DuckyScript | Becomes |
+|---|---|
+| `STRING text` | a text step |
+| `STRINGLN text` | a text step ending in a newline |
+| `ENTER`, `TAB`, `ESC`, `SPACE`, `BACKSPACE`, `DELETE`, `UP`/`UPARROW` (and the other arrows), `HOME`, `END`, `PAGEUP`, `PAGEDOWN`, `F1`–`F12` | a key step |
+| `GUI r`, `CTRL ALT t`, `CTRL-SHIFT ESC` (`GUI`/`COMMAND`/`WINDOWS`, `CTRL`/`CONTROL`, `ALT`/`OPTION`, `SHIFT`) | a key step with modifiers; letters are the key, so `GUI R` is ⌘R |
+| `DELAY ms` | a wait; anything over 5 s becomes several 5 s waits (60 s at most) |
+| `DEFAULT_DELAY ms` | a wait between every later command |
+| `REPEAT n` | the previous command, n more times |
+| `REM …` | ignored; a `REM` at the top names the macro |
+
+Anything else (variables, `IF`/`WHILE`, functions, `ATTACKMODE`, extensions, `HOLD`/`RELEASE`,
+`STRING` blocks, other keys) refuses the whole script with the line number, e.g. `Line 4:
+variables aren't supported`. Nothing is imported partially. An import is capped at 1000
+steps.
+
+**Copy as DuckyScript** in a macro's or shortcut's ⋯ menu puts it on the phone clipboard as
+DuckyScript, with its name as a `REM` line. Importing that gives the same macro back, except
+that neighbouring text steps join into one and a lone character key (no modifiers) comes back
+as text.
+
 **Device details** (USB icon, top right): connection and USB status, Pair / Forget, Clear
 history (keeps pins), and a log with transfer speeds.
 
