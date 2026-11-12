@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ble/clipbridge_device.dart';
+import '../library/ducky_script.dart';
 import '../library/library_item.dart';
 import '../state/library_controller.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/key_picker.dart';
+import 'ducky_import.dart';
 import 'library_editor.dart';
 
 /// Saved text, shortcuts and macros, sorted into categories.
@@ -83,6 +85,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
   }
 
+  Future<void> _import() async {
+    final saved = await openDuckyImport(context, categoryId: _filter ?? Category.unsortedId);
+    if (saved != null) _snack('Imported ${saved.name}. Tap it to play.');
+  }
+
   Future<void> _showActions(LibraryItem item) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -116,6 +123,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   _snack('Copied');
                 },
               ),
+            if (item.kind != LibraryKind.text)
+              ListTile(
+                leading: const Icon(Icons.code),
+                title: const Text('Copy as DuckyScript'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  unawaited(
+                    Clipboard.setData(
+                      ClipboardData(text: DuckyScript.export(item.steps, name: item.name)),
+                    ),
+                  );
+                  _snack('Copied as DuckyScript');
+                },
+              ),
             ListTile(
               leading: const Icon(Icons.delete_outline),
               title: const Text('Delete'),
@@ -145,6 +166,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       (
         Icons.playlist_play,
         'MACRO items play keys, text and pauses in order: ⌘space → "Terminal" → ↵.',
+      ),
+      (
+        Icons.file_open_outlined,
+        'Import a DuckyScript as a macro from a file or the clipboard; you review the steps '
+            'before saving. Copy a macro out again from its ⋯ menu.',
       ),
       (Icons.touch_app_outlined, 'Tap an item to send or play it. Tap ⋯ to edit, copy or delete.'),
       (Icons.label_outline, 'Hold a category chip to rename it, lock it or delete it.'),
@@ -176,6 +202,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     tooltip: 'New item',
                     onPressed: data == null ? null : () => _newItem(data),
                     child: const Icon(Icons.add),
+                  ),
+                  SquareIconButton(
+                    tooltip: 'Import DuckyScript',
+                    onPressed: data == null ? null : _import,
+                    child: const Icon(Icons.file_open_outlined),
                   ),
                   HelpButton(onPressed: _showHelp),
                 ],

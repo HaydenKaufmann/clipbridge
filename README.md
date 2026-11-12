@@ -32,6 +32,9 @@ clipboard instantly — and images work too.
 - **Clipboard history** on the phone, with full-text search, pins, swipe-to-delete and resend.
 - **Remote control:** trackpad (tap, two-finger tap, two-finger scroll, hold-to-drag), live
   typing through the iOS keyboard, and ⌘ ⌃ ⌥ ⇧ shortcuts with special keys.
+- **Library** of saved text, shortcuts and macros (keys, text and pauses), with Face ID-locked
+  categories. Macros can be imported from and exported to a subset of
+  [DuckyScript](docs/getting-started.md#duckyscript).
 - **Large transfers** are chunked over BLE and reassembled in the dongle's PSRAM; images are
   downscaled on the phone first.
 
