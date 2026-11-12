@@ -174,9 +174,9 @@ use `clipbridge-agent --verbose`, which prints the dongle's log lines prefixed w
 
 ### App
 
-- **Device details → Log** shows connection events, pairing steps, ping replies and every send
+- **Dongle list → Recent activity → full log** shows connection events, pairing steps, ping replies and every send
   with size, time and throughput.
-- The **ping** button (Device details) writes Transfer Control `0x05`; the reply proves the
+- The **ping** button (on the full log) writes Transfer Control `0x05`; the reply proves the
   notification path works.
 - For raw GATT access independent of the app, use **nRF Connect** on the phone. Writes to
   Clipboard Write fail with `0x80` unless you're paired — expected.

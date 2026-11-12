@@ -98,11 +98,11 @@ can't be used. Update both, then pair again.
 
 **"The dongle couldn't decrypt the message. Try pairing again."**
 The two sides' keys don't match — e.g. the dongle was factory-reset or re-paired with another
-app install. Device details → Forget, then pair again.
+app install. On the dongle list, ⋯ → Forget, then tap the dongle under Nearby to pair again.
 
 **Images take a long time.**
 Known: about 16 KB/s today, so a 500 KB photo takes ~30 s. Screenshots are usually much
-smaller. The log in Device details shows the measured speed.
+smaller. The full log on the dongle list shows the measured speed.
 
 **Accented letters and emoji come out as `?`.**
 When typing (no agent), the dongle uses a US keyboard layout and ASCII only. With the agent,

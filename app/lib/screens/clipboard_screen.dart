@@ -11,11 +11,11 @@ import '../library/library_item.dart';
 import '../media/image_prep.dart';
 import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
+import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/status_card.dart';
 import '../widgets/walkthrough.dart';
-import 'app_shell.dart';
 import 'library_editor.dart';
 
 /// The main tab: send what's on the phone's clipboard, and the history of what was sent.
@@ -270,10 +270,7 @@ class _ClipboardScreenState extends ConsumerState<ClipboardScreen> {
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: StatusCard(
-                  onOpenDetails: () =>
-                      ref.read(selectedTabProvider.notifier).select(SelectedTab.dongle),
-                ),
+                child: StatusCard(onOpenDetails: ref.read(shellOpenProvider.notifier).close),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),

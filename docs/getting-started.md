@@ -171,7 +171,8 @@ its own.
 
 1. Click into an **empty text field** on the computer the dongle is plugged into (a TextEdit
    document is ideal) — the dongle will type its code there.
-2. Open the app. The strip under the title says **Connected, not paired**. Tap **Pair**.
+2. Open the app. It opens on your list of dongles; the new one shows under **Nearby** (as
+   `ClipBridge-XXXX`). Tap it.
 3. Hold the dongle's **BOOT** button (labelled **B**, not **R**) for **2 seconds** until the
    orange light **blinks slowly**. Then tap **Continue**. You have 60 seconds.
 4. The phone shows a 6-digit code; the computer gets
@@ -179,7 +180,9 @@ its own.
 5. If the codes match: **short-press BOOT** once, then tap **Codes match**.
    If they don't match, tap **Don't match** — something may be interfering.
 
-The strip changes to **Ready · types on computer**.
+The app moves on to the **Remote** tab. From now on it reconnects to this dongle by itself and
+opens straight on **Remote**; the status strip on the **Clipboard** tab says
+**Ready · types on computer**.
 
 ## 5. Install the desktop agent (optional)
 
@@ -204,16 +207,18 @@ back to typing within 5 seconds.
 
 ## Using ClipBridge
 
-**Home screen**
+**Dongle list** (what the app opens on)
 
-- **Send clipboard** sends whatever you last copied: text, or an image if there's no text.
-  The button shows progress for large items.
-- **✏️** opens a box to type something to send.
-- **History**: pinned items first, then recent. Tap to send again; tap the pin to pin;
-  swipe left to delete (with Undo); long-press for copy-to-phone, pin and delete. Search
-  matches word prefixes and ignores accents. Images aren't kept in history.
+- **Your dongles**: the ones this phone has paired with, with their names. Tap one to connect;
+  tap the one marked **In use** to go back into the app. **⋯** renames or forgets it.
+- **Nearby**: new dongles in range. Tap one to connect and pair with it.
+- Below that: the connected dongle's status (computer plugged in, typing or clipboard mode),
+  **Pair again** / **Forget**, recent activity with the full log, and **Clear history**.
 
-**Remote screen** (mouse icon, top right)
+Once a paired dongle is connected the app opens on **Remote**. The tab bar along the bottom
+has four tabs:
+
+**Remote**
 
 - **Trackpad**: one finger moves; tap clicks; two-finger tap right-clicks; two-finger drag
   scrolls (following macOS's natural-scrolling setting).
@@ -221,6 +226,22 @@ back to typing within 5 seconds.
 - **⌨** opens the phone keyboard; what you type is typed on the computer live.
 - **Key row**: tap ⌘ ⌃ ⌥ ⇧ then a key or letter for a shortcut (⌘C, ⌘Tab, ⌘Space…);
   esc, tab, arrows, delete, home/end and page up/down tap once.
+
+**Library**: named text, shortcuts (one key combo) and macros (keys, text and pauses in
+order). Tap an item to send or play it; **⋯** edits it.
+
+**Clipboard**
+
+- **Send clipboard** sends whatever you last copied: text, or an image if there's no text.
+  The button shows progress for large items.
+- **✏️** opens a box to type something to send.
+- **History**: pinned items first, then recent. Tap to send again; tap the pin to pin;
+  swipe left to delete (with Undo); long-press for copy-to-phone, pin and delete. Search
+  matches word prefixes and ignores accents. Images aren't kept in history.
+- The status strip at the top opens the dongle list.
+
+**Dongle** goes back to the dongle list to switch dongles, pair another or see the log. The
+connection stays up until you pick a different dongle. On Android, Back does the same.
 
 **Send from other apps**
 
@@ -238,9 +259,6 @@ history** on the banner. If the dongle isn't reachable within 30 seconds the ban
 with **Retry**. Text shared while the app never opened is dropped after 5 minutes rather than
 typed later by surprise.
 
-**Device details** (USB icon, top right): connection and USB status, Pair / Forget, Clear
-history (keeps pins), and a log with transfer speeds.
-
 ## Updating and resetting
 
 **Update firmware**: `cd firmware && ./flash.sh`. Pairing survives updates (it's in NVS,
@@ -252,7 +270,7 @@ One exception: the update that gave each pairing its own session key (protocol "
 can't use pairings made before it. After updating both the firmware and the app past it,
 pair once more (hold BOOT for 2 s, then **Pair** in the app).
 
-**Forget a pairing on the phone**: Device details → **Forget**.
+**Forget a pairing on the phone**: on the dongle list, **⋯** next to the dongle → **Forget**.
 
 **Factory-reset the dongle** (new device key, no pairing):
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ble/known_dongle.dart';
 import '../state/dongle_controller.dart';
+import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
 import 'cb_widgets.dart';
 import 'pairing_flow.dart';
@@ -20,22 +21,123 @@ String lastSeen(DateTime? t) {
   return 'seen ${d.inDays} d ago';
 }
 
-/// The paired dongles: tap one to use it, ⋯ to rename or forget it.
-class DongleList extends ConsumerWidget {
+/// The dongles the app opens on: paired ones, then new ones in range. Tap one to
+/// connect to it (pairing first if it's new); ⋯ renames or forgets a paired one.
+class DongleList extends ConsumerStatefulWidget {
   const DongleList({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DongleList> createState() => _DongleListState();
+}
+
+class _DongleListState extends ConsumerState<DongleList> {
+  List<NearbyDongle> _found = const [];
+  bool _scanning = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_scan());
+  }
+
+  Future<void> _scan() async {
+    if (_scanning) return;
+    setState(() => _scanning = true);
+    var found = const <NearbyDongle>[];
+    try {
+      found = await ref.read(dongleProvider.notifier).scanNearby();
+    } catch (_) {
+      // Bluetooth is off or not allowed; the connection card says so.
+    }
+    if (mounted) {
+      setState(() {
+        _found = found;
+        _scanning = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Look again whenever the user comes back here from the tabs.
+    ref.listen(shellOpenProvider, (_, open) {
+      if (!open) unawaited(_scan());
+    });
     final s = ref.watch(dongleProvider);
     final scheme = Theme.of(context).colorScheme;
-    final connectedId = s.device?.device.remoteId.str;
+    final connected = s.connection == DongleConnection.connected ? s.device?.device : null;
+    final connectedId = connected?.remoteId.str;
+    final inRange = {for (final d in _found) d.id};
+    final knownIds = {for (final d in s.known) d.id};
+    final strangers = [
+      // A connected dongle doesn't advertise, so it won't be in the scan.
+      if (connected != null && !knownIds.contains(connectedId))
+        NearbyDongle(
+          id: connectedId!,
+          advertisedName: connected.platformName.isEmpty ? 'ClipBridge' : connected.platformName,
+          rssi: 0,
+        ),
+      for (final d in _found)
+        if (!knownIds.contains(d.id) && d.id != connectedId) d,
+    ];
+
+    (String, Color, String?) known(KnownDongle d) {
+      if (d.id == connectedId) {
+        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.outline, null);
+        if (s.paired) return ('IN USE', scheme.primary, 'open ›');
+        return ('CONNECTED · NOT PAIRED', scheme.tertiary, 'pair ›');
+      }
+      if (d.id == s.targetId) return ('LOOKING…', scheme.outline, null);
+      if (inRange.contains(d.id)) return ('in range', scheme.onSurfaceVariant, 'use ›');
+      return (lastSeen(d.lastConnected), scheme.onSurfaceVariant, 'use ›');
+    }
+
+    (String, Color, String?) stranger(NearbyDongle d) {
+      if (d.id == connectedId) {
+        return s.checkingPairing
+            ? ('CHECKING PAIRING…', scheme.outline, null)
+            : ('CONNECTED · NOT PAIRED', scheme.tertiary, 'pair ›');
+      }
+      if (d.id == s.targetId) return ('CONNECTING…', scheme.outline, null);
+      return (d.rssi > -60 ? 'close by' : 'in range', scheme.onSurfaceVariant, 'pair ›');
+    }
+
+    void tap(String id, String name) {
+      if (id == connectedId && s.paired) {
+        ref.read(shellOpenProvider.notifier).open();
+      } else {
+        unawaited(useDongle(context, ref, id, name));
+      }
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SectionLabel('Your dongles'),
+        const SizedBox(height: 8),
+        if (s.known.isEmpty)
+          Text(
+            'none paired yet · pick one below to pair',
+            style: CbType.mono(12, scheme.onSurfaceVariant),
+          ),
+        for (final d in s.known)
+          if (known(d) case (final label, final tone, final action))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _DongleRow(
+                name: d.name,
+                label: label,
+                tone: tone,
+                connected: d.id == connectedId,
+                action: action,
+                onTap: () => tap(d.id, d.name),
+                onMore: () => _dongleActions(context, ref, d),
+              ),
+            ),
+        const SizedBox(height: 12),
         Row(
           children: [
-            const Expanded(child: SectionLabel('Your dongles')),
+            const Expanded(child: SectionLabel('Nearby')),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: scheme.primary,
@@ -45,53 +147,65 @@ class DongleList extends ConsumerWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              onPressed: () => pairAnotherDongle(context, ref),
-              child: const Text('+ pair another'),
+              onPressed: _scanning ? null : _scan,
+              child: Text(_scanning ? 'scanning…' : 'scan again'),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        if (s.known.isEmpty)
+        if (strangers.isEmpty)
           Text(
-            'none paired yet · pair below to add one',
+            _scanning
+                ? 'looking for dongles in range…'
+                : 'no new dongles in range · plug one into a computer',
             style: CbType.mono(12, scheme.onSurfaceVariant),
           ),
-        for (final d in s.known)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: _DongleRow(
-              dongle: d,
-              connected: d.id == connectedId && s.connection == DongleConnection.connected,
-              target: d.id == s.targetId,
-              searching: d.id == s.targetId && s.connection != DongleConnection.connected,
+        for (final d in strangers)
+          if (stranger(d) case (final label, final tone, final action))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _DongleRow(
+                name: d.advertisedName,
+                label: label,
+                tone: tone,
+                connected: d.id == connectedId,
+                action: action,
+                onTap: () => tap(d.id, d.advertisedName),
+              ),
             ),
-          ),
       ],
     );
   }
 }
 
-class _DongleRow extends ConsumerWidget {
-  final KnownDongle dongle;
+class _DongleRow extends StatelessWidget {
+  final String name;
+  final String label;
+  final Color tone;
   final bool connected;
-  final bool target;
-  final bool searching;
+
+  /// What a tap does, e.g. "use ›"; null while there's nothing to do but wait.
+  final String? action;
+  final VoidCallback onTap;
+
+  /// Rename or forget; only for paired dongles.
+  final VoidCallback? onMore;
 
   const _DongleRow({
-    required this.dongle,
+    required this.name,
+    required this.label,
+    required this.tone,
     required this.connected,
-    required this.target,
-    required this.searching,
+    required this.action,
+    required this.onTap,
+    this.onMore,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (label, tone) = connected
-        ? ('IN USE', scheme.primary)
-        : searching
-        ? ('LOOKING…', scheme.outline)
-        : (lastSeen(dongle.lastConnected), scheme.onSurfaceVariant);
+    final action = this.action;
+    final onMore = this.onMore;
 
     return Material(
       color: connected ? CbColors.raised(scheme) : CbColors.card(scheme),
@@ -101,86 +215,90 @@ class _DongleRow extends ConsumerWidget {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(6),
-        onTap: connected ? null : () => ref.read(dongleProvider.notifier).switchTo(dongle.id),
+        onTap: action == null ? null : onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 0, 6),
-          child: Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: connected ? scheme.primary : Colors.transparent,
-                  border: Border.all(color: connected ? scheme.primary : scheme.outline),
-                  borderRadius: BorderRadius.circular(2),
-                  boxShadow: connected ? CbColors.glow(scheme) : null,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Semantics(
-                  hint: connected ? null : 'Double tap to use this dongle',
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        dongle.name,
-                        style: CbType.mono(14, scheme.onSurface, weight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        label,
-                        style: CbType.mono(11, tone, weight: connected ? FontWeight.w700 : null),
-                      ),
-                    ],
+          padding: EdgeInsets.fromLTRB(12, 6, onMore == null ? 12 : 0, 6),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 36),
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: connected ? tone : Colors.transparent,
+                    border: Border.all(color: connected ? tone : scheme.outline),
+                    borderRadius: BorderRadius.circular(2),
+                    boxShadow: connected && tone == scheme.primary ? CbColors.glow(scheme) : null,
                   ),
                 ),
-              ),
-              if (!connected && !target)
-                Padding(
-                  padding: const EdgeInsets.only(right: 2),
-                  child: Text('use ›', style: CbType.mono(12, scheme.primary)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Semantics(
+                    hint: action == null ? null : 'Double tap to ${action.replaceAll(' ›', '')}',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: CbType.mono(14, scheme.onSurface, weight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          label,
+                          style: CbType.mono(11, tone, weight: connected ? FontWeight.w700 : null),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              IconButton(
-                tooltip: 'Rename or forget ${dongle.name}',
-                icon: Icon(Icons.more_horiz, color: scheme.onSurfaceVariant),
-                onPressed: () => _actions(context, ref),
-              ),
-            ],
+                if (action != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 2),
+                    child: Text(action, style: CbType.mono(12, scheme.primary)),
+                  ),
+                if (onMore != null)
+                  IconButton(
+                    tooltip: 'Rename or forget $name',
+                    icon: Icon(Icons.more_horiz, color: scheme.onSurfaceVariant),
+                    onPressed: onMore,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  Future<void> _actions(BuildContext context, WidgetRef ref) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Rename'),
-              onTap: () {
-                Navigator.pop(ctx);
-                unawaited(renameDongle(context, ref, dongle));
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.link_off, color: Theme.of(ctx).colorScheme.error),
-              title: const Text('Forget'),
-              onTap: () {
-                Navigator.pop(ctx);
-                unawaited(confirmForgetDongle(context, ref, dongle));
-              },
-            ),
-          ],
-        ),
+Future<void> _dongleActions(BuildContext context, WidgetRef ref, KnownDongle d) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.edit_outlined),
+            title: const Text('Rename'),
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(renameDongle(context, ref, d));
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.link_off, color: Theme.of(ctx).colorScheme.error),
+            title: const Text('Forget'),
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(confirmForgetDongle(context, ref, d));
+            },
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Asks for a new name; the dongle advertises it too if it's connected.
@@ -297,25 +415,22 @@ Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// Finds a dongle that isn't paired yet, connects to it and runs the pairing.
-/// If pairing doesn't finish, goes back to the dongle that was in use.
-Future<void> pairAnotherDongle(BuildContext context, WidgetRef ref) async {
-  final picked = await showModalBottomSheet<NearbyDongle>(
-    context: context,
-    builder: (_) => const _NearbySheet(),
-  );
-  if (picked == null || !context.mounted) return;
-
+/// Connects to dongle [id] and runs the pairing if this phone hasn't paired with it.
+/// Once it's paired, AppRoot opens the tabs. If a new dongle doesn't connect or
+/// pair, goes back to the one that was in use.
+Future<void> useDongle(BuildContext context, WidgetRef ref, String id, String name) async {
   final dongle = ref.read(dongleProvider.notifier);
   final messenger = ScaffoldMessenger.of(context);
-  final previous = ref.read(dongleProvider).targetId;
-  await dongle.switchTo(picked.id);
+  final before = ref.read(dongleProvider);
+  final isNew = !before.known.any((d) => d.id == id);
+  final previous = before.targetId == id ? null : before.targetId;
+  await dongle.switchTo(id);
 
   // Wait for the connection and the pairing check (switching may restart a scan).
   final deadline = DateTime.now().add(const Duration(seconds: 20));
   bool ready() {
     final s = ref.read(dongleProvider);
-    return s.device?.device.remoteId.str == picked.id && !s.checkingPairing;
+    return s.device?.device.remoteId.str == id && !s.checkingPairing;
   }
 
   while (!ready() && DateTime.now().isBefore(deadline)) {
@@ -323,89 +438,16 @@ Future<void> pairAnotherDongle(BuildContext context, WidgetRef ref) async {
   }
   if (!context.mounted) return;
   if (!ready()) {
-    messenger.showSnackBar(
-      SnackBar(content: Text('Couldn\'t connect to ${picked.advertisedName}.')),
-    );
+    if (!isNew) {
+      // A paired dongle: keep looking for it in the background.
+      messenger.showSnackBar(SnackBar(content: Text('Still looking for $name. Is it plugged in?')));
+      return;
+    }
+    messenger.showSnackBar(SnackBar(content: Text('Couldn\'t connect to $name.')));
     if (previous != null) await dongle.switchTo(previous);
     return;
   }
-  if (ref.read(dongleProvider).paired) return; // already paired with this phone
+  if (ref.read(dongleProvider).paired) return;
   final ok = await runPairingFlow(context, ref);
-  if (!ok && previous != null) await dongle.switchTo(previous);
-}
-
-class _NearbySheet extends ConsumerStatefulWidget {
-  const _NearbySheet();
-
-  @override
-  ConsumerState<_NearbySheet> createState() => _NearbySheetState();
-}
-
-class _NearbySheetState extends ConsumerState<_NearbySheet> {
-  List<NearbyDongle>? _found;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_scan());
-  }
-
-  Future<void> _scan() async {
-    setState(() => _found = null);
-    final found = await ref.read(dongleProvider.notifier).scanNearby();
-    if (mounted) setState(() => _found = found);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final known = {for (final d in ref.watch(dongleProvider).known) d.id};
-    final strangers = _found?.where((d) => !known.contains(d.id)).toList();
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('PAIR ANOTHER DONGLE', style: CbType.pixel(16, scheme.onSurface)),
-            const SizedBox(height: 8),
-            Text(
-              'Plug it into a computer. New dongles show up as ClipBridge-XXXX.',
-              style: CbType.mono(12, scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
-            if (strangers == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (strangers.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text('No new dongles in range.', style: CbType.mono(13, scheme.onSurface)),
-              )
-            else
-              for (final d in strangers)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.usb_rounded, color: scheme.primary),
-                  title: Text(d.advertisedName, style: CbType.mono(14, scheme.onSurface)),
-                  subtitle: Text(
-                    d.rssi > -60 ? 'close by' : 'in range',
-                    style: CbType.mono(12, scheme.onSurfaceVariant),
-                  ),
-                  trailing: Text('pair ›', style: CbType.mono(12, scheme.primary)),
-                  onTap: () => Navigator.pop(context, d),
-                ),
-            if (strangers != null) ...[
-              const SizedBox(height: 8),
-              OutlinedButton(onPressed: _scan, child: const Text('scan again')),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  if (!ok && isNew && previous != null) await dongle.switchTo(previous);
 }

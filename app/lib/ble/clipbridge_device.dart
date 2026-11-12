@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../crypto/clipbridge_crypto.dart';
@@ -173,6 +174,10 @@ class ClipBridgeDevice {
   }
 
   ClipBridgeDevice._(this.device);
+
+  /// A stand-in for widget tests: nothing is connected, so only [device] works.
+  @visibleForTesting
+  ClipBridgeDevice.forTesting(this.device);
 
   /// Connects, discovers services and subscribes to notifications.
   static Future<ClipBridgeDevice> connect(BluetoothDevice device) async {

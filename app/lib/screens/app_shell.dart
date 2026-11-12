@@ -4,34 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/walkthrough.dart';
 import 'clipboard_screen.dart';
-import 'dongle_screen.dart';
 import 'library_screen.dart';
 import 'remote_screen.dart';
 
-/// Which bottom tab is showing; screens switch it (the status card opens DONGLE).
-final selectedTabProvider = NotifierProvider<SelectedTab, int>(SelectedTab.new);
-
-class SelectedTab extends Notifier<int> {
-  static const clipboard = 0, library = 1, remote = 2, dongle = 3;
-
-  @override
-  int build() => clipboard;
-
-  void select(int tab) => state = tab;
-}
-
-/// The three tabs and the bar that switches them.
+/// The tabs and the bar that switches them. DONGLE goes back to the dongle list.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
 
   static const _tabs = [
-    (Icons.content_paste_outlined, 'CLIPBOARD', 'Send your clipboard and history'),
-    (Icons.bookmarks_outlined, 'LIBRARY', 'Saved text, shortcuts and macros'),
     (Icons.desktop_mac_outlined, 'REMOTE', 'Trackpad and keyboard'),
-    (Icons.usb_rounded, 'DONGLE', 'Pairing, status and log'),
+    (Icons.bookmarks_outlined, 'LIBRARY', 'Saved text, shortcuts and macros'),
+    (Icons.content_paste_outlined, 'CLIPBOARD', 'Send your clipboard and history'),
+    (Icons.usb_rounded, 'DONGLE', 'Back to your dongles'),
   ];
 
   @override
@@ -54,12 +42,7 @@ class AppShell extends ConsumerWidget {
                   removeBottom: !keyboardUp,
                   child: IndexedStack(
                     index: tab,
-                    children: const [
-                      ClipboardScreen(),
-                      LibraryScreen(),
-                      RemoteScreen(),
-                      DongleScreen(),
-                    ],
+                    children: const [RemoteScreen(), LibraryScreen(), ClipboardScreen()],
                   ),
                 ),
                 if (tab == SelectedTab.clipboard) const WalkthroughCard(),
@@ -72,7 +55,11 @@ class AppShell extends ConsumerWidget {
               tabs: _tabs,
               onSelect: (i) {
                 if (i != tab) unawaited(HapticFeedback.selectionClick());
-                ref.read(selectedTabProvider.notifier).select(i);
+                if (i == SelectedTab.dongle) {
+                  ref.read(shellOpenProvider.notifier).close();
+                } else {
+                  ref.read(selectedTabProvider.notifier).select(i);
+                }
               },
             ),
         ],
