@@ -125,8 +125,23 @@ adds a USB function).
    - change **Bundle Identifier** from `com.haydenkaufmann.clipbridge` to something of your own
      (bundle IDs are unique across all of Apple).
 
-   If the team doesn't stick, set `DEVELOPMENT_TEAM` for the Runner target in
-   `app/ios/Runner.xcodeproj/project.pbxproj`.
+   Do the same for **TARGETS: ShareExtension** (same team; bundle ID = yours +
+   `.ShareExtension`).
+5. **Register the App Group** the app and the share extension use to hand text over. For
+   each of **Runner** and **ShareExtension**: Signing & Capabilities → **App Groups**. If you
+   changed the bundle ID, replace `group.com.haydenkaufmann.clipbridge` with `group.` + your
+   bundle ID (in both targets), and set the **Runner** project's **Build Settings →
+   CLIPBRIDGE_APP_GROUP** to the same. If the group shows in red, tick it or press the ↻
+   button so Xcode registers it with your account. You only do this once; `flutter build`
+   can't register it from the command line (it fails with *"Provisioning profile … doesn't
+   match the entitlements file's value for the com.apple.security.application-groups
+   entitlement"* until you do).
+
+   App Groups need a paid Apple Developer account. With a free one, delete the
+   ShareExtension target and the App Groups capability; the Shortcuts action still works.
+
+   If the team doesn't stick, set `DEVELOPMENT_TEAM` for the Runner and ShareExtension
+   targets in `app/ios/Runner.xcodeproj/project.pbxproj`.
 
 ### Build and install
 
@@ -227,6 +242,22 @@ order). Tap an item to send or play it; **⋯** edits it.
 
 **Dongle** goes back to the dongle list to switch dongles, pair another or see the log. The
 connection stays up until you pick a different dongle. On Android, Back does the same.
+
+**Send from other apps**
+
+- **Share sheet**: select text (Notes, Safari, Mail…), tap **Share → ClipBridge**. On a web
+  page with nothing selected, it sends the page's address. ClipBridge opens, connects and
+  types it; a banner at the top shows progress. The first time, ClipBridge may be under
+  **More** in the share sheet's app row; drag it forward to keep it handy.
+- **Shortcuts, Siri and the Action Button**: the **Type on computer** action (search
+  "ClipBridge" in Shortcuts) takes text and types it. *"Type on computer with ClipBridge"*
+  asks Siri for the text. For the Action Button: Settings → Action Button → **Shortcut** →
+  pick a shortcut that uses the action, e.g. *Get Clipboard → Type on computer*.
+
+Shared text isn't saved: it goes to the computer and is gone, unless you tap **Keep in
+history** on the banner. If the dongle isn't reachable within 30 seconds the banner says so,
+with **Retry**. Text shared while the app never opened is dropped after 5 minutes rather than
+typed later by surprise.
 
 ### DuckyScript
 

@@ -54,6 +54,12 @@ class HistoryController extends AsyncNotifier<List<ClipEntry>> {
     }
   }
 
+  /// Records text sent from outside the app, when the user asks to keep it.
+  Future<void> keep(String text, {required bool sent}) async {
+    await (await _repo).record(text, sent: sent);
+    ref.invalidateSelf();
+  }
+
   /// Records text fetched from the computer's clipboard.
   Future<void> addFromComputer(String text) async {
     await (await _repo).record(text, fromComputer: true);
