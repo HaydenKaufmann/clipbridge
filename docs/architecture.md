@@ -213,6 +213,8 @@ crypto/  history/  media/  PairingSession, InputBatch/RemoteInput, ClipBridgeCry
 | `KeyStore` | `crypto/key_store.dart` | App key pair and paired dongles in the Keychain (`flutter_secure_storage`) |
 | `ClipBridgeCrypto` | `crypto/clipbridge_crypto.dart` | Mirrors `cb_crypto.c`; checked against `tools/test_vectors.json` |
 | `HistoryRepository` | `history/history_repository.dart` | `clips` table + external-content FTS5 index kept in sync by triggers |
+| `MacroRunner` | `library/macro_runner.dart` | Plays library macros: groups keys and text into input batches, pausing at each wait |
+| `DuckyScript` | `library/ducky_script.dart` | Parses a DuckyScript subset into macro steps (all or nothing, errors name the line) and exports them back; runs only on the phone |
 | `RemoteInput` | `remote/remote_input.dart` | Motion accumulation, 16 ms frames, no backlog |
 | `prepareImage` | `media/image_prep.dart` | Platform decoder for resizing; JPEG encoding on a background isolate |
 

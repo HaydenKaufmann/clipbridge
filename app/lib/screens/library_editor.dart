@@ -457,11 +457,12 @@ class _MacroEditor extends StatelessWidget {
       ),
       final WaitStep w => DropdownButtonHideUnderline(
         child: DropdownButton<int>(
-          value: _waits.contains(w.duration.inMilliseconds) ? w.duration.inMilliseconds : 500,
+          value: w.duration.inMilliseconds,
           style: CbType.mono(13, scheme.onSurface),
           dropdownColor: scheme.surfaceContainerHigh,
           items: [
-            for (final ms in _waits)
+            // An imported wait can be any length; list it with the presets.
+            for (final ms in ({..._waits, w.duration.inMilliseconds}.toList()..sort()))
               DropdownMenuItem(
                 value: ms,
                 child: Text(WaitStep(Duration(milliseconds: ms)).label),
