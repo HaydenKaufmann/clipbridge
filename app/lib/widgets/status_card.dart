@@ -71,7 +71,7 @@ class StatusCard extends ConsumerWidget {
 
     return Semantics(
       button: true,
-      label: '${summary.title}, ${summary.detail}. Opens dongle details.',
+      label: '${summary.title}, ${summary.detail}. Opens your dongles.',
       excludeSemantics: !summary.offerPairing && !canSwitch,
       child: Material(
         color: CbColors.card(scheme),

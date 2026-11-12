@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'screens/app_shell.dart';
+import 'screens/app_root.dart';
 import 'splash/splash_gate.dart';
 import 'theme/cb_theme.dart';
 
@@ -33,7 +33,7 @@ class ClipBridgeApp extends StatelessWidget {
       title: 'ClipBridge',
       theme: CbTheme.light(),
       darkTheme: CbTheme.dark(),
-      home: const SplashGate(child: AppShell()),
+      home: const SplashGate(child: AppRoot()),
     );
   }
 }
