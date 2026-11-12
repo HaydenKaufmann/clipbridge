@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'screens/app_shell.dart';
 import 'splash/splash_gate.dart';
 import 'theme/cb_theme.dart';
+import 'widgets/incoming_text_banner.dart';
 
 void main() {
   _registerFontLicenses();
@@ -33,7 +34,7 @@ class ClipBridgeApp extends StatelessWidget {
       title: 'ClipBridge',
       theme: CbTheme.light(),
       darkTheme: CbTheme.dark(),
-      home: const SplashGate(child: AppShell()),
+      home: const IncomingTextHost(child: SplashGate(child: AppShell())),
     );
   }
 }
