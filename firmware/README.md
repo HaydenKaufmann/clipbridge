@@ -29,6 +29,11 @@ idf.py -B ~/esp/builds/clipbridge build
 cd ~/esp/builds/clipbridge && python -m esptool --chip esp32s3 -p <bootloader port> -b 115200 write_flash @flash_args
 ```
 
+After the first flash, updates can also come from the iPhone app over Bluetooth, signed with
+the release key: see [docs/development.md](../docs/development.md#firmware-updates). Dongles
+flashed before that feature need one more `./flash.sh` for the two-slot partition table
+([`partitions.csv`](partitions.csv)) and the rollback-capable bootloader.
+
 ## Source map
 
 | File | What it does |
@@ -41,6 +46,9 @@ cd ~/esp/builds/clipbridge && python -m esptool --chip esp32s3 -p <bootloader po
 | [`main/cb_crypto.c`](main/cb_crypto.c) | X25519, commitment, pairing code, HKDF, AES-GCM, and `cbc_selftest()` against [`tools/test_vectors.json`](../tools/test_vectors.json) |
 | [`main/transfer_core.c`](main/transfer_core.c) | Chunked transfers: START/chunk/END/CANCEL and reassembly. Hardware-free, unit-tested |
 | [`main/transfer.c`](main/transfer.c) | Wraps the core with PSRAM allocation and the worker task |
+| [`main/ota_core.c`](main/ota_core.c) | Firmware updates over BLE: signature and security-version checks, in-order writes, resume, image hash. Hardware-free, unit-tested |
+| [`main/ota.c`](main/ota.c) | Wraps the core with `esp_ota_*` writes, the stored security version, the reboot and the boot self-check that keeps or rolls back a new image |
+| [`main/ota_key.c`](main/ota_key.c) | Public key updates must be signed with (`tools/ota_sign.py`) |
 | [`main/usb_keyboard.c`](main/usb_keyboard.c) | USB descriptors (HID kbd+mouse, CDC), the HID task, CDC receive, 1200-baud bootloader entry |
 | [`main/agent_link.c`](main/agent_link.c) | `#CB1` line protocol with the desktop agent; streams large `CLIP` lines |
 | [`main/cb_protocol.h`](main/cb_protocol.h) | Shared wire constants: error codes, opcodes, content types |

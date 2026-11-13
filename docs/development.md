@@ -62,6 +62,8 @@ which builds and publishes a GitHub Release with:
 
 - `clipbridge-firmware-vX.Y.Z.zip`: bootloader, partition table, app binary, `flash_args`
   and flashing instructions. The firmware reports the tag as its version.
+- `clipbridge-vX.Y.Z.cbfw`: the same app binary, signed for updates from the iPhone app
+  ([below](#firmware-updates)). Only if the `OTA_SIGNING_KEY` secret is set.
 - `clipbridge-agent-vX.Y.Z-<target>`: the agent for `aarch64-apple-darwin`,
   `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`.
 
@@ -72,6 +74,45 @@ git push origin v0.1.0
 
 The app isn't part of the release; it needs your own signing (see
 [getting-started.md](getting-started.md#3-build-and-install-the-app)).
+
+## Firmware updates
+
+The app installs signed `.cbfw` files over Bluetooth ([protocol](protocol.md#firmware-update),
+[key handling](security.md#firmware-updates)). Everything goes through
+[`tools/ota_sign.py`](../tools/ota_sign.py):
+
+```bash
+tools/ota_sign.py keygen    # once: ~/.clipbridge/ota-signing-key.pem + firmware/main/ota_key.c
+tools/ota_sign.py sign ~/esp/builds/clipbridge/clipbridge.bin -o clipbridge-dev.cbfw
+tools/ota_sign.py verify clipbridge-dev.cbfw
+```
+
+`sign` reads the version from the image (`git describe`) and the security version from
+`CB_SECURITY_VERSION` in [`firmware/main/ota_core.h`](../firmware/main/ota_core.h). The key
+comes from `--key`, `$CLIPBRIDGE_OTA_KEY` or `~/.clipbridge/ota-signing-key.pem`, never from
+inside the repository. Commit the regenerated `ota_key.c`, never the PEM.
+
+Getting a `.cbfw` to the app, any of:
+
+- **Open file**: AirDrop or save it to Files on the phone, then *update firmware → open .cbfw
+  file*. Handy while developing.
+- **Bundled**: copy it into `app/assets/firmware/` before `flutter build ios`. The app offers
+  the last one by file name. `.cbfw` files there are git-ignored.
+- **GitHub Release**: the app fetches the `.cbfw` attached to the latest release. Releases of
+  a private repository aren't visible to it.
+
+For releases, add the repository secret once: **Settings → Secrets and variables → Actions →
+New repository secret**, name `OTA_SIGNING_KEY`, value the whole PEM file.
+
+Bump `CB_SECURITY_VERSION` in a release that fixes a security bug; dongles then refuse
+older images.
+
+**Testing an update** on a dongle: build, sign, open the `.cbfw` in the app, install, and
+watch `./flash.sh monitor`. The log shows `receiving …`, `verified and set to boot`, the
+restart, then `new firmware passed its self-check and is kept`. To see a rollback, sign a
+build whose `app_main` returns before `ota_confirm_boot()`: it boots once, isn't confirmed,
+and the next reset goes back to the previous image. Don't test with eFuse settings: Secure
+Boot, flash encryption and eFuse anti-rollback are deliberately off.
 
 ## Running the tests
 

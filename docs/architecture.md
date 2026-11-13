@@ -150,6 +150,9 @@ rather than building up lag. These go to USB HID even when the agent is running.
 | `cb_crypto.c/.h` | Stateless crypto: X25519, commitment, pairing code, HKDF, AES-GCM decrypt, boot self-test |
 | `transfer_core.c/.h` | Chunked-transfer state machine and reassembly (hardware-free, unit-tested) |
 | `transfer.c/.h` | PSRAM allocation and the worker task for decrypt and delivery |
+| `ota_core.c/.h` | Firmware update: signature and security-version checks, in-order writes, resume, image hash (hardware-free, unit-tested) |
+| `ota.c/.h` | `esp_ota_*` partition writes, stored security version, reboot, keep-or-roll-back self-check at boot |
+| `ota_key.c` | The release public key updates must be signed with (made by `tools/ota_sign.py`) |
 | `usb_keyboard.c/.h` | TinyUSB composite device, HID task (keyboard + mouse), CDC receive, 1200-baud bootloader entry |
 | `agent_link.c/.h` | `#CB1` line protocol over CDC, agent presence, streaming CLIP output |
 | `cb_protocol.h` | Wire constants shared across modules: error codes, opcodes, content types |
@@ -161,6 +164,7 @@ rather than building up lag. These go to USB HID even when the agent is running.
 | NimBLE host | 0 | (NimBLE default) | GATT callbacks: pairing writes, short messages (decrypt + route inline), chunk copies |
 | `transfer` worker | 0 | 4 | decrypt + route a completed chunked transfer (can take seconds for MBs) |
 | `pair_btn` | 0 | 3 | polls BOOT every 20 ms, drives the LED, pairing timeouts |
+| `ota` | 0 | 4 | firmware update ops: signature check (needs more stack than the NimBLE task has), flash writes |
 | TinyUSB device | 1 | 5 | USB stack; CDC receive callback hands bytes to `agent_link` |
 | `hid` | 1 | 5 | the only writer of HID reports: input events first, then up to 8 typed chars, repeat |
 | `agent` | 1 | 4 | parses agent lines, tracks presence (5 s timeout) |
@@ -174,7 +178,10 @@ This follows the requirements sheet's split: radio and crypto on core 0, USB on 
 - **PSRAM (8 MB octal)**: only chunked-transfer buffers, allocated explicitly with
   `heap_caps_malloc(MALLOC_CAP_SPIRAM)` (`CONFIG_SPIRAM_USE_CAPS_ALLOC`), up to 4 MB each.
 - **NVS** (namespace `cbpair`): `dev_priv` (device X25519 private key), `peer_pub` (paired
-  app's public key), `counter` (replay-counter reservation).
+  app's public key), `counter` (replay-counter reservation). Namespace `cbota`: `secver`,
+  the lowest security version a firmware update may have.
+- **Flash** ([`partitions.csv`](../firmware/partitions.csv)): NVS, OTA data, and two 3 MB
+  app slots (`ota_0`, `ota_1`). An update goes to the slot that isn't running.
 
 ### Routing rules
 

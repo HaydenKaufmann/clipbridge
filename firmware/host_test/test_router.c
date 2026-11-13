@@ -31,6 +31,9 @@ static struct {
     int name_calls;
     uint8_t get_id[CB_REQ_ID_LEN];
     int get_calls;
+    uint8_t ota_msg[8];
+    size_t ota_len;
+    int ota_calls;
 } f;
 
 static bool fake_mounted(void) { return f.mounted; }
@@ -92,6 +95,14 @@ static bool fake_request(const uint8_t id[CB_REQ_ID_LEN])
     return true;
 }
 
+static int fake_ota(const uint8_t *msg, size_t len)
+{
+    f.ota_calls++;
+    f.ota_len = len;
+    memcpy(f.ota_msg, msg, len < sizeof(f.ota_msg) ? len : sizeof(f.ota_msg));
+    return CB_ATT_ERR_DOWNGRADE; /* whatever the update code says goes back to the app */
+}
+
 static const router_outputs_t out = {
     .usb_mounted = fake_mounted,
     .agent_send = fake_agent,
@@ -101,6 +112,7 @@ static const router_outputs_t out = {
     .hid_mouse = fake_mouse,
     .set_name = fake_set_name,
     .request_clipboard = fake_request,
+    .ota = fake_ota,
 };
 
 void setUp(void)
@@ -342,6 +354,17 @@ static void test_name_is_set_even_without_a_computer(void)
     TEST_ASSERT_EQUAL_INT(0, f.agent_calls + f.type_calls + f.hid_n);
 }
 
+static void test_update_goes_to_ota_even_without_a_computer(void)
+{
+    f.mounted = false;
+    f.agent_present = true;
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_DOWNGRADE, deliver(CB_MIME_OTA, "\x03", 1, NULL));
+    TEST_ASSERT_EQUAL_INT(1, f.ota_calls);
+    TEST_ASSERT_EQUAL_size_t(1, f.ota_len);
+    TEST_ASSERT_EQUAL_HEX8(CB_OTA_FINISH, f.ota_msg[0]);
+    TEST_ASSERT_EQUAL_INT(0, f.agent_calls + f.type_calls + f.hid_n);
+}
+
 static void test_name_accepts_utf8_up_to_the_limit(void)
 {
     /* "Café ☕" is 9 bytes; 20 ASCII bytes is the most allowed. */
@@ -421,6 +444,7 @@ int main(void)
     RUN_TEST(test_unknown_op_stops_processing);
     RUN_TEST(test_dropped_events_are_reported_but_rest_still_run);
     RUN_TEST(test_name_is_set_even_without_a_computer);
+    RUN_TEST(test_update_goes_to_ota_even_without_a_computer);
     RUN_TEST(test_name_accepts_utf8_up_to_the_limit);
     RUN_TEST(test_bad_names_are_rejected);
     RUN_TEST(test_get_asks_the_agent_with_the_request_id);

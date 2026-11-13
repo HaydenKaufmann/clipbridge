@@ -24,6 +24,13 @@ typedef struct {
     char reply_content[64];
     uint8_t reply_message[256];
     size_t reply_message_len;
+    uint8_t ota_priv[32], ota_pub[65];
+    uint8_t ota_image[128];
+    size_t ota_image_len;
+    uint8_t ota_file[512]; /* header || image, as tools/ota_sign.py writes it */
+    size_t ota_file_len;
+    uint32_t ota_security_version;
+    char ota_version[33];
 } vectors_t;
 
 /* Loads tools/test_vectors.json once; fails the current test if it can't. */

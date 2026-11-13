@@ -1,7 +1,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_app_desc.h"
 #include "esp_heap_caps.h"
+#include "esp_ota_ops.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -13,6 +15,7 @@
 #include "agent_link.h"
 #include "ble_clipboard.h"
 #include "cb_crypto.h"
+#include "ota.h"
 #include "pairing.h"
 #include "router.h"
 #include "transfer.h"
@@ -45,6 +48,10 @@ static cb_error_t status_error_for(int att_err)
     case CB_ATT_ERR_TOO_LONG_TO_TYPE: return CB_ERR_TOO_LONG_TO_TYPE;
     case CB_ATT_ERR_TOO_LARGE:
     case CB_ATT_ERR_TRANSFER_FAILED: return CB_ERR_TRANSFER_FAILED;
+    case CB_ATT_ERR_BAD_SIGNATURE:
+    case CB_ATT_ERR_DOWNGRADE:
+    case CB_ATT_ERR_UPDATE_SEQUENCE:
+    case CB_ATT_ERR_FLASH: return CB_ERR_UPDATE_FAILED;
     default: return CB_ERR_AUTH_FAILED;
     }
 }
@@ -92,6 +99,7 @@ static const router_outputs_t s_router_out = {
     .hid_mouse = usb_hid_mouse,
     .set_name = store_name,
     .request_clipboard = agent_link_request_clip,
+    .ota = ota_handle,
 };
 
 /* ---------- Computer -> phone: the agent's clipboard, encrypted to the app ---------- */
@@ -191,7 +199,7 @@ static int deliver_message(uint8_t *msg, size_t len)
         return rc;
     }
     if (strcmp(r.mime, CB_MIME_INPUT) != 0 && strcmp(r.mime, CB_MIME_NAME) != 0 &&
-        strcmp(r.mime, CB_MIME_GET) != 0) {
+        strcmp(r.mime, CB_MIME_GET) != 0 && strcmp(r.mime, CB_MIME_OTA) != 0) {
         ESP_LOGI(TAG, "%s %s, %u bytes", r.via_agent ? "sent to agent:" : "typing", r.mime,
                  (unsigned)r.data_len);
     }
@@ -269,9 +277,10 @@ static void on_console_open(void)
         pairing_get_status(ps);
     }
     ESP_LOGI(TAG,
-             "%s: crypto self-test %s, USB %s, agent %s, pairing state %d, "
+             "%s: firmware %s (%s), crypto self-test %s, USB %s, agent %s, pairing state %d, "
              "app %02x%02x%02x%02x, counter %llu, PSRAM free %u KB",
-             ble_clipboard_name(), s_crypto_ok ? "passed" : "FAILED",
+             ble_clipboard_name(), esp_app_get_description()->version,
+             esp_ota_get_running_partition()->label, s_crypto_ok ? "passed" : "FAILED",
              usb_keyboard_mounted() ? "attached" : "detached",
              agent_link_present() ? "present" : "absent", ps[0], ps[1], ps[2], ps[3], ps[4],
              s_crypto_ok ? (unsigned long long)pairing_counter() : 0ULL,
@@ -298,6 +307,7 @@ void app_main(void)
     s_crypto_ok = cbc_selftest();
     if (!s_crypto_ok) {
         ESP_LOGE(TAG, "crypto self-test failed; BLE disabled");
+        ota_confirm_boot(false, NULL); /* a freshly updated image rolls back */
         return;
     }
 
@@ -318,6 +328,7 @@ void app_main(void)
         .deliver = deliver_message,
     };
     transfer_init(&transfer_cb);
+    ota_init(ble_clipboard_notify_control);
 
     char name[CB_NAME_MAX + 1];
     load_name(name);
@@ -331,4 +342,7 @@ void app_main(void)
         .on_disconnect = on_disconnect,
     };
     ble_clipboard_init(&ble_cb);
+
+    /* Keeps a just-updated image only if it got this far and BLE came up. */
+    ota_confirm_boot(true, ble_clipboard_ready);
 }

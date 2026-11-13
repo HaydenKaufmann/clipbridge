@@ -24,7 +24,7 @@ jobs:
         run: |
           out=clipbridge-firmware-${GITHUB_REF_NAME}
           mkdir -p "$out/bootloader" "$out/partition_table"
-          cp firmware/build/clipbridge.bin firmware/build/flash_args "$out/"
+          cp firmware/build/clipbridge.bin firmware/build/flash_args firmware/build/ota_data_initial.bin "$out/"
           cp firmware/build/bootloader/bootloader.bin "$out/bootloader/"
           cp firmware/build/partition_table/partition-table.bin "$out/partition_table/"
           cat > "$out/FLASHING.txt" <<'EOF'
@@ -37,10 +37,31 @@ jobs:
           Run the command from this folder. See docs/getting-started.md.
           EOF
           zip -r "$out.zip" "$out"
+      # Signs the app image so the iPhone app can install it over Bluetooth
+      # (docs/security.md#firmware-updates). Needs the repository secret OTA_SIGNING_KEY:
+      # the contents of the PEM made by `tools/ota_sign.py keygen`. Without it the release
+      # still has the USB zip, but no .cbfw for the app.
+      - name: Sign for over-the-air updates
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+        run: |
+          if [ -z "$OTA_SIGNING_KEY" ]; then
+            echo "::warning::OTA_SIGNING_KEY isn't set; this release has no signed .cbfw"
+            exit 0
+          fi
+          pip install cryptography
+          key="$RUNNER_TEMP/ota-signing-key.pem"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$OTA_SIGNING_KEY" > "$key")
+          out="clipbridge-${GITHUB_REF_NAME}.cbfw"
+          python3 tools/ota_sign.py --key "$key" sign firmware/build/clipbridge.bin -o "$out"
+          python3 tools/ota_sign.py verify "$out"
       - uses: actions/upload-artifact@v7
         with:
           name: firmware
-          path: clipbridge-firmware-*.zip
+          path: |
+            clipbridge-firmware-*.zip
+            clipbridge-*.cbfw
 
   agent:
     strategy:
@@ -89,4 +110,5 @@ jobs:
           generate_release_notes: true
           files: |
             clipbridge-firmware-*.zip
+            clipbridge-*.cbfw
             clipbridge-agent-*

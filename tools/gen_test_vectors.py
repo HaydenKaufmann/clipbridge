@@ -12,7 +12,10 @@ import struct
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+import ota_sign
 
 COMMIT_LABEL = b"ClipBridge commit v1"
 CODE_LABEL = b"ClipBridge pair v1"
@@ -71,6 +74,11 @@ def main():
     reply_counter = 3
     reply_request_id = bytes(range(0xC0, 0xC8))
     reply_content = b"from the computer"
+    # Firmware update: a test-only P-256 key (never the real one) and a tiny "image".
+    ota_priv = int.from_bytes(hashlib.sha256(b"ClipBridge OTA test key").digest(), "big")
+    ota_image = bytes((i * 7) & 0xFF for i in range(100))
+    ota_security_version = 3
+    ota_version = "v1.2.3-test"
 
     dev_priv = X25519PrivateKey.from_private_bytes(dev_priv_raw)
     app_priv = X25519PrivateKey.from_private_bytes(app_priv_raw)
@@ -80,6 +88,12 @@ def main():
     key_app, _ = session_key(app_priv, dev_pub, dev_pub, app_pub, nd, na)
     assert key_dev == key_app
     assert session_key(dev_priv, app_pub, dev_pub, app_pub, nd, bytes(16))[0] != key_dev
+
+    ota_key = ec.derive_private_key(ota_priv, ec.SECP256R1())
+    ota_manifest = ota_sign.build_manifest(ota_image, ota_security_version, ota_version)
+    ota_file = ota_manifest + ota_sign.sign_manifest(ota_key, ota_manifest) + ota_image
+    ota_pub = ota_sign.public_bytes(ota_key.public_key())
+    assert ota_sign.verify_file(ota_file, ota_pub)["version"] == ota_version
 
     v = {
         "dev_priv": dev_priv_raw.hex(),
@@ -105,6 +119,12 @@ def main():
             key_dev, reply_counter, reply_request_id + encode_payload(mime, reply_content),
             NONCE_PREFIX_DEV_TO_APP,
         ).hex(),
+        "ota_priv": ota_priv.to_bytes(32, "big").hex(),
+        "ota_pub": ota_pub.hex(),
+        "ota_image": ota_image.hex(),
+        "ota_security_version": ota_security_version,
+        "ota_version": ota_version,
+        "ota_file": ota_file.hex(),
     }
     print(json.dumps(v, indent=2))
 

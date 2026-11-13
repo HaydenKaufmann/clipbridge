@@ -57,7 +57,7 @@ const vectors_t *vectors(void)
 
     FILE *f = fopen(VECTORS_PATH, "rb");
     TEST_ASSERT_NOT_NULL_MESSAGE(f, "can't open " VECTORS_PATH);
-    static char json[8192];
+    static char json[16384];
     size_t n = fread(json, 1, sizeof(json) - 1, f);
     fclose(f);
     json[n] = '\0';
@@ -78,6 +78,13 @@ const vectors_t *vectors(void)
     v.message_len = HEX(message);
     HEX(reply_request_id);
     v.reply_message_len = HEX(reply_message);
+    HEX(ota_priv);
+    HEX(ota_pub);
+    v.ota_image_len = HEX(ota_image);
+    v.ota_file_len = HEX(ota_file);
+    v.ota_security_version =
+        (uint32_t)strtoul(field(json, "ota_security_version", buf, sizeof(buf)), NULL, 10);
+    field(json, "ota_version", v.ota_version, sizeof(v.ota_version));
     v.reply_counter = strtoull(field(json, "reply_counter", buf, sizeof(buf)), NULL, 10);
     field(json, "reply_content", v.reply_content, sizeof(v.reply_content));
 #undef HEX

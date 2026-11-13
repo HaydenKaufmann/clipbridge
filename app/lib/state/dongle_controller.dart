@@ -11,6 +11,8 @@ import '../ble/clipbridge_uuids.dart';
 import '../ble/known_dongle.dart';
 import '../crypto/clipbridge_crypto.dart';
 import '../crypto/key_store.dart';
+import '../firmware/firmware_image.dart';
+import '../firmware/firmware_updater.dart';
 import '../pairing/pairing_session.dart';
 
 final keyStoreProvider = Provider<KeyStore>((ref) => KeyStore());
@@ -531,6 +533,78 @@ class DongleController extends Notifier<DongleState> {
     final cb = state.device;
     if (cb == null || !state.paired) return;
     await cb.sendInput(ops);
+  }
+
+  // ---------- Firmware update ----------
+
+  /// How long to wait for the dongle to come back after the link drops mid-update.
+  static const _updateReconnectWait = Duration(seconds: 30);
+  static const _updateAttempts = 4;
+  static const _updateRefusals = {
+    ClipBridgeWriteException.badSignature,
+    ClipBridgeWriteException.downgrade,
+    ClipBridgeWriteException.tooLarge,
+    ClipBridgeWriteException.flashFailed,
+    ClipBridgeWriteException.badFormat,
+    ClipBridgeWriteException.notPaired,
+    ClipBridgeWriteException.authFailed,
+  };
+
+  FirmwareUpdater? _updater;
+
+  /// Sends signed firmware to the connected dongle, which checks the signature,
+  /// installs it and restarts. If the connection drops, waits for the automatic
+  /// reconnect and resumes where the dongle stopped. [onProgress] gets 0..1.
+  Future<void> updateFirmware(FirmwareImage fw, {void Function(double)? onProgress}) async {
+    final watch = Stopwatch()..start();
+    _log('Updating firmware to ${fw.version} (${(fw.length / 1024).round()} KB)');
+    for (var attempt = 1; ; attempt++) {
+      final cb = state.device;
+      if (cb == null || !state.paired) throw StateError('Not connected to a paired dongle.');
+      final updater = _updater = FirmwareUpdater(cb.sendOta);
+      try {
+        await updater.run(fw, onProgress: (n) => onProgress?.call(n / fw.length));
+        break;
+      } on FirmwareUpdateCancelled {
+        _log('Firmware update cancelled');
+        rethrow;
+      } on ClipBridgeWriteException catch (e) {
+        // The dongle refused it: retrying won't help.
+        if (_updateRefusals.contains(e.code) || attempt >= _updateAttempts) {
+          _log('Firmware update failed: $e');
+          rethrow;
+        }
+        _log('Firmware update interrupted; resuming');
+      } catch (e) {
+        if (attempt >= _updateAttempts) {
+          _log('Firmware update failed: $e');
+          rethrow;
+        }
+        _log('Lost the dongle mid-update; waiting to resume');
+      } finally {
+        if (_updater == updater) _updater = null;
+      }
+      if (!await _waitForSession(cb)) {
+        throw ClipBridgeWriteException.code(ClipBridgeWriteException.transferFailed);
+      }
+    }
+    _log(
+      'Firmware ${fw.version} installed in ${(watch.elapsedMilliseconds / 1000).round()} s; '
+      'the dongle is restarting',
+    );
+  }
+
+  /// Stops an update in progress and has the dongle discard the partial image.
+  Future<void> cancelFirmwareUpdate() async => _updater?.cancel();
+
+  /// Waits for the reconnect loop to restore a paired session after [old] dropped.
+  Future<bool> _waitForSession(ClipBridgeDevice old) async {
+    final deadline = DateTime.now().add(_updateReconnectWait);
+    while (DateTime.now().isBefore(deadline) && ref.mounted) {
+      if (state.canSend && (state.device != old || old.hasSession)) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return false;
   }
 
   Future<void> ping() async {
