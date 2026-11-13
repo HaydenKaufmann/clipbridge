@@ -10,6 +10,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import '../crypto/clipbridge_crypto.dart';
 import 'clipboard_reply.dart';
 import 'clipbridge_uuids.dart';
+import 'dongle_version.dart';
 
 /// Decoded value of the Device Status characteristic (0x0003).
 class DeviceStatus {
@@ -160,6 +161,9 @@ class ClipBridgeDevice {
   /// Clipboard Read; null on firmware from before computer → phone.
   BluetoothCharacteristic? _clipboardRead;
 
+  /// Version; null on firmware from before protocol 2.
+  BluetoothCharacteristic? _version;
+
   SecretKey? _sessionKey;
   Uint8List? _sessionPairingId;
   int _nextCounter = 1;
@@ -202,6 +206,7 @@ class ClipBridgeDevice {
     cb._clipboardRead = clip.characteristics
         .where((c) => c.uuid == ClipBridgeUuids.clipboardRead)
         .firstOrNull;
+    cb._version = clip.characteristics.where((c) => c.uuid == ClipBridgeUuids.version).firstOrNull;
 
     final crypto = svc(ClipBridgeUuids.cryptoService);
     cb._keyExchange = chr(crypto, ClipBridgeUuids.keyExchange);
@@ -225,6 +230,12 @@ class ClipBridgeDevice {
   Stream<DeviceStatus> get statusUpdates => _status.onValueReceived.map(DeviceStatus.fromBytes);
 
   Future<DeviceStatus> readStatus() async => DeviceStatus.fromBytes(await _status.read());
+
+  /// What the dongle speaks; [DongleVersion.legacy] if its firmware doesn't say.
+  Future<DongleVersion> readVersion() async {
+    final c = _version;
+    return c == null ? DongleVersion.legacy : DongleVersion.fromBytes(await c.read());
+  }
 
   Stream<PairingStatus> get pairingUpdates =>
       _pairingStatus.onValueReceived.map(PairingStatus.fromBytes);

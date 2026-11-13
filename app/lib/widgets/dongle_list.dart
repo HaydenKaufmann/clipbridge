@@ -4,12 +4,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ble/dongle_version.dart';
 import '../ble/known_dongle.dart';
 import '../state/dongle_controller.dart';
 import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
 import 'cb_widgets.dart';
 import 'pairing_flow.dart';
+import 'version_mismatch.dart';
 
 /// Short "seen …" text for a dongle that isn't connected.
 String lastSeen(DateTime? t) {
@@ -81,29 +83,58 @@ class _DongleListState extends ConsumerState<DongleList> {
         if (!knownIds.contains(d.id) && d.id != connectedId) d,
     ];
 
+    // Adds the firmware version, when known, to a row's label.
+    String withFirmware(String label, String? fw) => fw == null ? label : '$label · $fw';
+
+    (String, Color, String?)? mismatch() => switch (s.mismatch) {
+      VersionCheck.updateDongle => ('UPDATE FIRMWARE', scheme.tertiary, 'why ›'),
+      VersionCheck.updateApp => ('UPDATE THE APP', scheme.tertiary, 'why ›'),
+      _ => null,
+    };
+
     (String, Color, String?) known(KnownDongle d) {
       if (d.id == connectedId) {
         if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.outline, null);
-        if (s.paired) return ('IN USE', scheme.primary, 'open ›');
-        return ('CONNECTED · NOT PAIRED', scheme.tertiary, 'pair ›');
+        if (mismatch() case (final label, final tone, final action)) {
+          return (withFirmware(label, s.version?.firmwareLabel), tone, action);
+        }
+        final fw = s.version?.firmware ?? d.firmware;
+        if (s.paired) return (withFirmware('IN USE', fw), scheme.primary, 'open ›');
+        return (withFirmware('CONNECTED · NOT PAIRED', fw), scheme.tertiary, 'pair ›');
       }
       if (d.id == s.targetId) return ('LOOKING…', scheme.outline, null);
-      if (inRange.contains(d.id)) return ('in range', scheme.onSurfaceVariant, 'use ›');
-      return (lastSeen(d.lastConnected), scheme.onSurfaceVariant, 'use ›');
+      if (inRange.contains(d.id)) {
+        return (withFirmware('in range', d.firmware), scheme.onSurfaceVariant, 'use ›');
+      }
+      return (
+        withFirmware(lastSeen(d.lastConnected), d.firmware),
+        scheme.onSurfaceVariant,
+        'use ›',
+      );
     }
 
     (String, Color, String?) stranger(NearbyDongle d) {
       if (d.id == connectedId) {
-        return s.checkingPairing
-            ? ('CHECKING PAIRING…', scheme.outline, null)
-            : ('CONNECTED · NOT PAIRED', scheme.tertiary, 'pair ›');
+        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.outline, null);
+        if (mismatch() case (final label, final tone, final action)) {
+          return (withFirmware(label, s.version?.firmwareLabel), tone, action);
+        }
+        return (
+          withFirmware('CONNECTED · NOT PAIRED', s.version?.firmware),
+          scheme.tertiary,
+          'pair ›',
+        );
       }
       if (d.id == s.targetId) return ('CONNECTING…', scheme.outline, null);
       return (d.rssi > -60 ? 'close by' : 'in range', scheme.onSurfaceVariant, 'pair ›');
     }
 
     void tap(String id, String name) {
-      if (id == connectedId && s.paired) {
+      if (id == connectedId && s.mismatch != null) {
+        unawaited(
+          showVersionMismatch(context, check: s.mismatch!, version: s.version!, dongleName: name),
+        );
+      } else if (id == connectedId && s.paired) {
         ref.read(shellOpenProvider.notifier).open();
       } else {
         unawaited(useDongle(context, ref, id, name));
@@ -447,7 +478,14 @@ Future<void> useDongle(BuildContext context, WidgetRef ref, String id, String na
     if (previous != null) await dongle.switchTo(previous);
     return;
   }
-  if (ref.read(dongleProvider).paired) return;
+  final s = ref.read(dongleProvider);
+  if ((s.mismatch, s.version) case (final check?, final version?)) {
+    // Pairing would only fail: say what needs updating instead.
+    await showVersionMismatch(context, check: check, version: version, dongleName: name);
+    if (isNew && previous != null) await dongle.switchTo(previous);
+    return;
+  }
+  if (s.paired) return;
   final ok = await runPairingFlow(context, ref);
   if (!ok && isNew && previous != null) await dongle.switchTo(previous);
 }

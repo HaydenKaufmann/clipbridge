@@ -4,7 +4,7 @@ Byte-level reference for everything on the wire: phone ↔ dongle over BLE, and 
 over USB serial. For the why, see [architecture.md](architecture.md) and
 [security.md](security.md).
 
-- [GATT](#gatt) · [ATT application errors](#att-application-errors)
+- [GATT](#gatt) · [Versions](#versions) · [ATT application errors](#att-application-errors)
 - [Pairing](#pairing) · [Session key](#session-key)
 - [Encrypted message](#encrypted-message) · [Chunked transfers](#chunked-transfers)
 - [Remote control](#remote-control-trackpad-and-keyboard) · [Dongle name](#dongle-name) · [Computer → phone](#computer--phone) · [Routing](#routing)
@@ -21,6 +21,7 @@ All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
 | Transfer Control | `0x0002` | write, notify | chunked transfers (below); `[0x05]` ping → `[0xAC 0x05]` |
 | Device Status | `0x0003` | read, notify | `[version=1][usb 0/1][mode 0=typing, 1=agent clipboard][error]` |
 | Clipboard Read | `0x0004` | notify | the computer's clipboard, on request ([below](#computer--phone)) |
+| Version | `0x0005` | read | `[protocol][min app protocol][fw len][fw version…]` ([below](#versions)) |
 | **Crypto Service** | `0x1001` | | |
 | Key Exchange | `0x0010` | read, write | pairing messages (below) |
 | Session Nonce | `0x0011` | read, notify | last accepted counter, u64 big-endian |
@@ -32,6 +33,36 @@ The fingerprint is `SHA-256(paired app public key)[0:8]` and the pairing id is
 zeros when unpaired. While a new pairing is in progress both still describe the old one. The
 pairing id changes every time, even when the same phone pairs again, so the app waits for
 *its* id after the BOOT press instead of mistaking the old pairing for the new one.
+
+### Versions
+
+The app reads Version right after connecting, before it checks or starts a pairing. It
+needs no pairing, so a mismatch shows up before anything else can fail.
+
+| Byte | Field | |
+|---|---|---|
+| 0 | protocol | what this firmware speaks |
+| 1 | min app protocol | the oldest app protocol it still understands |
+| 2 | fw len | length of the next field, 0–31 |
+| 3… | fw version | UTF-8, from `esp_app_get_description()` (`git describe`, e.g. `v0.3.0-2-gabc1234`); cut at 31 bytes without splitting a character |
+
+Fields are only ever appended, so readers ignore bytes past the ones they know. Firmware
+without this characteristic counts as protocol 1.
+
+| Protocol | Change |
+|---|---|
+| 1 | session key from the two public keys only |
+| 2 | per-pairing session keys (`ClipBridge session v2`, [below](#session-key)) |
+
+The app has its own protocol number and the oldest dongle protocol it supports, and
+decides:
+
+- dongle protocol < the app's minimum → **Update the dongle firmware**
+- app protocol < the dongle's min app protocol → **Update the app**
+- otherwise carry on and check the pairing.
+
+Bump the protocol for any change an older peer can't handle, and the minimum on either
+side when it drops support for older peers.
 
 ### ATT application errors
 

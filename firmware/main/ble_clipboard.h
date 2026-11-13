@@ -17,6 +17,7 @@
  *   0x0002  Transfer Control  (write / notify) - opcodes, acks
  *   0x0003  Device Status     (read / notify)  - USB state, mode, error
  *   0x0004  Clipboard Read    (notify)         - the computer's clipboard, on request
+ *   0x0005  Version           (read)           - protocol versions + firmware version
  *
  *   0x1001  Crypto Service
  *   0x0010  Key Exchange      (read / write)   - pairing messages
