@@ -10,6 +10,7 @@ what protects them, against whom, and where the protection ends.
 - [Messages and replay protection](#messages-and-replay-protection)
 - [Threat model](#threat-model)
 - [The desktop agent](#the-desktop-agent)
+- [Firmware updates](#firmware-updates)
 - [Physical access to the dongle](#physical-access-to-the-dongle)
 - [Hardening ideas](#hardening-ideas)
 
@@ -22,6 +23,7 @@ what protects them, against whom, and where the protection ends.
 | Man-in-the-middle during pairing | No, unless you confirm mismatched codes (1-in-10⁶ chance they match by luck) | Same |
 | Someone replaying recorded BLE traffic | No | No |
 | Malware on the computer | Yes, whatever reaches that computer (as with any clipboard) | It already can |
+| Someone with your unlocked, paired phone, trying to install their own firmware over Bluetooth | — | No: the dongle only installs images signed with the release key |
 | Someone who steals the dongle | Only traffic they recorded earlier (its keys aren't encrypted at rest) | No more than plugging in any keyboard |
 | Someone with a copy of the app's files (a backup, a stolen locked phone) | No: history is encrypted, and its key never leaves the phone's Keychain | No |
 | Someone with your unlocked phone | History and the library, except categories marked sensitive (those need Face ID or the passcode) | Yes, while in range |
@@ -145,13 +147,65 @@ What this means:
   worst it can do is receive content that would otherwise have been typed — which a
   keylogger on that computer could capture anyway.
 
+## Firmware updates
+
+The app can update the dongle's firmware over Bluetooth
+([protocol.md](protocol.md#firmware-update)). An update arrives over the encrypted session,
+so only the paired phone can send one, but that alone would make a compromised phone (or
+app) able to replace the firmware of a USB keyboard. So the dongle also checks a signature.
+
+| Check | Where | Stops |
+|---|---|---|
+| ECDSA P-256 / SHA-256 signature over the manifest, against the public key compiled into the running firmware ([`ota_key.c`](../firmware/main/ota_key.c)) | BEGIN, before anything is written to flash | images not made by whoever holds the release key |
+| The image's SHA-256 equals the signed one | FINISH, before the image is made bootable | swapped or corrupted blocks |
+| ESP-IDF's own image checks (`esp_ota_end`) | FINISH | images for another chip, truncated images |
+| Security version ≥ the one stored in NVS (and the running firmware's own) | BEGIN | going back to a signed release with a known hole |
+| Self-check on first boot, with app rollback (`CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE`) | boot | a signed image that doesn't start: the dongle goes back to the previous one |
+
+The signature covers the manifest, and the manifest holds the image's SHA-256, its length
+and its security version, so none of them can be changed without the key.
+
+### The signing key
+
+- It's a P-256 key separate from anything else: not the Bluetooth pairing keys, and not a
+  Secure Boot key (Secure Boot isn't enabled; see below).
+- `tools/ota_sign.py keygen` creates it at `~/.clipbridge/ota-signing-key.pem` (mode 0600)
+  and writes the public half into `firmware/main/ota_key.c`. The script refuses to read or
+  write a private key inside the repository, and refuses to sign with a key that doesn't
+  match `ota_key.c` (dongles would reject the result anyway).
+- **Back it up** somewhere offline (a password manager's secure note works). Lose it and
+  dongles only accept updates signed with a new key after one more USB flash with that
+  key's `ota_key.c`.
+- For releases, it's stored as the GitHub Actions secret `OTA_SIGNING_KEY` (the PEM's
+  contents), which `.github/workflows/release.yml` writes to a temporary file only for the
+  signing step. Anyone who can push a `v*` tag or change the workflow can get a release
+  signed, so keep tag pushes and workflow changes to people you'd trust with the key.
+- **Changing the key** (e.g. if it leaks): generate a new one (`keygen` after moving the
+  old file away; that rewrites `ota_key.c`), bump `CB_SECURITY_VERSION` in
+  `firmware/main/ota_core.h`, build, and sign that one release with the **old** key, since
+  that's the one the dongles still check against:
+  `tools/ota_sign.py --key <old key> sign --rotating-key …`. Dongles that install it trust
+  only the new key from then on. A leaked old key could still sign a lower or equal
+  security version, which the bump makes them refuse. Dongles that never install it keep
+  trusting the old key.
+
+### Security version
+
+`CB_SECURITY_VERSION` (in [`ota_core.h`](../firmware/main/ota_core.h)) goes into each
+signed manifest. Bump it in any release that fixes a security bug. After a new image passes
+its boot self-check, the dongle stores its security version in NVS and refuses lower ones.
+The same version is accepted, so reinstalling or releasing without a security fix still
+works. It's stored in NVS, not eFuses: it stops downgrades over Bluetooth, but someone with
+the dongle in hand can erase the flash anyway (below).
+
 ## Physical access to the dongle
 
 Flash encryption, NVS encryption and secure boot are **not enabled**. Someone holding the
 dongle can:
 
 - read its flash (including the dongle's private key and the paired app's public key) over USB;
-- flash their own firmware.
+- flash their own firmware over USB. The update signature only guards updates over
+  Bluetooth; USB flashing with `esptool` doesn't go through the running firmware at all.
 
 The session key comes from the dongle's private key, the app's public key and the pairing
 nonces, and all of them are in that flash. So anyone who extracts the dongle's key can decrypt **any traffic from that

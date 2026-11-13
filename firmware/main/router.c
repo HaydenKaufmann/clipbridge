@@ -86,6 +86,9 @@ static int route(const router_outputs_t *out, const char *mime, const uint8_t *d
     if (strcmp(mime, CB_MIME_NAME) == 0) {
         return set_name(out, data, len);
     }
+    if (strcmp(mime, CB_MIME_OTA) == 0) {
+        return out->ota(data, len);
+    }
     if (!out->usb_mounted()) {
         return CB_ATT_ERR_USB_NOT_CONNECTED;
     }

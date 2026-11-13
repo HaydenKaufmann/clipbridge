@@ -37,6 +37,7 @@ static const ble_uuid128_t s_pair_uuid = CB_UUID(0x0012);
 static uint8_t s_own_addr_type;
 static char s_name[CB_NAME_MAX + 1] = "ClipBridge";
 static bool s_gap_ready;
+static volatile bool s_advertised; /* advertising has started at least once */
 static uint16_t s_conn_handle = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t s_control_val_handle;
 static uint16_t s_status_val_handle;
@@ -439,6 +440,7 @@ static void start_advertising(void)
         ESP_LOGE(TAG, "adv_start rc=%d", rc);
         return;
     }
+    s_advertised = true;
     ESP_LOGI(TAG, "advertising as \"%s\"", name);
 }
 
@@ -456,6 +458,8 @@ void ble_clipboard_set_name(const char *name)
 }
 
 const char *ble_clipboard_name(void) { return s_name; }
+
+bool ble_clipboard_ready(void) { return s_advertised; }
 
 static void on_sync(void)
 {

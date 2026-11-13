@@ -45,9 +45,16 @@ void main() {
   });
 
   group('compatibility', () {
-    test('this app speaks protocol 2 and needs a dongle on 2 or later', () {
-      expect(DongleVersion.appProtocol, 2);
+    test('this app speaks protocol 3 and needs a dongle on 2 or later', () {
+      expect(DongleVersion.appProtocol, 3);
       expect(DongleVersion.minDongleProtocol, 2);
+    });
+
+    test('only protocol 3 dongles take firmware updates from the app', () {
+      expect(const DongleVersion(protocol: 2, minAppProtocol: 2).canUpdateOverBle, isFalse);
+      expect(const DongleVersion(protocol: 2, minAppProtocol: 2).check, VersionCheck.ok);
+      expect(const DongleVersion(protocol: 3, minAppProtocol: 2).canUpdateOverBle, isTrue);
+      expect(DongleVersion.legacy.canUpdateOverBle, isFalse);
     });
 
     test('matching versions are fine', () {
@@ -68,7 +75,7 @@ void main() {
     });
 
     test('a dongle that needs a newer app says so', () {
-      expect(DongleVersion.fromBytes(_encode(4, 3, 'v3.0.0')).check, VersionCheck.updateApp);
+      expect(DongleVersion.fromBytes(_encode(5, 4, 'v4.0.0')).check, VersionCheck.updateApp);
     });
 
     test('an old dongle is reported before anything else', () {

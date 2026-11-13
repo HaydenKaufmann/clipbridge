@@ -15,7 +15,11 @@
 #define CB_ATT_ERR_TOO_LONG_TO_TYPE  0x89
 #define CB_ATT_ERR_TOO_LARGE         0x8A
 #define CB_ATT_ERR_TRANSFER_FAILED   0x8B /* missing/out-of-order chunks or unknown transfer */
-#define CB_ATT_ERR_CLIP_EMPTY 0x8C /* computer clipboard empty, or nothing the app can take */
+#define CB_ATT_ERR_CLIP_EMPTY      0x8C /* computer clipboard empty, or nothing the app can take */
+#define CB_ATT_ERR_BAD_SIGNATURE   0x8D /* firmware update not signed with the right key */
+#define CB_ATT_ERR_DOWNGRADE       0x8E /* firmware update below the stored security version */
+#define CB_ATT_ERR_UPDATE_SEQUENCE 0x8F /* no update in progress, or a block at the wrong offset */
+#define CB_ATT_ERR_FLASH           0x90 /* writing the update to flash failed */
 
 /* Pairing Status characteristic: [state][fingerprint 8][pairing id 8] */
 typedef enum {
@@ -53,14 +57,16 @@ typedef enum {
  *   notify [0x81][id u16][status]     START result (0 or CB_ATT_ERR_*)
  *   notify [0x82][id u16][received u32]  progress
  *   notify [0x83][id u16][status]     END result
+ *   notify [0x84][status][next u32]   firmware update reply (see CB_MIME_OTA)
  */
-#define CB_CTRL_START    0x01
-#define CB_CTRL_END      0x03
-#define CB_CTRL_CANCEL   0x04
-#define CB_CTRL_PING     0x05
-#define CB_CTRL_STARTED  0x81
-#define CB_CTRL_PROGRESS 0x82
-#define CB_CTRL_RESULT   0x83
+#define CB_CTRL_START      0x01
+#define CB_CTRL_END        0x03
+#define CB_CTRL_CANCEL     0x04
+#define CB_CTRL_PING       0x05
+#define CB_CTRL_STARTED    0x81
+#define CB_CTRL_PROGRESS   0x82
+#define CB_CTRL_RESULT     0x83
+#define CB_CTRL_OTA_STATUS 0x84
 
 /* Payload inside the encryption: [mime length][mime][data] */
 #define CB_MIME_MAX 63
@@ -106,6 +112,20 @@ typedef enum {
 #define CB_READ_HEADER_LEN 5
 
 /*
+ * Firmware update: payload of content type CB_MIME_OTA is one op (ota_core.h).
+ * Each is answered with a Transfer Control notification [0x84][status][next offset u32].
+ *   [0x01][manifest 80][signature 64]  BEGIN, or resume the same image where it stopped
+ *   [0x02][offset u32][bytes]          DATA, in order
+ *   [0x03]                             FINISH: check the hash, boot the new image
+ *   [0x04]                             ABORT
+ */
+#define CB_MIME_OTA   "x-cb/ota"
+#define CB_OTA_BEGIN  0x01
+#define CB_OTA_DATA   0x02
+#define CB_OTA_FINISH 0x03
+#define CB_OTA_ABORT  0x04
+
+/*
  * Version (0x0005, read, needs no pairing): [protocol][min app protocol][fw len][fw utf8].
  * Later fields are only ever appended, so readers ignore extra bytes. Firmware without
  * this characteristic counts as protocol 1. Bump CB_PROTOCOL_VERSION for any change
@@ -113,8 +133,9 @@ typedef enum {
  * understanding older apps.
  *   1  session key from the two public keys only
  *   2  per-pairing session keys ("ClipBridge session v2")
+ *   3  firmware updates over BLE (x-cb/ota)
  */
-#define CB_PROTOCOL_VERSION   2
+#define CB_PROTOCOL_VERSION   3
 #define CB_MIN_APP_PROTOCOL   2
 #define CB_FW_VERSION_MAX     31 /* esp_app_desc_t.version holds 31 chars + NUL */
 #define CB_VERSION_HEADER_LEN 3

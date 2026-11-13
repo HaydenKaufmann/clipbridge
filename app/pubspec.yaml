@@ -86,6 +86,8 @@ flutter:
   assets:
     - assets/fonts/OFL-Silkscreen.txt
     - assets/fonts/OFL-JetBrainsMono.txt
+    # Signed dongle firmware (.cbfw) offered by "update firmware"; see the README there.
+    - assets/firmware/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -5,6 +5,7 @@ import '../ble/clipbridge_device.dart';
 import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
 import '../theme/cb_theme.dart';
+import 'firmware_update_screen.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
@@ -118,6 +119,25 @@ class DonglesScreen extends ConsumerWidget {
                         VersionMismatchCard(check: check, version: version, dongleName: s.name)
                       else
                         _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
+                    ],
+                    if (s.paired && s.canUpdateFirmware) ...[
+                      const SizedBox(height: 14),
+                      Tooltip(
+                        message: 'Install new firmware on this dongle over Bluetooth',
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                          onPressed: () => openFirmwareUpdate(context),
+                          icon: const Icon(Icons.system_update_alt, size: 18),
+                          label: const Text('update firmware'),
+                        ),
+                      ),
+                    ] else if (s.paired && s.version != null) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        'To update this dongle from the app, flash it over USB once '
+                        '(firmware/flash.sh). After that, updates come over Bluetooth.',
+                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                      ),
                     ],
                     const SizedBox(height: 18),
                     _RecentActivity(log: s.log),

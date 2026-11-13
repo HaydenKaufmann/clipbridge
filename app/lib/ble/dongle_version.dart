@@ -8,7 +8,11 @@ class DongleVersion {
   /// The protocol this app speaks. Must match CB_PROTOCOL_VERSION in firmware.
   ///   1  session key from the two public keys only
   ///   2  per-pairing session keys ("ClipBridge session v2")
-  static const appProtocol = 2;
+  ///   3  firmware updates over BLE (x-cb/ota)
+  static const appProtocol = 3;
+
+  /// The first dongle protocol that takes firmware updates over Bluetooth.
+  static const otaProtocol = 3;
 
   /// The oldest dongle protocol this app can talk to.
   static const minDongleProtocol = 2;
@@ -41,6 +45,9 @@ class DongleVersion {
     if (appProtocol < minAppProtocol) return VersionCheck.updateApp;
     return VersionCheck.ok;
   }
+
+  /// The dongle can install firmware from the app; older ones need one USB flash first.
+  bool get canUpdateOverBle => protocol >= otaProtocol;
 
   /// For display: the firmware version, or what's known without one.
   String get firmwareLabel => firmware ?? (protocol < 2 ? 'older than v2' : 'unknown');

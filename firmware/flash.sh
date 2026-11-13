@@ -43,6 +43,12 @@ wait_for_port() {  # $1 = USB product id
 }
 
 if [ "${1:-}" != "monitor" ]; then
+    # An sdkconfig from before OTA updates keeps the single-app partition layout, because
+    # sdkconfig.defaults only fills in options sdkconfig doesn't have yet. Start it afresh.
+    if [ -f sdkconfig ] && ! grep -q '^CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y' sdkconfig; then
+        echo "sdkconfig predates OTA updates; moving it to sdkconfig.pre-ota"
+        mv sdkconfig sdkconfig.pre-ota
+    fi
     idf.py -B "$BUILD_DIR" build
 
     port=$(find_port $JTAG_PID)

@@ -47,6 +47,7 @@ typedef enum {
     CB_ERR_NEEDS_AGENT = 6, /* e.g. an image arrived but only typing is available */
     CB_ERR_TOO_LONG_TO_TYPE = 7,
     CB_ERR_TRANSFER_FAILED = 8,
+    CB_ERR_UPDATE_FAILED = 9, /* a firmware update was rejected or couldn't be written */
 } cb_error_t;
 
 typedef struct {
@@ -86,6 +87,9 @@ void ble_clipboard_set_name(const char *name);
 
 /* The name being advertised. */
 const char *ble_clipboard_name(void);
+
+/* True once the BLE host is up and advertising has started (the boot self-check). */
+bool ble_clipboard_ready(void);
 
 /*
  * Notifies an encrypted reply on Clipboard Read, split into parts that fit the MTU

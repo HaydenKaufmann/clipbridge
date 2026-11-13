@@ -95,7 +95,7 @@ cd firmware
 On the console you should see a line like:
 
 ```
-ClipBridge: crypto self-test passed, USB attached, agent absent, pairing state 0, … PSRAM free 8189 KB
+ClipBridge-1A2B: firmware v0.3.0 (ota_0), crypto self-test passed, USB attached, agent absent, pairing state 0, … PSRAM free 8189 KB
 ```
 
 **First connection on macOS.** After the first flash the dongle re-appears as a new USB device
@@ -290,8 +290,23 @@ as text.
 
 ## Updating and resetting
 
-**Update firmware**: `cd firmware && ./flash.sh`. Pairing survives updates (it's in NVS,
+**Update firmware from the app** (dongles on protocol 3 or later; older ones show a note
+asking for one USB flash instead): on the dongle screen, **update firmware**, pick the
+firmware (bundled with the app, the latest GitHub Release, or a `.cbfw` file), then
+**Install**. It takes about a minute; keep the app open and the phone near the dongle. If
+the connection drops, the app picks up where it stopped. The dongle checks that the firmware
+is signed with the ClipBridge release key, restarts into it, and goes back to the old
+firmware by itself if the new one doesn't start properly. Pairing and the dongle's name are
+kept. See [development.md](development.md#firmware-updates) for making signed files.
+
+**Update firmware over USB**: `cd firmware && ./flash.sh`. Pairing survives (it's in NVS,
 which flashing doesn't touch).
+
+> **One more USB flash for dongles from before app updates.** Updating from the app needs a
+> new partition layout (two firmware slots) and a new bootloader, which only a USB flash can
+> install. Run `./flash.sh` once; it notices the old `firmware/sdkconfig` and moves it aside
+> to `sdkconfig.pre-ota` so the new layout applies. Pairing and the name survive, since NVS
+> stays where it was. After that, updates can come from the app.
 
 **Update the app**: rebuild and reinstall as in step 3. Pairing and history survive.
 

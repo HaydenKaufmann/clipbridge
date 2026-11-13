@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../crypto/clipbridge_crypto.dart';
+import '../firmware/firmware_updater.dart';
 import 'clipboard_reply.dart';
 import 'clipbridge_uuids.dart';
 import 'dongle_version.dart';
@@ -42,6 +43,7 @@ class DeviceStatus {
     6: 'needs agent',
     7: 'too long to type',
     8: 'transfer failed',
+    9: 'firmware update failed',
   };
 
   String get errorName => _errorNames[error] ?? 'error $error';
@@ -102,6 +104,10 @@ class ClipBridgeWriteException implements Exception {
   static const tooLarge = 0x8A;
   static const transferFailed = 0x8B;
   static const clipboardEmpty = 0x8C;
+  static const badSignature = 0x8D;
+  static const downgrade = 0x8E;
+  static const updateSequence = 0x8F;
+  static const flashFailed = 0x90;
 
   static const _messages = {
     notPaired: 'The dongle isn\'t paired with this phone.',
@@ -119,6 +125,13 @@ class ClipBridgeWriteException implements Exception {
     tooLarge: 'That\'s too large for the dongle (4 MB max).',
     transferFailed: 'The transfer was interrupted. Try again.',
     clipboardEmpty: 'Your computer\'s clipboard is empty, or holds something other than text.',
+    badSignature:
+        'The dongle refused the firmware: it isn\'t signed with the ClipBridge release key, '
+        'or it was damaged on the way.',
+    downgrade:
+        'The dongle refused the firmware: it\'s older than a security fix already installed.',
+    updateSequence: 'The firmware update got out of step. Start it again.',
+    flashFailed: 'The dongle couldn\'t write the firmware to its flash. Try again.',
   };
 
   /// For codes that arrive in a Transfer Control notification rather than a failed write.
@@ -310,7 +323,32 @@ class ClipBridgeDevice {
     }
   });
 
-  Future<void> _sendPayload(String mime, List<int> data, void Function(double)? onProgress) async {
+  /// One firmware-update op (see [FirmwareUpdater]) and the dongle's reply. Always
+  /// a chunked transfer, so the dongle handles it on its worker task rather than
+  /// the BLE host task. Update errors come back as a reply, not an exception.
+  Future<OtaReply> sendOta(Uint8List op) => _serial(() async {
+    OtaReply? reply;
+    final sub = _control.onValueReceived.listen((v) => reply = OtaReply.tryParse(v) ?? reply);
+    try {
+      // The reply is notified just before the transfer's RESULT, so it's here by now.
+      await _sendPayload(otaMime, op, null, chunked: true);
+    } on ClipBridgeWriteException catch (e) {
+      if (reply case final r? when r.status == e.code) return r;
+      rethrow;
+    } finally {
+      await sub.cancel();
+    }
+    return reply ?? (throw ClipBridgeWriteException.code(ClipBridgeWriteException.transferFailed));
+  });
+
+  static const otaMime = 'x-cb/ota';
+
+  Future<void> _sendPayload(
+    String mime,
+    List<int> data,
+    void Function(double)? onProgress, {
+    bool chunked = false,
+  }) async {
     final key = _sessionKey;
     if (key == null) throw StateError('not paired');
     final plaintext = ClipBridgeCrypto.encodePayload(mime, data);
@@ -318,12 +356,12 @@ class ClipBridgeDevice {
       throw ClipBridgeWriteException.code(ClipBridgeWriteException.tooLarge);
     }
     try {
-      await _sendMessage(key, plaintext, onProgress);
+      await _sendMessage(key, plaintext, onProgress, chunked);
     } on ClipBridgeWriteException catch (e) {
       // Another phone or an earlier session may have moved the counter on; resync once.
       if (e.code != ClipBridgeWriteException.replay) rethrow;
       _nextCounter = await readCounter() + 1;
-      await _sendMessage(key, plaintext, onProgress);
+      await _sendMessage(key, plaintext, onProgress, chunked);
     }
   }
 
@@ -331,9 +369,10 @@ class ClipBridgeDevice {
     SecretKey key,
     List<int> plaintext,
     void Function(double)? onProgress,
+    bool chunked,
   ) async {
     final msg = await ClipBridgeCrypto.encrypt(key, _nextCounter++, plaintext);
-    if (msg.length <= maxWrite) {
+    if (msg.length <= maxWrite && !chunked) {
       try {
         await _clipboard.write(msg, allowLongWrite: msg.length > mtu - 3);
       } catch (e) {

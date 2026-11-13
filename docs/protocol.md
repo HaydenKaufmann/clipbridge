@@ -7,7 +7,7 @@ over USB serial. For the why, see [architecture.md](architecture.md) and
 - [GATT](#gatt) · [Versions](#versions) · [ATT application errors](#att-application-errors)
 - [Pairing](#pairing) · [Session key](#session-key)
 - [Encrypted message](#encrypted-message) · [Chunked transfers](#chunked-transfers)
-- [Remote control](#remote-control-trackpad-and-keyboard) · [Dongle name](#dongle-name) · [Computer → phone](#computer--phone) · [Routing](#routing)
+- [Remote control](#remote-control-trackpad-and-keyboard) · [Dongle name](#dongle-name) · [Computer → phone](#computer--phone) · [Firmware update](#firmware-update) · [Routing](#routing)
 - [Desktop agent](#desktop-agent-usb-cdc)
 
 All UUIDs use the base `7a1cXXXX-5e2b-4c6d-9f3a-1b2c3d4e5f60`.
@@ -53,6 +53,7 @@ without this characteristic counts as protocol 1.
 |---|---|
 | 1 | session key from the two public keys only |
 | 2 | per-pairing session keys (`ClipBridge session v2`, [below](#session-key)) |
+| 3 | firmware updates over BLE (`x-cb/ota`, [below](#firmware-update)); the app offers *update firmware* only from 3 on |
 
 The app has its own protocol number and the oldest dongle protocol it supports, and
 decides:
@@ -83,6 +84,10 @@ Writes fail with these codes so the app finds out immediately:
 | `0x8A` | too large (over 4 MB) or out of memory |
 | `0x8B` | transfer failed: missing chunks or unknown transfer |
 | `0x8C` | the computer's clipboard is empty, or holds nothing the phone can take |
+| `0x8D` | firmware update: not signed with the release key, or the image doesn't match its hash |
+| `0x8E` | firmware update: security version below the dongle's (a downgrade) |
+| `0x8F` | firmware update: nothing in progress, or a block at the wrong offset |
+| `0x90` | firmware update: writing to flash failed |
 
 ## Pairing
 
@@ -228,10 +233,56 @@ old reply can't be passed off as a new one. The dongle → app counter is reserv
 pairs again: the session key depends only on the two long-term keys, so a repeated counter
 would repeat a GCM nonce. If the reservation can't be saved, the dongle doesn't send.
 
+## Firmware update
+
+The phone sends new firmware as encrypted messages of type `x-cb/ota`, so only the paired
+phone can start an update; on top of that the dongle installs only images signed with the
+release key compiled into its firmware ([security.md](security.md#firmware-updates)). The
+app sends each op as a [chunked transfer](#chunked-transfers), even the small ones, so the
+dongle handles it on its worker task. Like `x-cb/name`, it needs no computer plugged in.
+
+A signed firmware file (`.cbfw`, made by [`tools/ota_sign.py`](../tools/ota_sign.py)) is
+`manifest ‖ signature ‖ image`:
+
+| Offset | Manifest field (80 bytes, integers big-endian) |
+|---|---|
+| 0 | `"CBFW"` |
+| 4 | format `1`, then 3 zero bytes |
+| 8 | image length, u32 |
+| 12 | security version, u32 |
+| 16 | SHA-256 of the image |
+| 48 | firmware version, 32 bytes of UTF-8, NUL-padded (display only) |
+
+The signature is ECDSA P-256 with SHA-256 over the 80 manifest bytes, as `r ‖ s` (64 bytes).
+The image is the app binary ESP-IDF builds (`clipbridge.bin`), the same bytes that go into
+the update partition.
+
+| Op (payload of `x-cb/ota`) | |
+|---|---|
+| `[0x01][manifest 80][signature 64]` | BEGIN: check the signature, the security version and the size, then open the free app slot. If the same header is already in progress, resume instead |
+| `[0x02][offset u32][bytes]` | DATA: the next part of the image, in order. The app sends 32 KB per op |
+| `[0x03]` | FINISH: check the image against the signed SHA-256 and ESP-IDF's own image checks, make it the next boot, restart 1.5 s later |
+| `[0x04]` | ABORT: discard the partly written image |
+
+Each op is answered on Transfer Control with `[0x84][status][next u32]` (status 0 or an
+[error](#att-application-errors); `next` is how many bytes the dongle has written), followed
+by the transfer's usual `[0x83]` result with the same status.
+
+**Resume.** The partly written image stays in RAM state until the dongle restarts or a
+different image begins. After a dropped connection the app sends BEGIN again with the same
+header and continues from the `next` in the reply. DATA that is already written is
+acknowledged without writing it again; DATA at any other offset fails with `0x8F`, and its
+reply says where to continue.
+
+**Boot.** The bootloader starts the new image once as *pending verify*. It's kept only if
+the crypto self-test passes and Bluetooth starts advertising within 30 s; otherwise, or if it
+crashes or resets first, the bootloader goes back to the previous image. Once kept, the
+dongle stores the image's security version and refuses lower ones from then on.
+
 ## Routing
 
-After decryption, `x-cb/name` and `x-cb/get` are handled as above and `x-cb/input` goes
-to USB HID.
+After decryption, `x-cb/name`, `x-cb/get` and `x-cb/ota` are handled as above and
+`x-cb/input` goes to USB HID.
 Everything else goes to the desktop agent if one is present.
 Without an agent it types `text/plain` up to 8 KB and rejects anything else (`0x88`/`0x89`).
 
