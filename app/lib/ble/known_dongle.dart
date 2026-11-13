@@ -16,11 +16,15 @@ class KnownDongle {
 
   final DateTime? lastConnected;
 
+  /// Its firmware version when last connected, e.g. "v0.3.0"; null if it didn't say.
+  final String? firmware;
+
   const KnownDongle({
     required this.id,
     required this.name,
     required this.publicKey,
     this.lastConnected,
+    this.firmware,
   });
 
   factory KnownDongle.fromJson(Map<String, Object?> j) => KnownDongle(
@@ -31,6 +35,7 @@ class KnownDongle {
       final int t => DateTime.fromMillisecondsSinceEpoch(t),
       _ => null,
     },
+    firmware: j['fw'] as String?,
   );
 
   Map<String, Object> toJson() => {
@@ -38,6 +43,7 @@ class KnownDongle {
     'name': name,
     'key': publicKey,
     if (lastConnected case final t?) 'seen': t.millisecondsSinceEpoch,
+    'fw': ?firmware,
   };
 
   static String encodeAll(List<KnownDongle> ds) => jsonEncode([for (final d in ds) d.toJson()]);
@@ -47,11 +53,12 @@ class KnownDongle {
       KnownDongle.fromJson(j! as Map<String, Object?>),
   ];
 
-  KnownDongle copyWith({String? name, DateTime? lastConnected}) => KnownDongle(
+  KnownDongle copyWith({String? name, DateTime? lastConnected, String? firmware}) => KnownDongle(
     id: id,
     name: name ?? this.name,
     publicKey: publicKey,
     lastConnected: lastConnected ?? this.lastConnected,
+    firmware: firmware ?? this.firmware,
   );
 
   /// Trims [name] and cuts it to what the dongle can advertise, without

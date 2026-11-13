@@ -104,3 +104,18 @@ typedef enum {
 #define CB_READ_LAST       0xD1
 #define CB_READ_ERROR      0xDE
 #define CB_READ_HEADER_LEN 5
+
+/*
+ * Version (0x0005, read, needs no pairing): [protocol][min app protocol][fw len][fw utf8].
+ * Later fields are only ever appended, so readers ignore extra bytes. Firmware without
+ * this characteristic counts as protocol 1. Bump CB_PROTOCOL_VERSION for any change
+ * an older app can't handle, and CB_MIN_APP_PROTOCOL when this firmware stops
+ * understanding older apps.
+ *   1  session key from the two public keys only
+ *   2  per-pairing session keys ("ClipBridge session v2")
+ */
+#define CB_PROTOCOL_VERSION   2
+#define CB_MIN_APP_PROTOCOL   2
+#define CB_FW_VERSION_MAX     31 /* esp_app_desc_t.version holds 31 chars + NUL */
+#define CB_VERSION_HEADER_LEN 3
+#define CB_VERSION_MAX_LEN    (CB_VERSION_HEADER_LEN + CB_FW_VERSION_MAX)

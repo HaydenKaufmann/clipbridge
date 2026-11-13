@@ -8,6 +8,7 @@ import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
+import '../widgets/version_mismatch.dart';
 
 /// What the app opens on: the dongles to pick from, then the connected one's
 /// status, pairing and recent activity. DONGLE in the tab bar comes back here.
@@ -113,7 +114,10 @@ class DonglesScreen extends ConsumerWidget {
                     _ConnectionCard(state: s),
                     if (s.device != null) ...[
                       const SizedBox(height: 14),
-                      _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
+                      if ((s.mismatch, s.version) case (final check?, final version?))
+                        VersionMismatchCard(check: check, version: version, dongleName: s.name)
+                      else
+                        _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
                     ],
                     const SizedBox(height: 18),
                     _RecentActivity(log: s.log),
@@ -185,6 +189,7 @@ class _ConnectionCard extends ConsumerWidget {
       ('computer', status == null ? '—' : (status.usbConnected ? 'plugged in' : 'not plugged in')),
       ('mode', status == null ? '—' : (status.clipboardMode ? 'clipboard · agent on' : 'typing')),
       ('encryption', s.paired ? 'x25519 + aes-256-gcm' : 'off until paired'),
+      if (s.version case final v?) ('firmware', v.firmwareLabel),
       if (status != null && status.error != 0) ('last error', status.errorName),
     ];
 

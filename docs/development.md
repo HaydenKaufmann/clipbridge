@@ -94,6 +94,7 @@ also compile on a laptop and are tested there with [Unity](https://github.com/Th
 | `router.c`: payload parsing, routing rules, input ops | `main.c` (decrypt, status) | `test_router.c` |
 | `transfer_core.c`: START/chunk/END/CANCEL state machine | `transfer.c` (PSRAM, worker task) | `test_transfer.c` |
 | `pairing_core.c`: commit/reveal, BOOT timing, timeouts, replay counter, LED pattern | `pairing.c` (lock, NVS, GPIO, task) | `test_pairing.c` |
+| `version_info.c`: the Version characteristic's encoding | `ble_clipboard.c` | `test_version.c` |
 | `cb_crypto.c` | — | `test_crypto.c` |
 
 The cores take time as a parameter and storage, randomness and outputs as injected function
@@ -238,6 +239,15 @@ Content types live inside the encryption and are at most 63 bytes.
 Bump the version byte (currently `0x02`) in `cb_crypto.c`, `clipbridge_crypto.dart` and the
 vector generator; regenerate vectors; update all three. Old app builds will then fail with
 `0x83`, so update the dongle and the app together.
+
+### Breaking changes and the version handshake
+
+Any change an older app or dongle can't handle bumps the protocol: `CB_PROTOCOL_VERSION` in
+`cb_protocol.h` and `DongleVersion.appProtocol` in `app/lib/ble/dongle_version.dart`, plus a
+row in protocol.md's [Versions](protocol.md#versions) table. When one side drops support for
+older peers, raise its minimum too (`CB_MIN_APP_PROTOCOL` on the dongle,
+`DongleVersion.minDongleProtocol` in the app). The app reads Version before pairing and shows
+"Update the dongle firmware" or "Update the app" instead of a pairing error.
 
 ### USB descriptor changes
 

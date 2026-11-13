@@ -1,4 +1,4 @@
-idf_component_register(SRCS "main.c" "ble_clipboard.c" "usb_keyboard.c" "cb_crypto.c" "pairing.c" "agent_link.c" "transfer.c" "transfer_core.c" "pairing_core.c" "router.c"
+idf_component_register(SRCS "main.c" "ble_clipboard.c" "usb_keyboard.c" "cb_crypto.c" "pairing.c" "agent_link.c" "transfer.c" "transfer_core.c" "pairing_core.c" "router.c" "version_info.c"
                        INCLUDE_DIRS "."
                        REQUIRES bt nvs_flash esp_timer mbedtls esp_driver_gpio esp_app_format)
 

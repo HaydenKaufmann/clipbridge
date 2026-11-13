@@ -11,6 +11,7 @@ class ClipBridgeUuids {
   static final transferControl = _cbUuid(0x0002);
   static final deviceStatus = _cbUuid(0x0003);
   static final clipboardRead = _cbUuid(0x0004);
+  static final version = _cbUuid(0x0005);
 
   static final cryptoService = _cbUuid(0x1001);
   static final keyExchange = _cbUuid(0x0010);
