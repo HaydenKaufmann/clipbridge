@@ -124,3 +124,19 @@ typedef enum {
 #define CB_OTA_DATA   0x02
 #define CB_OTA_FINISH 0x03
 #define CB_OTA_ABORT  0x04
+
+/*
+ * Version (0x0005, read, needs no pairing): [protocol][min app protocol][fw len][fw utf8].
+ * Later fields are only ever appended, so readers ignore extra bytes. Firmware without
+ * this characteristic counts as protocol 1. Bump CB_PROTOCOL_VERSION for any change
+ * an older app can't handle, and CB_MIN_APP_PROTOCOL when this firmware stops
+ * understanding older apps.
+ *   1  session key from the two public keys only
+ *   2  per-pairing session keys ("ClipBridge session v2")
+ *   3  firmware updates over BLE (x-cb/ota)
+ */
+#define CB_PROTOCOL_VERSION   3
+#define CB_MIN_APP_PROTOCOL   2
+#define CB_FW_VERSION_MAX     31 /* esp_app_desc_t.version holds 31 chars + NUL */
+#define CB_VERSION_HEADER_LEN 3
+#define CB_VERSION_MAX_LEN    (CB_VERSION_HEADER_LEN + CB_FW_VERSION_MAX)

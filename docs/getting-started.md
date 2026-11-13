@@ -290,7 +290,8 @@ as text.
 
 ## Updating and resetting
 
-**Update firmware from the app**: on the dongle screen, **update firmware**, pick the
+**Update firmware from the app** (dongles on protocol 3 or later; older ones show a note
+asking for one USB flash instead): on the dongle screen, **update firmware**, pick the
 firmware (bundled with the app, the latest GitHub Release, or a `.cbfw` file), then
 **Install**. It takes about a minute; keep the app open and the phone near the dongle. If
 the connection drops, the app picks up where it stopped. The dongle checks that the firmware

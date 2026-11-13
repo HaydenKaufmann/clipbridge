@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ble/clipboard_reply.dart';
 import '../ble/clipbridge_device.dart';
 import '../ble/clipbridge_uuids.dart';
+import '../ble/dongle_version.dart';
 import '../ble/known_dongle.dart';
 import '../crypto/clipbridge_crypto.dart';
 import '../crypto/key_store.dart';
@@ -24,6 +25,9 @@ class DongleState {
   final ClipBridgeDevice? device;
   final DeviceStatus? status;
   final PairingStatus? pairing;
+
+  /// The connected dongle's protocol and firmware; null until read.
+  final DongleVersion? version;
   final bool checkingPairing;
   final bool paired; // session key active: sends are encrypted to this dongle
   final double? progress; // 0..1 while a send is in flight
@@ -36,6 +40,7 @@ class DongleState {
     this.device,
     this.status,
     this.pairing,
+    this.version,
     this.checkingPairing = false,
     this.paired = false,
     this.progress,
@@ -45,6 +50,15 @@ class DongleState {
   });
 
   bool get canSend => connection == DongleConnection.connected && paired;
+
+  /// The connected dongle's firmware can be updated from the app (protocol 3 or later).
+  bool get canUpdateFirmware => version?.canUpdateOverBle ?? false;
+
+  /// The connected dongle and this app can't work together: one of them needs updating.
+  VersionCheck? get mismatch => switch (version?.check) {
+    VersionCheck.ok || null => null,
+    final c => c,
+  };
 
   /// The connected dongle, if it's one this phone has paired with.
   KnownDongle? get current {
@@ -71,6 +85,7 @@ class DongleState {
     bool clearDevice = false,
     DeviceStatus? status,
     PairingStatus? pairing,
+    DongleVersion? version,
     bool? checkingPairing,
     bool? paired,
     double? progress,
@@ -84,6 +99,7 @@ class DongleState {
     device: clearDevice ? null : (device ?? this.device),
     status: clearDevice ? null : (status ?? this.status),
     pairing: clearDevice ? null : (pairing ?? this.pairing),
+    version: clearDevice ? null : (version ?? this.version),
     checkingPairing: checkingPairing ?? this.checkingPairing,
     paired: clearDevice ? false : (paired ?? this.paired),
     progress: clearProgress ? null : (progress ?? this.progress),
@@ -183,7 +199,11 @@ class DongleController extends Notifier<DongleState> {
       _log('Connecting to ${target.remoteId.str}');
       final cb = await ClipBridgeDevice.connect(target);
       _attach(cb);
-      await _restoreSession();
+      if (await _checkVersion(cb)) {
+        await _restoreSession();
+      } else {
+        state = state.copyWith(checkingPairing: false);
+      }
     } catch (e) {
       _log('Connection failed: $e');
       _dropDevice();
@@ -284,7 +304,12 @@ class DongleController extends Notifier<DongleState> {
 
   void _attach(ClipBridgeDevice cb) {
     _cancelDeviceSubs();
-    state = state.copyWith(device: cb, connection: DongleConnection.connected);
+    // checkingPairing until the version and pairing checks are done.
+    state = state.copyWith(
+      device: cb,
+      connection: DongleConnection.connected,
+      checkingPairing: true,
+    );
     _log('Connected, MTU ${cb.mtu}');
 
     _deviceSubs.add(
@@ -334,6 +359,36 @@ class DongleController extends Notifier<DongleState> {
       clearDevice: true,
       connection: wasConnected ? DongleConnection.searching : state.connection,
     );
+  }
+
+  /// Reads the dongle's version first, so a mismatch is reported as such instead of
+  /// as a pairing failure. Returns false if the dongle or this app needs an update.
+  Future<bool> _checkVersion(ClipBridgeDevice cb) async {
+    final DongleVersion v;
+    try {
+      v = await cb.readVersion();
+    } catch (e) {
+      _log('Version read failed: $e');
+      return true; // let the pairing check report what's wrong
+    }
+    if (!ref.mounted || state.device != cb) return false;
+    state = state.copyWith(version: v);
+    final id = cb.device.remoteId.str;
+    final i = state.known.indexWhere((d) => d.id == id);
+    if (v.firmware != null && i >= 0 && state.known[i].firmware != v.firmware) {
+      await _saveKnown([...state.known]..[i] = state.known[i].copyWith(firmware: v.firmware));
+    }
+    switch (v.check) {
+      case VersionCheck.ok:
+        _log('Firmware ${v.firmwareLabel}');
+        return true;
+      case VersionCheck.updateDongle:
+        _log('Dongle firmware ${v.firmwareLabel} is too old for this app — update the dongle');
+        return false;
+      case VersionCheck.updateApp:
+        _log('Dongle firmware ${v.firmwareLabel} needs a newer app — update the app');
+        return false;
+    }
   }
 
   Future<List<int>> _myFingerprint() async =>
@@ -390,6 +445,14 @@ class DongleController extends Notifier<DongleState> {
   Future<(PairingSession, String)> beginPairing() async {
     final cb = state.device;
     if (cb == null) throw PairingException('Not connected to the dongle.');
+    switch (state.mismatch) {
+      case VersionCheck.updateDongle:
+        throw PairingException('Update the dongle firmware before pairing.');
+      case VersionCheck.updateApp:
+        throw PairingException('Update the app before pairing with this dongle.');
+      case VersionCheck.ok || null:
+        break;
+    }
     final session = PairingSession(cb, _keys);
     final code = await session.exchange();
     _log('Pairing code $code');
@@ -417,8 +480,9 @@ class DongleController extends Notifier<DongleState> {
     final now = DateTime.now();
     final known = [...state.known];
     final i = known.indexWhere((d) => d.id == id);
+    final firmware = state.device == cb ? state.version?.firmware : null;
     if (i >= 0) {
-      known[i] = known[i].copyWith(lastConnected: now);
+      known[i] = known[i].copyWith(lastConnected: now, firmware: firmware);
     } else {
       final advertised = cb.device.platformName;
       known.add(
@@ -427,6 +491,7 @@ class DongleController extends Notifier<DongleState> {
           name: KnownDongle.cleanName(advertised) ?? 'ClipBridge',
           publicKey: key,
           lastConnected: now,
+          firmware: firmware,
         ),
       );
     }

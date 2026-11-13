@@ -3,7 +3,7 @@
 #   cmake -S firmware/host_test -B build/host_test && cmake --build build/host_test
 #   ctest --test-dir build/host_test --output-on-failure
 #
-# Builds router.c, transfer_core.c, pairing_core.c, ota_core.c and cb_crypto.c with the
+# Builds router.c, transfer_core.c, pairing_core.c, ota_core.c, version_info.c and cb_crypto.c with the
 # host compiler against the same mbedTLS version ESP-IDF 5.5.1 ships (3.6.4),
 # with AddressSanitizer and UndefinedBehaviorSanitizer on by default.
 cmake_minimum_required(VERSION 3.20)
@@ -43,6 +43,7 @@ add_library(cb_core STATIC
     ${MAIN_DIR}/pairing_core.c
     ${MAIN_DIR}/ota_core.c
     ${MAIN_DIR}/ota_key.c
+    ${MAIN_DIR}/version_info.c
     ${MAIN_DIR}/cb_crypto.c)
 target_include_directories(cb_core PUBLIC ${MAIN_DIR})
 target_link_libraries(cb_core PUBLIC mbedcrypto)
@@ -61,7 +62,7 @@ if(CB_SANITIZE)
 endif()
 
 enable_testing()
-foreach(name test_crypto test_router test_transfer test_pairing test_ota)
+foreach(name test_crypto test_router test_transfer test_pairing test_ota test_version)
     add_executable(${name} ${name}.c)
     target_link_libraries(${name} PRIVATE test_support)
     target_compile_options(${name} PRIVATE -Wall -Wextra -Werror -Wno-unused-parameter)

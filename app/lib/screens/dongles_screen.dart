@@ -9,6 +9,7 @@ import 'firmware_update_screen.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
+import '../widgets/version_mismatch.dart';
 
 /// What the app opens on: the dongles to pick from, then the connected one's
 /// status, pairing and recent activity. DONGLE in the tab bar comes back here.
@@ -114,9 +115,12 @@ class DonglesScreen extends ConsumerWidget {
                     _ConnectionCard(state: s),
                     if (s.device != null) ...[
                       const SizedBox(height: 14),
-                      _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
+                      if ((s.mismatch, s.version) case (final check?, final version?))
+                        VersionMismatchCard(check: check, version: version, dongleName: s.name)
+                      else
+                        _PairingCard(state: s, onForget: () => _confirmForget(context, ref)),
                     ],
-                    if (s.paired) ...[
+                    if (s.paired && s.canUpdateFirmware) ...[
                       const SizedBox(height: 14),
                       Tooltip(
                         message: 'Install new firmware on this dongle over Bluetooth',
@@ -126,6 +130,13 @@ class DonglesScreen extends ConsumerWidget {
                           icon: const Icon(Icons.system_update_alt, size: 18),
                           label: const Text('update firmware'),
                         ),
+                      ),
+                    ] else if (s.paired && s.version != null) ...[
+                      const SizedBox(height: 14),
+                      Text(
+                        'To update this dongle from the app, flash it over USB once '
+                        '(firmware/flash.sh). After that, updates come over Bluetooth.',
+                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
                       ),
                     ],
                     const SizedBox(height: 18),
@@ -198,6 +209,7 @@ class _ConnectionCard extends ConsumerWidget {
       ('computer', status == null ? '—' : (status.usbConnected ? 'plugged in' : 'not plugged in')),
       ('mode', status == null ? '—' : (status.clipboardMode ? 'clipboard · agent on' : 'typing')),
       ('encryption', s.paired ? 'x25519 + aes-256-gcm' : 'off until paired'),
+      if (s.version case final v?) ('firmware', v.firmwareLabel),
       if (status != null && status.error != 0) ('last error', status.errorName),
     ];
 

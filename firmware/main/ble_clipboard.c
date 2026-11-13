@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_app_desc.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "host/ble_hs.h"
@@ -11,6 +12,7 @@
 #include "nimble/nimble_port_freertos.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
+#include "version_info.h"
 
 static const char *TAG = "ble";
 
@@ -24,6 +26,7 @@ static const ble_uuid128_t s_clip_uuid = CB_UUID(0x0001);
 static const ble_uuid128_t s_control_uuid = CB_UUID(0x0002);
 static const ble_uuid128_t s_status_uuid = CB_UUID(0x0003);
 static const ble_uuid128_t s_read_uuid = CB_UUID(0x0004);
+static const ble_uuid128_t s_version_uuid = CB_UUID(0x0005);
 static const ble_uuid128_t s_crypto_svc_uuid = CB_UUID(0x1001);
 static const ble_uuid128_t s_kx_uuid = CB_UUID(0x0010);
 static const ble_uuid128_t s_nonce_uuid = CB_UUID(0x0011);
@@ -57,6 +60,9 @@ static cb_status_t s_status = {
 };
 static uint8_t s_counter_be[8];
 static uint8_t s_pair_status[CB_PAIR_STATUS_LEN];
+/* Set once in ble_clipboard_init(), before the host task starts; read-only after. */
+static uint8_t s_version[CB_VERSION_MAX_LEN];
+static size_t s_version_len;
 
 static cb_ble_callbacks_t s_cb;
 
@@ -139,6 +145,12 @@ static int gatt_access(uint16_t conn_handle, uint16_t attr_handle,
         return append_locked(ctxt, &s_status, sizeof(s_status));
     }
 
+    if (ble_uuid_cmp(uuid, &s_version_uuid.u) == 0 && is_read) {
+        return os_mbuf_append(ctxt->om, s_version, s_version_len) == 0
+                   ? 0
+                   : BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+
     if (ble_uuid_cmp(uuid, &s_kx_uuid.u) == 0) {
         if (is_read) {
             uint8_t out[CB_KX_MAX_LEN];
@@ -194,6 +206,12 @@ static const struct ble_gatt_svc_def s_gatt_svcs[] = {
                     .access_cb = gatt_access,
                     .flags = BLE_GATT_CHR_F_NOTIFY,
                     .val_handle = &s_read_val_handle,
+                },
+                {
+                    /* Readable before pairing so the app can spot a version mismatch first. */
+                    .uuid = &s_version_uuid.u,
+                    .access_cb = gatt_access,
+                    .flags = BLE_GATT_CHR_F_READ,
                 },
                 { 0 },
             },
@@ -469,6 +487,7 @@ static void host_task(void *param)
 void ble_clipboard_init(const cb_ble_callbacks_t *callbacks)
 {
     s_cb = *callbacks;
+    s_version_len = version_info_encode(esp_app_get_description()->version, s_version);
 
     ESP_ERROR_CHECK(nimble_port_init());
 
