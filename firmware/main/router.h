@@ -31,6 +31,8 @@ typedef struct {
     bool (*hid_key)(uint8_t mods, uint8_t keycode);
     bool (*hid_char)(uint8_t mods, char c);
     bool (*hid_mouse)(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan);
+    /* Press and release a consumer-control (media key) usage. */
+    bool (*hid_consumer)(uint16_t usage);
     /* Stores and advertises a validated name (NUL-terminated, <= CB_NAME_MAX bytes). */
     void (*set_name)(const char *name);
     /* Asks the agent for its clipboard. Returns false if no agent is present. */

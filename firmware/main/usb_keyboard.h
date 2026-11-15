@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 /*
- * USB composite device: HID keyboard + mouse (interface 0, report IDs 1/2) and
+ * USB composite device: HID keyboard + mouse + consumer control (interface 0,
+ * report IDs 1/2/3) and
  * CDC ACM (interfaces 1-2).
  *
  * The CDC port carries the ESP log console. Opening it at 1200 baud reboots
@@ -47,5 +48,8 @@ bool usb_hid_char(uint8_t mods, char c);
 /* Relative pointer move with button state (bit 0 left, 1 right, 2 middle) and scroll. */
 bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan);
 
-/* Release all keys and mouse buttons. */
+/* Press and release a consumer-control usage (HID page 0x0C), e.g. 0xCD play/pause. */
+bool usb_hid_consumer(uint16_t usage);
+
+/* Release all keys, mouse buttons and media keys. */
 void usb_hid_release_all(void);

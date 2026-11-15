@@ -99,7 +99,8 @@ ClipBridge-1A2B: firmware v0.3.0 (ota_0), crypto self-test passed, USB attached,
 ```
 
 **First connection on macOS.** After the first flash the dongle re-appears as a new USB device
-("ClipBridge Dongle", a keyboard + mouse + serial port):
+("ClipBridge Dongle", a keyboard + mouse + media keys + serial port). Firmware that adds HID
+reports (media keys came in protocol 4) asks again:
 
 1. Click **Allow** on *"Allow accessory to connect?"*.
 2. If **Keyboard Setup Assistant** asks you to press the key next to Shift, just close it.
@@ -273,6 +274,7 @@ resulting key presses, sent to your own paired dongle when you tap the macro.
 | `STRINGLN text` | a text step ending in a newline |
 | `ENTER`, `TAB`, `ESC`, `SPACE`, `BACKSPACE`, `DELETE`, `UP`/`UPARROW` (and the other arrows), `HOME`, `END`, `PAGEUP`, `PAGEDOWN`, `F1`–`F12` | a key step |
 | `GUI r`, `CTRL ALT t`, `CTRL-SHIFT ESC` (`GUI`/`COMMAND`/`WINDOWS`, `CTRL`/`CONTROL`, `ALT`/`OPTION`, `SHIFT`) | a key step with modifiers; letters are the key, so `GUI R` is ⌘R |
+| `MEDIA_PLAYPAUSE`, `MEDIA_NEXT`, `MEDIA_PREV`, `MEDIA_VOLUMEUP`, `MEDIA_VOLUMEDOWN`, `MEDIA_MUTE` (or Hak5's `MK_PP`, `MK_NEXT`, `MK_PREV`, `MK_VOLUP`, `MK_VOLDOWN`, `MK_MUTE`) | a media key step, on its own line with no modifiers; needs dongle firmware on protocol 4 or later |
 | `DELAY ms` | a wait; anything over 5 s becomes several 5 s waits (60 s at most) |
 | `DEFAULT_DELAY ms` | a wait between every later command |
 | `REPEAT n` | the previous command, n more times |

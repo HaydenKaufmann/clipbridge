@@ -19,10 +19,19 @@ void main() {
       TextStep('Terminal'),
       WaitStep(Duration(milliseconds: 500)),
       KeyStep('return'),
+      MediaKeyStep('play-pause'),
     ];
 
     test('round-trip through JSON', () {
       expect(MacroStep.decodeAll(MacroStep.encodeAll(macro)), macro);
+    });
+
+    test('media keys are stored as JSON t: media', () {
+      expect(const MediaKeyStep('volume-up').toJson(), {'t': 'media', 'k': 'volume-up'});
+      expect(MacroStep.fromJson({'t': 'media', 'k': 'mute'}), const MediaKeyStep('mute'));
+      expect(MediaKeys.isValid('next'), isTrue);
+      expect(MediaKeys.isValid('eject'), isFalse);
+      expect(const MediaKeyStep('play-pause').label, '⏯');
     });
 
     test('labels read like menu shortcuts', () {
@@ -33,7 +42,7 @@ void main() {
       expect(const WaitStep(Duration(seconds: 2)).label, 'wait 2 s');
       expect(
         const LibraryItem(categoryId: 1, name: 'x', kind: LibraryKind.macro, steps: macro).preview,
-        '⌘space → "Terminal" → wait 0.5 s → ↵',
+        '⌘space → "Terminal" → wait 0.5 s → ↵ → ⏯',
       );
     });
 
@@ -69,6 +78,22 @@ void main() {
       final ops =
           (MacroRunner.compile(const [KeyStep('4', mods: HidMod.gui)]).single as SendSegment).ops;
       expect(ops, [0x02, HidMod.gui, 0x34]);
+    });
+
+    test('media keys compile to consumer ops in the same batch', () {
+      final steps = [
+        const KeyStep('return'),
+        for (final k in MediaKeys.usages.keys) MediaKeyStep(k),
+      ];
+      final segments = MacroRunner.compile(steps);
+      expect(segments, hasLength(1));
+      expect((segments.single as SendSegment).ops, [
+        0x01, 0x00, 0x28, //
+        0x05, 0x00, 0xCD, 0x05, 0x00, 0xB5, 0x05, 0x00, 0xB6, //
+        0x05, 0x00, 0xE9, 0x05, 0x00, 0xEA, 0x05, 0x00, 0xE2,
+      ]);
+      expect(MacroRunner.usesMediaKeys(steps), isTrue);
+      expect(MacroRunner.usesMediaKeys(const [KeyStep('return')]), isFalse);
     });
 
     test('waits are capped', () {

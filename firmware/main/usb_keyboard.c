@@ -50,13 +50,15 @@ enum {
 enum {
     REPORT_ID_KEYBOARD = 1,
     REPORT_ID_MOUSE,
+    REPORT_ID_CONSUMER,
 };
 
-/* Keyboard and mouse share one HID interface via report IDs, which saves a USB
+/* Keyboard, mouse and media keys share one HID interface via report IDs, which saves a USB
    endpoint (the S3 has few) at the cost of BIOS boot-protocol support. */
 static const uint8_t s_hid_report_desc[] = {
     TUD_HID_REPORT_DESC_KEYBOARD(HID_REPORT_ID(REPORT_ID_KEYBOARD)),
     TUD_HID_REPORT_DESC_MOUSE(HID_REPORT_ID(REPORT_ID_MOUSE)),
+    TUD_HID_REPORT_DESC_CONSUMER(HID_REPORT_ID(REPORT_ID_CONSUMER)),
 };
 
 static const uint8_t s_config_desc[] = {
@@ -71,7 +73,7 @@ static const char *s_strings[] = {
     [STR_MANUFACTURER] = "ClipBridge",
     [STR_PRODUCT] = "ClipBridge Dongle",
     [STR_SERIAL] = NULL, /* filled from the chip MAC by esp_tinyusb */
-    [STR_HID] = "ClipBridge Keyboard and Mouse",
+    [STR_HID] = "ClipBridge Keyboard, Mouse and Media Keys",
     [STR_CDC] = "ClipBridge Serial",
 };
 
@@ -93,7 +95,7 @@ void tud_hid_set_report_cb(uint8_t instance, uint8_t report_id, hid_report_type_
 
 /* ---------- State ---------- */
 
-typedef enum { EV_KEY, EV_CHAR, EV_MOUSE, EV_RELEASE_ALL } event_type_t;
+typedef enum { EV_KEY, EV_CHAR, EV_MOUSE, EV_CONSUMER, EV_RELEASE_ALL } event_type_t;
 
 typedef struct {
     uint8_t type;
@@ -102,6 +104,7 @@ typedef struct {
     uint8_t buttons;
     int16_t dx, dy;
     int8_t wheel, pan;
+    uint16_t usage; /* EV_CONSUMER */
 } hid_event_t;
 
 static StreamBufferHandle_t s_queue;
@@ -146,6 +149,11 @@ bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t
 {
     return post(&(hid_event_t){
         .type = EV_MOUSE, .buttons = buttons, .dx = dx, .dy = dy, .wheel = wheel, .pan = pan });
+}
+
+bool usb_hid_consumer(uint16_t usage)
+{
+    return post(&(hid_event_t){ .type = EV_CONSUMER, .usage = usage });
 }
 
 void usb_hid_release_all(void) { post(&(hid_event_t){ .type = EV_RELEASE_ALL }); }
@@ -252,6 +260,15 @@ static bool tap_char(uint8_t extra, uint8_t c)
     return tap_key(modifier, keycode);
 }
 
+static bool consumer_report(uint16_t usage)
+{
+    /* The report is one little-endian 16-bit usage; 0 means nothing pressed. */
+    uint8_t report[2] = { usage & 0xFF, usage >> 8 };
+    return wait_ready() && tud_hid_report(REPORT_ID_CONSUMER, report, sizeof(report));
+}
+
+static bool tap_consumer(uint16_t usage) { return consumer_report(usage) && consumer_report(0); }
+
 /* Relative moves are int8 per report; split bigger ones. */
 static bool mouse_move(uint8_t buttons, int dx, int dy, int8_t wheel, int8_t pan)
 {
@@ -274,10 +291,12 @@ static void handle_event(const hid_event_t *ev)
     case EV_KEY: tap_key(ev->mods, ev->code); break;
     case EV_CHAR: tap_char(ev->mods, ev->code); break;
     case EV_MOUSE: mouse_move(ev->buttons, ev->dx, ev->dy, ev->wheel, ev->pan); break;
+    case EV_CONSUMER: tap_consumer(ev->usage); break;
     case EV_RELEASE_ALL:
         /* e.g. the phone disconnected mid-drag: don't leave a button held down */
         key_report(0, 0);
         mouse_move(0, 0, 0, 0, 0);
+        consumer_report(0);
         break;
     }
 }
@@ -362,5 +381,5 @@ void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t o
     ESP_ERROR_CHECK(tinyusb_cdcacm_init(&cdc_cfg));
     ESP_ERROR_CHECK(tinyusb_console_init(TINYUSB_CDC_ACM_0));
 
-    ESP_LOGI(TAG, "USB HID keyboard/mouse + CDC console ready");
+    ESP_LOGI(TAG, "USB HID keyboard/mouse/media + CDC console ready");
 }

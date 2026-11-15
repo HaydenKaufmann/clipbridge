@@ -26,6 +26,13 @@ int router_handle_input(const router_outputs_t *out, const uint8_t *p, size_t le
             }
             dropped |= out->type_text(p + i + 3, n) < n;
             i += 3 + n;
+        } else if (op == CB_OP_CONSUMER && i + 3 <= len) {
+            uint16_t usage = (uint16_t)(p[i + 1] << 8 | p[i + 2]);
+            if (usage == 0 || usage > CB_CONSUMER_USAGE_MAX) {
+                return CB_ATT_ERR_BAD_FORMAT;
+            }
+            dropped |= !out->hid_consumer(usage);
+            i += 3;
         } else {
             return CB_ATT_ERR_BAD_FORMAT;
         }

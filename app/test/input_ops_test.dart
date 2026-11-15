@@ -17,6 +17,33 @@ void main() {
     ]);
   });
 
+  test('media keys are op 0x05 with a big-endian 16-bit usage', () {
+    final b = InputBatch()
+      ..consumer(HidConsumer.playPause)
+      ..consumer(HidConsumer.volumeUp)
+      ..consumer(HidConsumer.max);
+    expect(b.take(), [0x05, 0x00, 0xCD, 0x05, 0x00, 0xE9, 0x05, 0x03, 0xFF]);
+  });
+
+  test('media key usages match the HID Consumer page', () {
+    expect(
+      [
+        HidConsumer.playPause,
+        HidConsumer.next,
+        HidConsumer.previous,
+        HidConsumer.volumeUp,
+        HidConsumer.volumeDown,
+        HidConsumer.mute,
+      ],
+      [0xCD, 0xB5, 0xB6, 0xE9, 0xEA, 0xE2],
+    );
+  });
+
+  test('usages the dongle would reject are refused', () {
+    expect(() => InputBatch().consumer(0), throwsRangeError);
+    expect(() => InputBatch().consumer(0x400), throwsRangeError);
+  });
+
   test('clamps scroll and replaces non-ASCII chars', () {
     final b = InputBatch()
       ..mouse(wheel: 500)

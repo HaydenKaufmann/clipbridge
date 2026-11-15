@@ -22,7 +22,7 @@ const _workMac = KnownDongle(id: 'AA:01', name: 'Work Mac', publicKey: 'AAAA', f
 const _stranger = NearbyDongle(id: 'BB:02', advertisedName: 'ClipBridge-1A2B', rssi: -50);
 
 const _current = DongleVersion(protocol: 2, minAppProtocol: 2, firmware: 'v0.3.0');
-const _future = DongleVersion(protocol: 5, minAppProtocol: 4, firmware: 'v9.0.0');
+const _future = DongleVersion(protocol: 6, minAppProtocol: 5, firmware: 'v9.0.0');
 
 /// No Bluetooth: picking a dongle connects at once and reports [versions] for it.
 class _FakeDongle extends DongleController {

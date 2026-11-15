@@ -455,6 +455,23 @@ class _MacroEditor extends StatelessWidget {
           ),
         ),
       ),
+      // Media keys come from DuckyScript import for now; the modular frontend adds buttons.
+      final MediaKeyStep m => DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: m.key,
+          style: CbType.mono(13, scheme.onSurface),
+          dropdownColor: scheme.surfaceContainerHigh,
+          items: [
+            for (final k in {...MediaKeys.usages.keys, m.key})
+              DropdownMenuItem(value: k, child: Text('media ${MediaKeys.label(k)}')),
+          ],
+          onChanged: (k) {
+            if (k == null) return;
+            r.step = MediaKeyStep(k);
+            onChanged();
+          },
+        ),
+      ),
       final WaitStep w => DropdownButtonHideUnderline(
         child: DropdownButton<int>(
           value: w.duration.inMilliseconds,

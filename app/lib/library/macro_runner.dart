@@ -19,7 +19,8 @@ class PauseSegment extends MacroSegment {
 
 /// Runs library items. Text items go through the normal send path, so they
 /// paste in clipboard mode and are typed otherwise; shortcuts and macros are
-/// always keystrokes.
+/// always keystrokes. Media key steps need a dongle on protocol 4 or later
+/// ([usesMediaKeys] says whether a macro has any); older ones reject the batch.
 class MacroRunner {
   final Future<void> Function(String text) sendText;
   final Future<void> Function(Uint8List ops) sendInput;
@@ -43,6 +44,9 @@ class MacroRunner {
     }
   }
 
+  /// Whether [steps] press any media keys, so callers can check the dongle first.
+  static bool usesMediaKeys(List<MacroStep> steps) => steps.any((s) => s is MediaKeyStep);
+
   /// Groups consecutive keys and text into one batch; each wait splits them.
   static List<MacroSegment> compile(List<MacroStep> steps) {
     final out = <MacroSegment>[];
@@ -54,6 +58,8 @@ class MacroRunner {
     for (final step in steps) {
       switch (step) {
         case KeyStep():
+          step.addTo(batch);
+        case MediaKeyStep():
           step.addTo(batch);
         case TextStep(:final text):
           batch.text(text);
