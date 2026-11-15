@@ -1,0 +1,274 @@
+# Modular frontend — plan
+
+Branch: `modular-frontend`. Status: draft, nothing built yet.
+
+## Goal
+
+Replace the fixed REMOTE / LIBRARY / CLIPBOARD tabs with an app the user puts
+together themselves: **pages** they name and order, each made of **blocks**
+(a trackpad, a key bar, a "send clipboard" button, a macro button, a history
+list…) picked from a catalogue, arranged on a grid, and configured. Ready-made
+**templates** give a good starting point, and the first one rebuilds today's
+app exactly, so nobody's app changes until they decide to change it.
+
+What stays as it is: everything under the UI — BLE, pairing, crypto, firmware
+updates, the encrypted database, the library and macro runner, and the
+Riverpod controllers. The dongle list (`DonglesScreen`) also stays a fixed
+screen outside the user's pages; it's about connecting, not using.
+
+## Terms
+
+| Term | Meaning |
+|---|---|
+| **Module** | A kind of block, defined in code: its widget, icon, allowed sizes and settings. "Trackpad", "Action button". |
+| **Block** | One module placed on a page, with its own size and settings. |
+| **Page** | A named, ordered list of sections; one tab in the bar. |
+| **Section** | A horizontal band of a page: either a grid of small blocks, or one block that stretches to fill height. |
+| **Layout** | A named set of pages, in order, with a theme. A user can have several; one is the default. |
+| **Template** | A layout or a single page saved as JSON, bundled with the app or imported. |
+| **Theme** | Colours (and font choice) for the app; set per layout, with optional per-page and per-button accents. |
+
+## Layout model
+
+A free-form canvas is hard to edit with a thumb and breaks across phone sizes.
+Instead a page is a **vertical stack of sections**:
+
+- **Grid section** — a 4-column grid. Each block spans 1–4 columns and 1–2
+  rows. Good for buttons, toggles, status cards.
+- **Fill section** — one block that takes a share (`flex`) of the height left
+  after grid sections. Good for the trackpad and the lists. A page can have
+  several (e.g. history list `flex: 1` above a trackpad `flex: 2`).
+
+That reproduces each current screen (Remote = key bar grid + trackpad fill +
+mouse buttons grid) and is simple to lay out with `Column`/`Expanded` and a
+small custom grid — no new packages. A page with no fill section scrolls.
+
+## Module catalogue (v1)
+
+Each comes out of an existing screen; the extraction is step 1 below.
+
+| Module | From | Settings |
+|---|---|---|
+| Trackpad | `remote_screen.dart` `_Trackpad` | sensitivity, show grid trail |
+| Mouse buttons | `_MouseButton` | which buttons (L/R/both) |
+| Key bar | `_KeyBar` | which modifiers and special keys |
+| Live keyboard | the offscreen `TextField` + toggle in `RemoteScreen` | — |
+| Send clipboard | `ClipboardScreen._sendClipboard` (text and images) | label |
+| Get computer clipboard | `ClipboardScreen._fetchFromComputer` | — |
+| Compose & send | the text field on the clipboard screen | — |
+| History list | `_HistoryList`, `_ClipTile` + search | show search, max items |
+| Library list | `LibraryScreen` list + category chips | category filter, kinds, show search |
+| **Action button** | new; runs through `LibraryController.run` / `MacroRunner` | see below |
+| Dongle status | `widgets/status_card.dart` | compact / full |
+| Page link | new | target page |
+| Media keys | new; needs firmware support (see *Media keys*) | which keys: play/pause, next, previous, volume up/down, mute |
+
+### Action button — the "tool button"
+
+The heart of "make your own app". One block = one tap target, with a label,
+icon, colour and an action:
+
+```dart
+sealed class ButtonAction {}
+class RunLibraryItem extends ButtonAction { final int itemId; }       // text, shortcut or macro
+class RunSteps       extends ButtonAction { final List<MacroStep> steps; } // inline, not in the library
+class SendClipboard  extends ButtonAction {}
+class FetchClipboard extends ButtonAction {}
+class OpenPage       extends ButtonAction { final String pageId; }
+class MediaKey       extends ButtonAction { final MediaUsage key; }   // needs firmware support
+```
+
+`RunSteps` reuses `MacroStep` and its JSON, so the macro editor and key picker
+(`library_editor.dart`, `widgets/key_picker.dart`) are reused for editing.
+A `RunLibraryItem` whose item was deleted shows as "missing" rather than
+breaking the page; one in a **sensitive** category asks for Face ID first via
+the existing unlock controller and never shows its text on the button.
+
+## Code structure
+
+```
+lib/workspace/
+  model.dart            Layout, PageSpec, Section, BlockSpec, ButtonAction, ThemeSpec (+ JSON)
+  themes.dart           built-in themes; ThemeSpec → ThemeData (replaces the fixed seed in cb_theme.dart)
+  module_registry.dart  ModuleSpec { id, name, icon, sizes, defaultConfig, settingsBuilder, builder }
+  modules/              one file per module, wrapping the extracted widgets
+  templates.dart        loads bundled templates (assets/templates/*.json)
+  workspace_repository.dart  load / save in the database
+lib/state/layout_controller.dart      all layouts, the active one, dongle assignments, edits, undo
+lib/screens/page_view.dart           renders one PageSpec
+lib/screens/workspace_shell.dart     replaces app_shell.dart: tab bar from pages
+lib/screens/edit/                    edit mode, block picker, block settings, page settings
+```
+
+Blocks get their settings as an immutable map validated by the module, so a
+template from a newer app version with unknown modules or settings loads with
+those blocks shown as "unsupported" instead of failing.
+
+## Storage
+
+Schema v4 of `AppDatabase` adds two tables. Each layout is one versioned JSON
+document; a second table says which layout each dongle uses.
+
+```sql
+CREATE TABLE layouts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  is_default INTEGER NOT NULL DEFAULT 0,   -- exactly one row is 1
+  format INTEGER NOT NULL,                 -- JSON format version, migrated in Dart
+  doc TEXT NOT NULL,                       -- pages, sections, blocks, theme
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE dongle_layouts(
+  dongle_id TEXT PRIMARY KEY,              -- KnownDongle.id
+  layout_id INTEGER NOT NULL REFERENCES layouts(id) ON DELETE CASCADE
+);
+```
+
+A layout is one document (rather than pages/blocks tables) because the same
+JSON is the template and export format, undo is a matter of keeping the
+previous document, and the data is tiny. It lives in the encrypted database
+since inline `RunSteps` can contain typed text. On first launch after the
+upgrade there are no rows, so the app creates a "Classic" layout from the
+template and makes it the default.
+
+## Layouts per dongle
+
+- There is always one **default** layout. A dongle with no assignment uses it,
+  so a user who never touches this has one layout, as now.
+- On the dongle list (and in a dongle's settings) the user picks a layout for
+  that dongle: the default, an existing one, or "new from template". Deleting
+  a layout moves its dongles back to the default (the cascade drops the rows);
+  the default can't be deleted, only replaced by marking another as default.
+- When the connected dongle changes (`dongleProvider`), `LayoutController`
+  switches to that dongle's layout and opens its first page. With no dongle
+  connected (browsing the library, say) the last layout used stays.
+- Layouts are managed from a LAYOUTS screen: rename, duplicate, set default,
+  delete, export, and the list of dongles using each.
+
+## Themes
+
+- `cb_theme.dart` today builds everything from one fixed indigo seed. It
+  becomes a function of a `ThemeSpec`: seed or full palette, light/dark/system,
+  heading font (pixel Silkscreen or the plain mono), and background (cell grid
+  on/off). The current look is the built-in **Pixel Indigo** theme and the
+  default, so nothing changes until a user picks something else.
+- Built-in themes to start: Pixel Indigo, Terminal (green on black), Paper
+  (light, plain mono headings), Amber, High Contrast. Plus "Custom": pick a seed
+  colour and the rest is generated with `ColorScheme.fromSeed`, so contrast
+  stays sane.
+- The theme belongs to the **layout**, so a work dongle and a home dongle can
+  look different at a glance. A **page** can override the accent colour, and
+  an **action button** can have its own colour — chosen from the theme's
+  palette roles (primary, secondary, tertiary, error, neutral) rather than
+  free hex, so buttons stay readable when the theme or light/dark changes.
+- Themes are part of the layout JSON, so they travel with templates and
+  exports. Existing hard-coded colours (`CbColors`, glows) are checked so they
+  read from the scheme, not from constants.
+
+## Media keys
+
+Play/pause, next/previous track, volume up/down and mute are USB HID
+**consumer control** usages, which the dongle can't send yet: its HID
+interface (`firmware/main/usb_keyboard.c`) declares a keyboard report and a
+mouse report only. Adding them:
+
+1. **Firmware**: add `TUD_HID_REPORT_DESC_CONSUMER` with a new
+   `REPORT_ID_CONSUMER` to the report descriptor, an `EV_CONSUMER` event that
+   presses then releases a 16-bit usage, and a new op in the input batch
+   (`cb_protocol.h`). Changing the descriptor makes the computer re-enumerate
+   the device once after the update.
+2. **Capability**: the dongle reports media-key support through the version
+   handshake, the same way `canReadClipboard` gates "get computer clipboard".
+   On older firmware media buttons show disabled with "update the dongle's
+   firmware" (the in-app OTA can do that).
+3. **App**: `InputBatch.consumer(usage)`, a `MediaKeyStep` in `MacroStep` (so
+   macros can use them too, and DuckyScript import/export maps its
+   `MEDIA_*` keys), the Media keys module and the `MediaKey` button action.
+
+This is independent of the frontend work and can land first, on its own
+branch; the module and button action are added once both are in.
+
+## Navigation and edit mode
+
+- `selectedTabProvider` (an index) becomes `selectedPageProvider` (a page id
+  within the active layout). The bar shows up to 5 pages; more go behind a
+  "⋯" page list. DONGLE stays as the last item, as now.
+- **Edit mode**: an EDIT button in the page header (and long-press on a
+  block). Blocks get a handle and a remove button; drag to reorder within and
+  across sections; tap a block for its settings sheet; "+" in a section opens
+  the module picker. Page settings: name, icon, delete, duplicate, move.
+- Every edit goes through `LayoutController`, which keeps a short undo
+  stack and saves after a short debounce. Leaving edit mode offers undo.
+- Things tied to today's tabs get moved to the shell level: the
+  walkthrough (now on CLIPBOARD), hiding the bar while the keyboard is up, and
+  the incoming-text banner.
+
+## Templates
+
+Bundled JSON in `assets/templates/`, shown in an "Add page" gallery and a
+"Start over" option:
+
+- **Classic** — Remote, Library, Clipboard, identical to today. The default.
+- **Clipboard only** — one page: send/get buttons over the history list.
+- **Presenter** — big next/previous, black screen (`B`), start (`F5`/`⌘⇧↵`).
+- **Developer** — buttons for terminal launch, paste-as-typed, common shortcuts.
+- **Trackpad** — the trackpad full height with the key bar.
+- **Media** — media keys over the trackpad (once media keys exist).
+
+Users can export a page or a whole layout (with its theme) as JSON (share sheet / copy)
+and import one. Export leaves out library items; buttons that point at them
+come over as "missing" unless the item is included, which is opt-in since a
+library item can be sensitive.
+
+## Steps
+
+Each step leaves the app working and the tests passing.
+
+1. **Extract** the trackpad, mouse buttons, key bar, live keyboard, history
+   list, library list, send/fetch logic and compose field out of the three
+   screens into standalone widgets in `lib/workspace/modules/`. The old
+   screens are rebuilt from them. No visible change.
+2. **Model + registry**: the types above (including `ThemeSpec`), JSON in and
+   out, module registry, and the Classic template as JSON. Unit tests for
+   round-tripping and for unknown modules/settings.
+3. **Themes**: `cb_theme.dart` driven by a `ThemeSpec`, Pixel Indigo as the
+   default reproducing today's look exactly, hard-coded colours moved onto the
+   scheme. No visible change yet.
+4. **Renderer**: `PageView` and `WorkspaceShell` draw the Classic template
+   from the model, behind a debug flag; compare against the old shell
+   (golden or widget tests; `app_shell_test.dart` is the starting point).
+5. **Storage**: database v4 (`layouts`, `dongle_layouts`),
+   `WorkspaceRepository`, `LayoutController` with one default layout; make the
+   new shell the default and delete `app_shell.dart`.
+6. **Action button**: the module, its settings sheet reusing the macro/key
+   editors, sensitive-item unlock, missing-item state, button colours.
+7. **Edit mode**: add/remove/move/configure blocks, add/rename/reorder pages,
+   page accent, undo.
+8. **Layouts & themes UI**: the LAYOUTS screen, assigning a layout to a dongle
+   from the dongle list, switching on connect, the theme picker and custom
+   seed colour.
+9. **Templates**: the gallery, the extra templates, import/export.
+10. **Media keys in the app**: module, button action and `MediaKeyStep`, once
+    the firmware side (see *Media keys*) has landed.
+11. **Finish**: accessibility labels for user-made blocks, contrast check of
+    every built-in theme, walkthrough and help text, docs (`architecture.md`,
+    `getting-started.md`).
+
+Steps 1–5 are the foundation and are mostly refactoring; 6–10 are the
+user-facing features and can each be one PR. The firmware half of media keys
+runs in parallel on its own branch.
+
+## Open questions
+
+## Decided
+
+- **Several layouts with a default**, assignable per dongle (see *Layouts per dongle*).
+- **Themes**: per layout, with page and button accents (see *Themes*).
+- **Media keys**: yes, as a firmware + app change (see *Media keys*).
+
+## Open questions
+
+- **iPad / landscape**: the 4-column grid could become 8 columns on wide
+  screens; not in v1.
+- **Sharing layouts between phones**: export/import JSON covers it for now;
+  no sync.
