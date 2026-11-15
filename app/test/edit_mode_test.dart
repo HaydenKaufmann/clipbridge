@@ -57,7 +57,7 @@ Future<ProviderContainer> pump(WidgetTester tester) async {
         historyProvider.overrideWith(_EmptyHistory.new),
         libraryProvider.overrideWith(_EmptyLibrary.new),
         layoutRepositoryProvider.overrideWith((_) async => repo),
-        firstLayoutProvider.overrideWithValue(() async => classicLayout()),
+        templatesFromDisk(),
       ],
       child: MaterialApp(theme: CbTheme.light(), home: const AppRoot()),
     ),
@@ -221,6 +221,27 @@ void main() {
     await tester.tap(find.text('Delete page'));
     await tester.pumpAndSettle();
     expect(savedTitles(), ['REMOTE', 'SNIPPETS', 'CLIPBOARD']);
+  });
+
+  testWidgets('adds a page from a template', (tester) async {
+    await pump(tester);
+    await enterEditMode(tester, 'CLIPBOARD');
+    await tester.tap(find.byTooltip('Add a page'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('From a template'));
+    await tester.pumpAndSettle();
+    expect(find.text('PAGE FROM A TEMPLATE'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('DEV'),
+      200,
+      scrollable: find
+          .descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.tap(find.text('DEV'));
+    await tester.pumpAndSettle();
+    expect(savedTitles(), ['REMOTE', 'LIBRARY', 'CLIPBOARD', 'DEV']);
+    expect(find.text('Terminal'), findsOneWidget, reason: 'its tool buttons came too');
   });
 
   testWidgets('leaving the tabs leaves edit mode', (tester) async {

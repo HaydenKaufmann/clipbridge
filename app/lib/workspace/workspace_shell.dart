@@ -102,7 +102,7 @@ class _Broken extends ConsumerWidget {
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: () async {
-                  final classic = await LayoutTemplate.classic.load();
+                  final classic = await ref.read(templateLoaderProvider)(LayoutTemplate.classic);
                   await ref
                       .read(layoutsProvider.notifier)
                       .save(stored.id, classic.copyWith(name: stored.layout.name));

@@ -164,6 +164,21 @@ the existing unlock controller and never shows its text on the button.
 
   ![Layouts and themes](images/layouts-and-themes.png)
 
+- **Step 9 (done)**: four more templates in `assets/templates/` —
+  Clipboard only, Presenter (previous/next, play for Keynote ⌥⌘P and
+  PowerPoint ⌘⇧↵, black screen, end, pointer), Developer (Terminal theme;
+  Terminal, switch app and edit shortcuts, key bar, history, plus REMOTE and
+  CLIPBOARD) and Trackpad (headerless). New layouts start from any template;
+  edit mode adds a page from one. Layouts and pages copy out as text
+  (`layout_io.dart`; warns if buttons type text) and import from the
+  clipboard or a file, after a review listing what each steps button
+  presses. Imports get fresh ids (page links kept) and library-item buttons
+  are reset, since item numbers belong to the other phone. One-column blocks
+  now line up as quarter columns; squares only in rows mixing them with
+  wider blocks. Templates load through `templateLoaderProvider`.
+
+  ![Templates and the import review](images/templates.png)
+
 ## Code structure
 
 ```

@@ -12,9 +12,18 @@ final layoutRepositoryProvider = FutureProvider<LayoutRepository>(
   (ref) async => LayoutRepository(await ref.watch(appDatabaseProvider.future)),
 );
 
-/// Loads the template a fresh install starts with. A provider so tests can
-/// supply it without the asset bundle.
-final firstLayoutProvider = Provider<Future<Layout> Function()>((_) => LayoutTemplate.classic.load);
+/// Loads a bundled template. A provider so tests can supply templates
+/// without the asset bundle.
+final templateLoaderProvider = Provider<Future<Layout> Function(LayoutTemplate)>(
+  (_) =>
+      (t) => t.load(),
+);
+
+/// Loads the template a fresh install starts with.
+final firstLayoutProvider = Provider<Future<Layout> Function()>(
+  (ref) =>
+      () => ref.read(templateLoaderProvider)(LayoutTemplate.classic),
+);
 
 /// Every saved layout and which dongle uses which.
 class LayoutsState {

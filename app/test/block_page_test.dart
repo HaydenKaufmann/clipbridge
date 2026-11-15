@@ -15,6 +15,7 @@ import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/block_page.dart';
 import 'package:clipbridge/workspace/model.dart';
+import 'package:clipbridge/workspace/modules/action_button.dart';
 import 'package:clipbridge/workspace/modules/key_bar.dart';
 import 'package:clipbridge/workspace/modules/live_keyboard.dart';
 import 'package:clipbridge/workspace/modules/remote_session.dart';
@@ -135,6 +136,39 @@ void main() {
     expect(withNotice - without, greaterThan(BlockPage.rowGap));
     final header = tester.getBottomLeft(find.text('P')).dy;
     expect(without - header, lessThan(30), reason: 'key bar sits right under the header');
+  });
+
+  testWidgets('one-column blocks in a row of their own line up as quarters', (tester) async {
+    BlockSpec tool(String id, int span) => BlockSpec(
+      id: id,
+      module: 'action_button',
+      span: span,
+      settings: const BlockSettings({
+        'action': {'type': 'send_clipboard'},
+      }),
+    );
+    await pump(
+      tester,
+      BlockPage(
+        page: page('p', [
+          GridSection(id: 'g', blocks: [tool('a', 1), tool('b', 1)]),
+          GridSection(id: 'h', blocks: [tool('c', 2)]),
+        ]),
+      ),
+    );
+    final cells = find.byType(ActionButtonBlock);
+    final a = tester.getRect(cells.at(0)),
+        b = tester.getRect(cells.at(1)),
+        c = tester.getRect(cells.at(2));
+    // 390 wide: (390 - 2 × 20 - 3 × 10) / 4 = 80 a column.
+    expect(a.width, closeTo(80, 0.01));
+    expect(b.left - a.right, BlockPage.columnGap);
+    expect(
+      c.width,
+      closeTo(a.width * 2 + BlockPage.columnGap, 0.01),
+      reason: 'two columns line up with two singles',
+    );
+    expect(c.right, closeTo(b.right, 0.01));
   });
 
   testWidgets('a one-column square block stays square; its neighbours share the rest', (

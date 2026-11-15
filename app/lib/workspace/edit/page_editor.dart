@@ -14,6 +14,7 @@ import '../layout_edits.dart';
 import '../model.dart';
 import '../module_registry.dart';
 import '../role_colors.dart';
+import 'layout_sharing.dart';
 
 /// Edit mode's menus for one page of layout [layoutId]. Every change goes
 /// through [LayoutController.edit], so it's saved at once and can be undone.
@@ -484,6 +485,15 @@ Future<void> editPageSettings(
                   const SizedBox(height: 8),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.ios_share),
+                    title: const Text('Copy page as text'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      unawaited(copyAsText(context, page: current));
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.copy),
                     title: const Text('Duplicate page'),
                     onTap: () async {
@@ -515,9 +525,10 @@ Future<void> editPageSettings(
   );
 }
 
-/// Adds a page after [afterId]: blank, or a copy of the current one. Opens it.
+/// Adds a page after [current]: blank, a copy, from a template, or
+/// imported. Opens it.
 Future<void> addPage(BuildContext context, WidgetRef ref, int layoutId, PageSpec current) async {
-  final choice = await showModalBottomSheet<bool>(
+  final choice = await showModalBottomSheet<Future<void> Function()>(
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(
@@ -526,22 +537,46 @@ Future<void> addPage(BuildContext context, WidgetRef ref, int layoutId, PageSpec
           ListTile(
             leading: const Icon(Icons.add_box_outlined),
             title: const Text('Blank page'),
-            onTap: () => Navigator.pop(ctx, false),
+            onTap: () => Navigator.pop(ctx, () => _addPage(ref, layoutId, current, blankPage())),
           ),
           ListTile(
             leading: const Icon(Icons.copy),
             title: Text('Copy of ${current.title}'),
-            onTap: () => Navigator.pop(ctx, true),
+            onTap: () => Navigator.pop(
+              ctx,
+              () => _addPage(
+                ref,
+                layoutId,
+                current,
+                current.withFreshIds(title: '${current.title} 2'),
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.dashboard_outlined),
+            title: const Text('From a template'),
+            onTap: () => Navigator.pop(ctx, () => addPageFrom(context, ref, layoutId, current)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.content_paste_go),
+            title: const Text('Paste a page'),
+            subtitle: const Text('copied as text from page settings'),
+            onTap: () => Navigator.pop(
+              ctx,
+              () => addPageFrom(context, ref, layoutId, current, source: ImportSource.clipboard),
+            ),
           ),
         ],
       ),
     ),
   );
-  if (choice == null) return;
-  final page = choice ? current.withFreshIds(title: '${current.title} 2') : blankPage();
+  await choice?.call();
+}
+
+Future<void> _addPage(WidgetRef ref, int layoutId, PageSpec after, PageSpec page) async {
   await ref
       .read(layoutsProvider.notifier)
-      .edit(layoutId, (l) => l.addPage(page, afterId: current.id));
+      .edit(layoutId, (l) => l.addPage(page, afterId: after.id));
   ref.read(selectedPageProvider.notifier).select(page.id);
 }
 

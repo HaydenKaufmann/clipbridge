@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "name": "Trackpad",
+  "theme": {
+    "preset": "pixel_indigo"
+  },
+  "pages": [
+    {
+      "id": "pad",
+      "title": "PAD",
+      "icon": "trackpad",
+      "header": false,
+      "sections": [
+        {
+          "id": "pad-top",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "pad-notice",
+              "module": "connect_notice",
+              "settings": {
+                "message": "Connect to a paired dongle to use the trackpad."
+              }
+            },
+            {
+              "id": "pad-keys",
+              "module": "key_bar"
+            }
+          ]
+        },
+        {
+          "id": "pad-fill",
+          "type": "fill",
+          "flex": 1,
+          "block": {
+            "id": "pad-trackpad",
+            "module": "trackpad"
+          }
+        },
+        {
+          "id": "pad-bottom",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "pad-buttons",
+              "module": "mouse_buttons"
+            },
+            {
+              "id": "pad-keyboard",
+              "module": "keyboard_toggle",
+              "span": 1
+            },
+            {
+              "id": "pad-send",
+              "module": "action_button",
+              "settings": {
+                "label": "Send clipboard",
+                "icon": "send",
+                "action": {
+                  "type": "send_clipboard"
+                }
+              },
+              "span": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

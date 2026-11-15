@@ -1,0 +1,381 @@
+{
+  "format": 1,
+  "name": "Developer",
+  "theme": {
+    "preset": "terminal"
+  },
+  "pages": [
+    {
+      "id": "dev",
+      "title": "DEV",
+      "icon": "terminal",
+      "actions": [
+        {
+          "id": "dev-keyboard",
+          "module": "keyboard_toggle",
+          "span": 1
+        }
+      ],
+      "sections": [
+        {
+          "id": "dev-apps",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "dev-terminal",
+              "module": "action_button",
+              "settings": {
+                "label": "Terminal",
+                "icon": "terminal",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "space",
+                      "m": 8
+                    },
+                    {
+                      "t": "wait",
+                      "ms": 300
+                    },
+                    {
+                      "t": "text",
+                      "v": "Terminal"
+                    },
+                    {
+                      "t": "wait",
+                      "ms": 300
+                    },
+                    {
+                      "t": "key",
+                      "k": "return",
+                      "m": 0
+                    }
+                  ]
+                },
+                "filled": true
+              },
+              "span": 2
+            },
+            {
+              "id": "dev-switch",
+              "module": "action_button",
+              "settings": {
+                "label": "Switch app",
+                "icon": "window",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "tab",
+                      "m": 8
+                    }
+                  ]
+                }
+              },
+              "span": 2
+            }
+          ]
+        },
+        {
+          "id": "dev-edit",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "dev-copy",
+              "module": "action_button",
+              "settings": {
+                "label": "Copy",
+                "icon": "copy",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "c",
+                      "m": 8
+                    }
+                  ]
+                }
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-paste",
+              "module": "action_button",
+              "settings": {
+                "label": "Paste",
+                "icon": "paste",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "v",
+                      "m": 8
+                    }
+                  ]
+                }
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-undo",
+              "module": "action_button",
+              "settings": {
+                "label": "Undo",
+                "icon": "undo",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "z",
+                      "m": 8
+                    }
+                  ]
+                },
+                "color": "neutral"
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-redo",
+              "module": "action_button",
+              "settings": {
+                "label": "Redo",
+                "icon": "redo",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "z",
+                      "m": 10
+                    }
+                  ]
+                },
+                "color": "neutral"
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-save",
+              "module": "action_button",
+              "settings": {
+                "label": "Save",
+                "icon": "star",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "s",
+                      "m": 8
+                    }
+                  ]
+                },
+                "color": "secondary"
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-find",
+              "module": "action_button",
+              "settings": {
+                "label": "Find",
+                "icon": "search",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "f",
+                      "m": 8
+                    }
+                  ]
+                },
+                "color": "secondary"
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-shot",
+              "module": "action_button",
+              "settings": {
+                "label": "Screenshot",
+                "icon": "screenshot",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "4",
+                      "m": 10
+                    }
+                  ]
+                },
+                "color": "secondary"
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-compose",
+              "module": "action_button",
+              "settings": {
+                "label": "Type to send",
+                "icon": "edit",
+                "action": {
+                  "type": "compose"
+                },
+                "color": "secondary"
+              },
+              "span": 1
+            },
+            {
+              "id": "dev-keys",
+              "module": "key_bar"
+            }
+          ]
+        },
+        {
+          "id": "dev-history",
+          "type": "fill",
+          "flex": 1,
+          "block": {
+            "id": "dev-list",
+            "module": "history_list"
+          }
+        }
+      ]
+    },
+    {
+      "id": "dev-remote",
+      "title": "REMOTE",
+      "icon": "remote",
+      "actions": [
+        {
+          "id": "dev-remote-keyboard",
+          "module": "keyboard_toggle",
+          "span": 1
+        },
+        {
+          "id": "dev-remote-help",
+          "module": "help",
+          "settings": {
+            "topic": "remote"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "id": "dev-remote-top",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "dev-remote-notice",
+              "module": "connect_notice",
+              "settings": {
+                "message": "Connect to a paired dongle to use the trackpad."
+              }
+            },
+            {
+              "id": "dev-remote-keys",
+              "module": "key_bar"
+            }
+          ]
+        },
+        {
+          "id": "dev-remote-pad",
+          "type": "fill",
+          "flex": 1,
+          "block": {
+            "id": "dev-remote-trackpad",
+            "module": "trackpad"
+          }
+        },
+        {
+          "id": "dev-remote-bottom",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "dev-remote-buttons",
+              "module": "mouse_buttons"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dev-clipboard",
+      "title": "CLIPBOARD",
+      "heading": "CLIPBRIDGE",
+      "icon": "clipboard",
+      "mark": true,
+      "background": "grid",
+      "actions": [
+        {
+          "id": "dev-clipboard-help",
+          "module": "help",
+          "settings": {
+            "topic": "clipboard",
+            "walkthrough": true
+          }
+        }
+      ],
+      "sections": [
+        {
+          "id": "dev-clipboard-top",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "dev-clipboard-status",
+              "module": "status_card"
+            },
+            {
+              "id": "dev-clipboard-search",
+              "module": "history_search"
+            }
+          ]
+        },
+        {
+          "id": "dev-clipboard-history",
+          "type": "fill",
+          "flex": 1,
+          "block": {
+            "id": "dev-clipboard-list",
+            "module": "history_list"
+          }
+        },
+        {
+          "id": "dev-clipboard-bottom",
+          "type": "grid",
+          "dock": true,
+          "blocks": [
+            {
+              "id": "dev-clipboard-progress",
+              "module": "transfer_progress"
+            },
+            {
+              "id": "dev-clipboard-send",
+              "module": "send_clipboard",
+              "span": 2
+            },
+            {
+              "id": "dev-clipboard-fetch",
+              "module": "fetch_clipboard",
+              "span": 1
+            },
+            {
+              "id": "dev-clipboard-compose",
+              "module": "compose",
+              "span": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -314,9 +314,47 @@ class _SectionView extends ConsumerWidget {
     return rows;
   }
 
+  /// One row of cell blocks. Normally each column is a quarter of the width
+  /// (less gaps) and a block spans its columns, so widths line up from row
+  /// to row and a short row leaves the rest empty. In a row that mixes
+  /// one-column `square` blocks with wider ones (Classic's send row), the
+  /// small ones stay square and the wider ones share what's left.
   Widget _cellRow(List<(BlockSpec, ModuleSpec)> run) {
     final rowsTall = run.map((e) => e.$1.rows).reduce((a, b) => a > b ? a : b);
     final height = ModuleSpec.cellHeight * rowsTall + BlockPage.rowGap * (rowsTall - 1);
+    bool squared((BlockSpec, ModuleSpec) e) => e.$2.square && e.$1.span == 1;
+    final mixed = run.any(squared) && run.any((e) => !squared(e));
+    Widget view(BlockSpec b) => _BlockView(
+      block: b,
+      page: page,
+      modules: modules,
+      placement: Placement.grid,
+      editing: editing,
+    );
+
+    if (!mixed) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: BlockPage.gutter),
+        child: SizedBox(
+          height: height,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              const gap = BlockPage.columnGap;
+              final column = (box.maxWidth - gap * (GridSection.columns - 1)) / GridSection.columns;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, (b, _)) in run.indexed) ...[
+                    if (i > 0) const SizedBox(width: gap),
+                    SizedBox(width: column * b.span + gap * (b.span - 1), child: view(b)),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: BlockPage.gutter),
       child: SizedBox(

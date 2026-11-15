@@ -13,6 +13,7 @@ import '../layout_repository.dart';
 import '../model.dart';
 import '../modules/block_feedback.dart';
 import '../templates.dart';
+import 'layout_sharing.dart';
 import 'theme_picker.dart';
 
 /// Opens the layouts screen.
@@ -138,6 +139,12 @@ class LayoutsScreen extends ConsumerWidget {
                 onTap: () => close(() => _rename(context, ref, l)),
               ),
               ListTile(
+                leading: const Icon(Icons.ios_share),
+                title: const Text('Copy as text'),
+                subtitle: const Text('to share or keep as a backup'),
+                onTap: () => close(() => copyAsText(context, layout: l.layout)),
+              ),
+              ListTile(
                 leading: const Icon(Icons.copy),
                 title: const Text('Duplicate'),
                 onTap: () =>
@@ -242,52 +249,92 @@ class _NameDialogState extends State<_NameDialog> {
   );
 }
 
-/// Makes a new layout from Classic, a blank page, or a copy of one; returns it.
+/// Makes a new layout from a template, a blank page, a copy of one, or an
+/// import; returns it.
 Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
   final s = ref.read(layoutsProvider).value;
   if (s == null) return null;
-  // Each choice: how to get the starting layout, and a name to suggest.
-  final start = await showModalBottomSheet<(Future<Layout> Function(), String)>(
+
+  /// Asks for a name, then saves [layout] under it.
+  Future<StoredLayout?> named(Future<Layout> Function() load, String suggested) async {
+    final layout = await load();
+    if (!context.mounted) return null;
+    final name = await askName(context, title: 'NAME THE LAYOUT', initial: suggested);
+    if (name == null) return null;
+    return ref.read(layoutsProvider.notifier).create(layout.copyWith(name: name));
+  }
+
+  // Each choice is what to do once the sheet has closed.
+  final choice = await showModalBottomSheet<Future<StoredLayout?> Function()>(
     context: context,
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.dashboard_outlined),
-            title: const Text('Start from Classic'),
-            subtitle: const Text('REMOTE, LIBRARY and CLIPBOARD'),
-            onTap: () => Navigator.pop(ctx, (LayoutTemplate.classic.load, '')),
-          ),
-          ListTile(
-            leading: const Icon(Icons.add_box_outlined),
-            title: const Text('Start blank'),
-            subtitle: const Text('one empty page'),
-            onTap: () => Navigator.pop(ctx, (
-              () async => Layout(
-                name: '',
-                pages: [blankPage(title: 'HOME')],
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      final scheme = Theme.of(ctx).colorScheme;
+      Widget label(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+        child: Text(text, style: CbType.heading(ctx, 11, scheme.primary)),
+      );
+      return FractionallySizedBox(
+        heightFactor: 0.85,
+        child: ListView(
+          children: [
+            label('START FROM A TEMPLATE'),
+            for (final t in LayoutTemplate.values)
+              ListTile(
+                leading: const Icon(Icons.dashboard_outlined),
+                title: Text(t.title),
+                subtitle: Text(t.description),
+                onTap: () => Navigator.pop(
+                  ctx,
+                  () => named(
+                    () => ref.read(templateLoaderProvider)(t),
+                    t == LayoutTemplate.classic ? '' : t.title,
+                  ),
+                ),
               ),
-              '',
-            )),
-          ),
-          for (final l in s.layouts)
             ListTile(
-              leading: const Icon(Icons.copy),
-              title: Text('Copy ${l.layout.name}'),
-              onTap: () => Navigator.pop(ctx, (() async => l.layout, '${l.layout.name} copy')),
+              leading: const Icon(Icons.add_box_outlined),
+              title: const Text('Blank'),
+              subtitle: const Text('one empty page'),
+              onTap: () => Navigator.pop(
+                ctx,
+                () => named(
+                  () async => Layout(
+                    name: '',
+                    pages: [blankPage(title: 'HOME')],
+                  ),
+                  '',
+                ),
+              ),
             ),
-        ],
-      ),
-    ),
+            label('COPY ONE OF YOURS'),
+            for (final l in s.layouts)
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: Text('Copy ${l.layout.name}'),
+                onTap: () =>
+                    Navigator.pop(ctx, () => named(() async => l.layout, '${l.layout.name} copy')),
+              ),
+            label('IMPORT'),
+            ListTile(
+              leading: const Icon(Icons.content_paste_go),
+              title: const Text('Paste from the clipboard'),
+              subtitle: const Text('a layout or page copied as text'),
+              onTap: () =>
+                  Navigator.pop(ctx, () => importLayout(context, ref, ImportSource.clipboard)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.file_open_outlined),
+              title: const Text('Open a file'),
+              onTap: () => Navigator.pop(ctx, () => importLayout(context, ref, ImportSource.file)),
+            ),
+          ],
+        ),
+      );
+    },
   );
-  if (start == null || !context.mounted) return null;
-  final (load, suggested) = start;
-  final layout = await load();
-  if (!context.mounted) return null;
-  final name = await askName(context, title: 'NAME THE LAYOUT', initial: suggested);
-  if (name == null) return null;
-  return ref.read(layoutsProvider.notifier).create(layout.copyWith(name: name));
+  return choice?.call();
 }
 
 /// Picks the layout dongle [d] uses: the default, or one of its own.

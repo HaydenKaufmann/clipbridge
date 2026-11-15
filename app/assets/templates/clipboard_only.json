@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "name": "Clipboard only",
+  "theme": {
+    "preset": "pixel_indigo"
+  },
+  "pages": [
+    {
+      "id": "co-clipboard",
+      "title": "CLIPBOARD",
+      "heading": "CLIPBRIDGE",
+      "icon": "clipboard",
+      "mark": true,
+      "background": "grid",
+      "actions": [
+        {
+          "id": "co-clipboard-help",
+          "module": "help",
+          "settings": {
+            "topic": "clipboard",
+            "walkthrough": true
+          }
+        }
+      ],
+      "sections": [
+        {
+          "id": "co-clipboard-top",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "co-clipboard-status",
+              "module": "status_card"
+            },
+            {
+              "id": "co-clipboard-search",
+              "module": "history_search"
+            }
+          ]
+        },
+        {
+          "id": "co-clipboard-history",
+          "type": "fill",
+          "flex": 1,
+          "block": {
+            "id": "co-clipboard-list",
+            "module": "history_list"
+          }
+        },
+        {
+          "id": "co-clipboard-bottom",
+          "type": "grid",
+          "dock": true,
+          "blocks": [
+            {
+              "id": "co-clipboard-progress",
+              "module": "transfer_progress"
+            },
+            {
+              "id": "co-clipboard-send",
+              "module": "send_clipboard",
+              "span": 2
+            },
+            {
+              "id": "co-clipboard-fetch",
+              "module": "fetch_clipboard",
+              "span": 1
+            },
+            {
+              "id": "co-clipboard-compose",
+              "module": "compose",
+              "span": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

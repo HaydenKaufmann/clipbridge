@@ -1,0 +1,173 @@
+{
+  "format": 1,
+  "name": "Presenter",
+  "theme": {
+    "preset": "pixel_indigo"
+  },
+  "pages": [
+    {
+      "id": "slides",
+      "title": "SLIDES",
+      "icon": "slideshow",
+      "accent": "tertiary",
+      "actions": [
+        {
+          "id": "slides-help",
+          "module": "help",
+          "settings": {
+            "topic": "remote"
+          }
+        }
+      ],
+      "sections": [
+        {
+          "id": "slides-nav",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "slides-notice",
+              "module": "connect_notice",
+              "settings": {
+                "message": "Connect to a paired dongle to control your slides."
+              }
+            },
+            {
+              "id": "slides-prev",
+              "module": "action_button",
+              "settings": {
+                "label": "Previous",
+                "icon": "skip_previous",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "left",
+                      "m": 0
+                    }
+                  ]
+                }
+              },
+              "span": 2,
+              "rows": 2
+            },
+            {
+              "id": "slides-next",
+              "module": "action_button",
+              "settings": {
+                "label": "Next",
+                "icon": "skip_next",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "right",
+                      "m": 0
+                    }
+                  ]
+                },
+                "filled": true
+              },
+              "span": 2,
+              "rows": 2
+            }
+          ]
+        },
+        {
+          "id": "slides-show",
+          "type": "grid",
+          "blocks": [
+            {
+              "id": "slides-keynote",
+              "module": "action_button",
+              "settings": {
+                "label": "Play Keynote",
+                "icon": "play",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "p",
+                      "m": 12
+                    }
+                  ]
+                }
+              },
+              "span": 2
+            },
+            {
+              "id": "slides-ppt",
+              "module": "action_button",
+              "settings": {
+                "label": "Play PowerPoint",
+                "icon": "play",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "return",
+                      "m": 10
+                    }
+                  ]
+                }
+              },
+              "span": 2
+            },
+            {
+              "id": "slides-black",
+              "module": "action_button",
+              "settings": {
+                "label": "Black screen",
+                "icon": "page",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "b",
+                      "m": 0
+                    }
+                  ]
+                },
+                "color": "neutral"
+              },
+              "span": 2
+            },
+            {
+              "id": "slides-end",
+              "module": "action_button",
+              "settings": {
+                "label": "End show",
+                "icon": "undo",
+                "action": {
+                  "type": "steps",
+                  "steps": [
+                    {
+                      "t": "key",
+                      "k": "esc",
+                      "m": 0
+                    }
+                  ]
+                },
+                "color": "error"
+              },
+              "span": 2
+            }
+          ]
+        },
+        {
+          "id": "slides-pointer",
+          "type": "fill",
+          "flex": 1,
+          "block": {
+            "id": "slides-pad",
+            "module": "trackpad"
+          }
+        }
+      ]
+    }
+  ]
+}

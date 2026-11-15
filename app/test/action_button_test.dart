@@ -216,11 +216,14 @@ void main() {
   });
 
   testWidgets('one column wide is icon only; the label moves to the tooltip', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
     await pump(tester, button(const SendClipboard(), span: 1));
     expect(find.text('Send clipboard'), findsNothing);
     expect(find.byTooltip('Send clipboard'), findsOneWidget);
-    final size = tester.getSize(theButton);
-    expect(size.width, size.height, reason: 'square');
+    // A quarter of a phone's grid: (390 - 2 × 20 gutter - 3 × 10 gap) / 4.
+    expect(tester.getSize(theButton), const Size(80, 54));
   });
 
   test('settings round-trip and keep what this version doesn\'t know', () {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,6 +16,7 @@ import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/state/theme_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
+import 'package:clipbridge/workspace/layout_io.dart';
 import 'package:clipbridge/workspace/model.dart';
 
 import 'support/layouts.dart';
@@ -62,7 +64,7 @@ Future<ProviderContainer> pump(WidgetTester tester, {double width = 390}) async 
         historyProvider.overrideWith(_EmptyHistory.new),
         libraryProvider.overrideWith(_EmptyLibrary.new),
         layoutRepositoryProvider.overrideWith((_) async => repo),
-        firstLayoutProvider.overrideWithValue(() async => classicLayout()),
+        templatesFromDisk(),
       ],
       child: Consumer(
         builder: (_, ref, _) {
@@ -160,7 +162,7 @@ void main() {
     expect(find.text('The default (Classic)'), findsOneWidget);
     await tester.tap(find.text('New layout for this dongle'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start blank'));
+    await tester.tap(find.text('Blank'));
     await tester.pumpAndSettle();
     await typeName(tester, 'Work');
 
@@ -183,7 +185,7 @@ void main() {
 
     await tester.tap(find.byTooltip('New layout'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start from Classic'));
+    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Classic')));
     await tester.pumpAndSettle();
     await typeName(tester, 'Home');
     expect(find.text('Home'), findsOneWidget);
@@ -212,6 +214,135 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(saved.values.map((l) => l.$1.name), ['Home office']);
+  });
+
+  group('sharing', () {
+    String? phoneClipboard;
+    setUp(() => phoneClipboard = null);
+
+    void fakeClipboard(WidgetTester tester) => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          switch (call.method) {
+            case 'Clipboard.setData':
+              phoneClipboard = (call.arguments as Map)['text'] as String?;
+            case 'Clipboard.getData':
+              return phoneClipboard == null ? null : {'text': phoneClipboard};
+          }
+          return null;
+        });
+
+    testWidgets('a layout copies out as text, and imports back after a review', (tester) async {
+      await pump(tester);
+      fakeClipboard(tester);
+      await openLayoutsScreen(tester);
+
+      await tester.tap(find.text('Classic'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Copy as text'));
+      await tester.pumpAndSettle();
+      expect(phoneClipboard, contains('clipbridge-layout'));
+      expect(find.textContaining('Copied.'), findsOneWidget);
+
+      // Someone hands over a layout with a button that types.
+      phoneClipboard = exportLayout(
+        Layout(
+          name: 'Shared',
+          pages: [
+            PageSpec(
+              id: 's',
+              title: 'SHARED',
+              sections: [
+                GridSection(
+                  id: 'g',
+                  blocks: [
+                    BlockSpec(
+                      id: 'b',
+                      module: 'action_button',
+                      span: 2,
+                      settings: BlockSettings({
+                        'label': 'Copy',
+                        'action': {
+                          'type': 'steps',
+                          'steps': [
+                            {'t': 'text', 'v': 'rm -rf ~'},
+                          ],
+                        },
+                      }),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await tester.tap(find.byTooltip('New layout'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Paste from the clipboard'),
+        200,
+        scrollable: find
+            .descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.tap(find.text('Paste from the clipboard'));
+      await tester.pumpAndSettle();
+      expect(find.text('IMPORT THIS LAYOUT?'), findsOneWidget);
+      expect(find.text('"Copy" on SHARED'), findsOneWidget);
+      expect(find.text('"rm -rf ~"'), findsOneWidget, reason: 'what the button really types');
+
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+      expect(saved.values.map((l) => l.$1.name), ['Classic', 'Shared']);
+    });
+
+    testWidgets('cancelling the review imports nothing; bad text says why', (tester) async {
+      await pump(tester);
+      fakeClipboard(tester);
+      await openLayoutsScreen(tester);
+      final sheet = find
+          .descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable))
+          .first;
+
+      phoneClipboard = 'not a layout';
+      await tester.tap(find.byTooltip('New layout'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Paste from the clipboard'),
+        200,
+        scrollable: sheet,
+      );
+      await tester.tap(find.text('Paste from the clipboard'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('isn\'t JSON'), findsOneWidget);
+
+      phoneClipboard = exportLayout(classicLayout().copyWith(name: 'Again'));
+      await tester.tap(find.byTooltip('New layout'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Paste from the clipboard'),
+        200,
+        scrollable: sheet,
+      );
+      await tester.tap(find.text('Paste from the clipboard'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(saved.values.map((l) => l.$1.name), ['Classic']);
+    });
+  });
+
+  testWidgets('a new layout can start from any template', (tester) async {
+    await pump(tester);
+    await openLayoutsScreen(tester);
+    await tester.tap(find.byTooltip('New layout'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Presenter'));
+    await tester.pumpAndSettle();
+    await typeName(tester, 'Talks');
+    final talks = saved.values.last.$1;
+    expect(talks.name, 'Talks');
+    expect(talks.pages.single.title, 'SLIDES');
   });
 
   testWidgets('the default layout can\'t be deleted', (tester) async {

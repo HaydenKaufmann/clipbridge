@@ -49,3 +49,6 @@ app.*.map.json
 
 # Signed firmware bundled at build time (assets/firmware/README.md)
 /assets/firmware/*.cbfw
+
+# Golden-test failure images
+test/failures/

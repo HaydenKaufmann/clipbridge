@@ -17,3 +17,8 @@ Layout classicLayout() =>
 Override activeLayout([Layout? layout]) => activeLayoutProvider.overrideWithValue(
   AsyncData(StoredLayout(id: 1, layout: layout ?? classicLayout(), isDefault: true)),
 );
+
+/// Loads bundled templates from disk instead of the asset bundle.
+Override templatesFromDisk() => templateLoaderProvider.overrideWithValue(
+  (t) async => LayoutTemplate.parse(File(t.assetPath).readAsStringSync()),
+);
