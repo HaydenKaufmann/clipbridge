@@ -18,6 +18,8 @@ import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 
+import 'support/layouts.dart';
+
 const _workMac = KnownDongle(id: 'AA:01', name: 'Work Mac', publicKey: 'AAAA', firmware: 'v0.2.0');
 const _stranger = NearbyDongle(id: 'BB:02', advertisedName: 'ClipBridge-1A2B', rssi: -50);
 
@@ -93,6 +95,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, _FakeDongle dongle) async {
         dongleProvider.overrideWith(() => dongle),
         historyProvider.overrideWith(_EmptyHistory.new),
         libraryProvider.overrideWith(_EmptyLibrary.new),
+        activeLayout(),
       ],
       child: MaterialApp(theme: CbTheme.light(), home: const AppRoot()),
     ),

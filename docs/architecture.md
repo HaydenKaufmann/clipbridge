@@ -213,7 +213,10 @@ crypto/  history/  media/  PairingSession, InputBatch/RemoteInput, ClipBridgeCry
 | Class | File | Notes |
 |---|---|---|
 | `DongleController` | `state/dongle_controller.dart` | Scans for the service UUID (preferring the last-used dongle), connects, reconnects every 3 s after a drop, restores the pairing, exposes `DongleState` |
-| `AppRoot` | `screens/app_root.dart` | Opens on the dongle list (`DonglesScreen`) and moves to the tabs (`AppShell`, on Remote) when a paired dongle connects; the Dongle tab comes back (`shellOpenProvider` in `state/navigation.dart`) |
+| `AppRoot` | `screens/app_root.dart` | Opens on the dongle list (`DonglesScreen`) and moves to the tabs (`WorkspaceShell`, on the first page) when a paired dongle connects; the Dongle tab comes back (`shellOpenProvider` in `state/navigation.dart`) |
+| `WorkspaceShell` | `workspace/workspace_shell.dart` | Tabs built from the active layout's pages (MORE past five), each drawn by `BlockPage` (`workspace/block_page.dart`) from its sections and blocks; see `docs/modular-frontend.md` |
+| `LayoutController` | `state/layout_controller.dart` | The user's layouts (JSON in the `layouts` table) and which dongle uses which; seeds Classic on first run; `activeLayoutProvider` picks the targeted dongle's layout or the default, and the app theme follows it |
+| `ModuleRegistry` | `workspace/module_registry.dart` | Every kind of block: where it can go, its sizes and settings, and the widget that draws it (`workspace/modules/`) |
 | `HistoryController` | `state/history_controller.dart` | Saves text *before* sending so failed sends can be retried; refreshes on every change |
 | `ClipBridgeDevice` | `ble/clipbridge_device.dart` | One instance per connection; all sends go through a single queue so counters reach the dongle in order; handles replay resync and chunked transfers |
 | `PairingSession` | `pairing/pairing_session.dart` | App side of commit/reveal; aborts if the dongle's reveal doesn't match its commitment |

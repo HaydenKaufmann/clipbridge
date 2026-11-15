@@ -1,0 +1,134 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../workspace/layout_repository.dart';
+import '../workspace/model.dart';
+import '../workspace/templates.dart';
+import 'dongle_controller.dart';
+import 'history_controller.dart';
+
+final layoutRepositoryProvider = FutureProvider<LayoutRepository>(
+  (ref) async => LayoutRepository(await ref.watch(appDatabaseProvider.future)),
+);
+
+/// Loads the template a fresh install starts with. A provider so tests can
+/// supply it without the asset bundle.
+final firstLayoutProvider = Provider<Future<Layout> Function()>((_) => LayoutTemplate.classic.load);
+
+/// Every saved layout and which dongle uses which.
+class LayoutsState {
+  /// Default first.
+  final List<StoredLayout> layouts;
+
+  /// Dongle id → layout id, for dongles that don't use the default.
+  final Map<String, int> assignments;
+
+  const LayoutsState({required this.layouts, required this.assignments});
+
+  StoredLayout get defaultLayout =>
+      layouts.firstWhere((l) => l.isDefault, orElse: () => layouts.first);
+
+  StoredLayout? byId(int id) => layouts.where((l) => l.id == id).firstOrNull;
+
+  /// The layout [dongleId] uses: its own, or the default.
+  StoredLayout layoutFor(String? dongleId) => byId(assignments[dongleId] ?? -1) ?? defaultLayout;
+
+  /// The dongles using layout [id] (not counting those on the default).
+  Iterable<String> donglesUsing(int id) => [
+    for (final MapEntry(:key, :value) in assignments.entries)
+      if (value == id) key,
+  ];
+
+  LayoutsState copyWith({List<StoredLayout>? layouts, Map<String, int>? assignments}) =>
+      LayoutsState(layouts: layouts ?? this.layouts, assignments: assignments ?? this.assignments);
+}
+
+final layoutsProvider = AsyncNotifierProvider<LayoutController, LayoutsState>(LayoutController.new);
+
+/// The user's layouts. A fresh install (or an upgrade from before layouts)
+/// gets the Classic layout as its default, so nothing changes until the user
+/// changes it. Every change is saved at once and updates the state in place,
+/// so pages don't flash a loading state on each edit.
+class LayoutController extends AsyncNotifier<LayoutsState> {
+  @override
+  Future<LayoutsState> build() async {
+    final repo = await ref.watch(layoutRepositoryProvider.future);
+    var layouts = await repo.all();
+    if (layouts.isEmpty) {
+      await repo.insert(await ref.read(firstLayoutProvider)(), makeDefault: true);
+      layouts = await repo.all();
+    }
+    return LayoutsState(layouts: layouts, assignments: await repo.assignments());
+  }
+
+  Future<LayoutRepository> get _repo => ref.read(layoutRepositoryProvider.future);
+
+  Future<LayoutsState> get _current async => state.value ?? await future;
+
+  void _set(LayoutsState s) => state = AsyncData(s);
+
+  /// Saves [layout] over layout [id].
+  Future<void> save(int id, Layout layout) async {
+    final s = await _current;
+    await (await _repo).update(id, layout);
+    _set(
+      s.copyWith(layouts: [for (final l in s.layouts) l.id == id ? l.copyWith(layout: layout) : l]),
+    );
+  }
+
+  /// Adds a layout; returns it. With [makeDefault] it becomes the default.
+  Future<StoredLayout> create(Layout layout, {bool makeDefault = false}) async {
+    final s = await _current;
+    final added = await (await _repo).insert(layout, makeDefault: makeDefault);
+    _set(
+      s.copyWith(
+        layouts: [
+          for (final l in s.layouts) added.isDefault ? l.copyWith(isDefault: false) : l,
+          added,
+        ],
+      ),
+    );
+    return added;
+  }
+
+  Future<void> setDefault(int id) async {
+    final s = await _current;
+    await (await _repo).setDefault(id);
+    _set(s.copyWith(layouts: [for (final l in s.layouts) l.copyWith(isDefault: l.id == id)]));
+  }
+
+  /// Deletes a layout that isn't the default; its dongles go back to the default.
+  Future<void> delete(int id) async {
+    final s = await _current;
+    await (await _repo).delete(id);
+    _set(
+      LayoutsState(
+        layouts: [
+          for (final l in s.layouts)
+            if (l.id != id) l,
+        ],
+        assignments: {...s.assignments}..removeWhere((_, v) => v == id),
+      ),
+    );
+  }
+
+  /// Gives a dongle its own layout, or (null) puts it back on the default.
+  Future<void> assign(String dongleId, int? layoutId) async {
+    final s = await _current;
+    await (await _repo).assign(dongleId, layoutId);
+    final assignments = {...s.assignments};
+    if (layoutId == null) {
+      assignments.remove(dongleId);
+    } else {
+      assignments[dongleId] = layoutId;
+    }
+    _set(s.copyWith(assignments: assignments));
+  }
+}
+
+/// The layout on screen: the one for the dongle the app is using (or last
+/// used), else the default. The shell offers to reset a layout that couldn't
+/// be read or has no pages; nothing is overwritten unless the user says so.
+final activeLayoutProvider = Provider<AsyncValue<StoredLayout>>((ref) {
+  final target = ref.watch(dongleProvider.select((d) => d.targetId));
+  return ref.watch(layoutsProvider).whenData((s) => s.layoutFor(target));
+});

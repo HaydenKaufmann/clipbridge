@@ -4,23 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../screens/app_shell.dart';
+import '../state/layout_controller.dart';
 import '../state/navigation.dart';
+import '../theme/cb_theme.dart';
 import '../widgets/walkthrough.dart';
 import 'block_page.dart';
 import 'icons.dart';
+import 'layout_repository.dart';
 import 'model.dart';
 import 'modules/remote_session.dart';
+import 'shell_tab_bar.dart';
 import 'templates.dart';
-
-/// Draw the tabs from the active layout instead of the fixed screens. Off by
-/// default until layouts are stored; turn it on with
-/// `flutter run --dart-define=CB_BLOCK_SHELL=true`.
-final useBlockShellProvider = Provider<bool>((_) => const bool.fromEnvironment('CB_BLOCK_SHELL'));
-
-/// The layout the shell draws. For now always the Classic template; once
-/// layouts are stored it's the connected dongle's layout, or the default.
-final activeLayoutProvider = FutureProvider<Layout>((_) => LayoutTemplate.classic.load());
 
 /// The tabs, built from the active layout's pages, and the bar that switches
 /// them. DONGLE, always last, goes back to the dongle list. With more pages
@@ -36,7 +30,10 @@ class WorkspaceShell extends ConsumerWidget {
     final layout = ref.watch(activeLayoutProvider);
     final scheme = Theme.of(context).colorScheme;
     return switch (layout) {
-      AsyncData(:final value) when value.pages.isNotEmpty => _Shell(layout: value),
+      AsyncValue(value: final stored?) when stored.layout.pages.isNotEmpty => _Shell(
+        layout: stored.layout,
+      ),
+      AsyncValue(value: final stored?) => _Broken(stored: stored),
       AsyncError(:final error) => Material(
         color: scheme.surface,
         child: Center(child: Text('Couldn\'t load your layout: $error')),
@@ -46,6 +43,54 @@ class WorkspaceShell extends ConsumerWidget {
         child: const Center(child: CircularProgressIndicator()),
       ),
     };
+  }
+}
+
+/// A layout that couldn't be read, or has no pages: say so, and offer to
+/// start it again from Classic (the only thing that overwrites it).
+class _Broken extends ConsumerWidget {
+  final StoredLayout stored;
+
+  const _Broken({required this.stored});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                stored.unreadable
+                    ? 'Couldn\'t read the layout "${stored.layout.name}".'
+                    : 'The layout "${stored.layout.name}" has no pages.',
+                textAlign: TextAlign.center,
+                style: CbType.mono(14, scheme.onSurface),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () async {
+                  final classic = await LayoutTemplate.classic.load();
+                  await ref
+                      .read(layoutsProvider.notifier)
+                      .save(stored.id, classic.copyWith(name: stored.layout.name));
+                },
+                child: const Text('RESET TO CLASSIC'),
+              ),
+              TextButton(
+                onPressed: ref.read(shellOpenProvider.notifier).close,
+                child: const Text('back to your dongles'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

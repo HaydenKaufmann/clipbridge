@@ -115,6 +115,14 @@ the existing unlock controller and never shows its text on the button.
   The shell tests run against both shells and pass; side-by-side screenshots
   of Classic differ only by a few points of vertical spacing.
 
+- **Step 5 (done)**: schema 4 adds `layouts` and `dongle_layouts`;
+  `LayoutRepository` keeps exactly one default and drops a deleted layout's
+  assignments; `LayoutController` seeds Classic on first run (so upgrades look
+  the same) and `activeLayoutProvider` follows the targeted dongle. The new
+  shell is the only shell: `app_shell.dart` and the three fixed screens are
+  gone, and the build flag with them. A layout that can't be read or has no
+  pages shows a "reset to Classic" screen; nothing is overwritten otherwise.
+
 ## Code structure
 
 ```

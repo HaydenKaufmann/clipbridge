@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/dongle_controller.dart';
 import '../state/navigation.dart';
-import 'app_shell.dart';
 import 'dongles_screen.dart';
 import '../workspace/workspace_shell.dart';
 
@@ -29,13 +28,7 @@ class AppRoot extends ConsumerWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ref.read(shellOpenProvider.notifier).close();
       },
-      child: IndexedStack(
-        index: open ? 1 : 0,
-        children: [
-          const DonglesScreen(),
-          if (ref.watch(useBlockShellProvider)) const WorkspaceShell() else const AppShell(),
-        ],
-      ),
+      child: IndexedStack(index: open ? 1 : 0, children: const [DonglesScreen(), WorkspaceShell()]),
     );
   }
 }

@@ -20,6 +20,8 @@ import 'package:clipbridge/workspace/modules/live_keyboard.dart';
 import 'package:clipbridge/workspace/modules/remote_session.dart';
 import 'package:clipbridge/workspace/workspace_shell.dart';
 
+import 'support/layouts.dart';
+
 class _Dongle extends DongleController {
   final bool connected;
   _Dongle({this.connected = false});
@@ -76,7 +78,7 @@ Future<ProviderContainer> pump(
         dongleProvider.overrideWith(() => _Dongle(connected: connected)),
         historyProvider.overrideWith(_EmptyHistory.new),
         libraryProvider.overrideWith(_EmptyLibrary.new),
-        if (layout != null) activeLayoutProvider.overrideWith((_) => layout),
+        if (layout != null) activeLayout(layout),
       ],
       child: MaterialApp(theme: CbTheme.light(), home: home),
     ),
@@ -200,6 +202,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
       expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('a layout with no pages says so and offers a reset', (tester) async {
+      await pump(
+        tester,
+        const WorkspaceShell(),
+        layout: const Layout(name: 'Empty', pages: []),
+      );
+      expect(find.text('The layout "Empty" has no pages.'), findsOneWidget);
+      expect(find.text('RESET TO CLASSIC'), findsOneWidget);
     });
 
     testWidgets('a selected page that no longer exists falls back to the first', (tester) async {
