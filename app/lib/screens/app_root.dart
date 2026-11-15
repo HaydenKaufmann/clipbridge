@@ -5,6 +5,7 @@ import '../state/dongle_controller.dart';
 import '../state/navigation.dart';
 import 'app_shell.dart';
 import 'dongles_screen.dart';
+import '../workspace/workspace_shell.dart';
 
 /// Switches between the dongle list and the tabs. The app opens on the list and
 /// moves to the tabs, on REMOTE, as soon as a paired dongle is connected.
@@ -28,7 +29,13 @@ class AppRoot extends ConsumerWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ref.read(shellOpenProvider.notifier).close();
       },
-      child: IndexedStack(index: open ? 1 : 0, children: const [DonglesScreen(), AppShell()]),
+      child: IndexedStack(
+        index: open ? 1 : 0,
+        children: [
+          const DonglesScreen(),
+          if (ref.watch(useBlockShellProvider)) const WorkspaceShell() else const AppShell(),
+        ],
+      ),
     );
   }
 }

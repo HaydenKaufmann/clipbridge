@@ -175,6 +175,7 @@ sealed class Section {
       'grid' => GridSection(
         id: id,
         blocks: [for (final b in _maps(j['blocks'])) BlockSpec.fromJson(b)],
+        docked: _get(j, 'dock', false),
       ),
       'fill' => switch (j['block']) {
         final Map<Object?, Object?> b => FillSection(
@@ -200,12 +201,18 @@ class GridSection extends Section {
   @override
   final List<BlockSpec> blocks;
 
-  const GridSection({required String id, required this.blocks}) : super(id);
+  /// Pinned to the bottom edge of the page, below everything else; the
+  /// phone keyboard covers it rather than pushing it up (the clipboard
+  /// page's send row). Only a page's last sections can be docked.
+  final bool docked;
+
+  const GridSection({required String id, required this.blocks, this.docked = false}) : super(id);
 
   @override
   Map<String, Object?> toJson() => {
     'id': id,
     'type': 'grid',
+    if (docked) 'dock': true,
     'blocks': [for (final b in blocks) b.toJson()],
   };
 }

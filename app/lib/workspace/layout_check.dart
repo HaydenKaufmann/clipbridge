@@ -48,7 +48,13 @@ List<LayoutProblem> checkLayout(Layout layout, ModuleRegistry modules) {
     for (final b in page.headerActions) {
       checkBlock(page, b, Placement.header);
     }
+    var docked = false;
     for (final s in page.sections) {
+      if (s case GridSection(docked: true)) {
+        docked = true;
+      } else if (docked) {
+        problems.add(LayoutProblem(page.id, s.id, 'comes after a docked section'));
+      }
       if (!ids.add(s.id)) problems.add(LayoutProblem(page.id, s.id, 'duplicate id'));
       switch (s) {
         case GridSection(:final blocks):

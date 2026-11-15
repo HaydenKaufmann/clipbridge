@@ -50,7 +50,7 @@ class AppShell extends ConsumerWidget {
             ),
           ),
           if (!keyboardUp)
-            _TabBar(
+            ShellTabBar(
               selected: tab,
               tabs: _tabs,
               onSelect: (i) {
@@ -68,12 +68,18 @@ class AppShell extends ConsumerWidget {
   }
 }
 
-class _TabBar extends StatelessWidget {
+/// The bottom bar: one tab per (icon, label, hint), with a glowing marker on the selected one.
+class ShellTabBar extends StatelessWidget {
   final int selected;
   final List<(IconData, String, String)> tabs;
   final void Function(int) onSelect;
 
-  const _TabBar({required this.selected, required this.tabs, required this.onSelect});
+  const ShellTabBar({
+    super.key,
+    required this.selected,
+    required this.tabs,
+    required this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context) {

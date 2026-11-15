@@ -96,6 +96,7 @@
         {
           "id": "clipboard-bottom",
           "type": "grid",
+          "dock": true,
           "blocks": [
             { "id": "clipboard-progress", "module": "transfer_progress" },
             { "id": "clipboard-send", "module": "send_clipboard", "span": 2 },

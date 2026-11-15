@@ -106,6 +106,15 @@ the existing unlock controller and never shows its text on the button.
 
   ![The presets](images/theme-presets.png)
 
+- **Step 4 (done, behind a flag)**: `block_page.dart` draws a page from its
+  spec (header actions, grid rows with square one-column cells, fill
+  sections, docked sections pinned to the bottom, unsupported blocks, a
+  scrolling page when nothing fills); `workspace_shell.dart` builds the tabs
+  from the active layout (MORE beyond five pages) and drops the live keyboard
+  on page switch. Run it with `flutter run --dart-define=CB_BLOCK_SHELL=true`.
+  The shell tests run against both shells and pass; side-by-side screenshots
+  of Classic differ only by a few points of vertical spacing.
+
 ## Code structure
 
 ```

@@ -231,7 +231,9 @@ class _LibrarySearchFieldState extends ConsumerState<LibrarySearchField> {
 
 /// ALL, each category (hold to edit) and +; sets [libraryFilterProvider].
 class LibraryCategoryChips extends ConsumerWidget {
-  const LibraryCategoryChips({super.key});
+  final EdgeInsets padding;
+
+  const LibraryCategoryChips({super.key, this.padding = CategoryChipRow.defaultPadding});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -242,6 +244,7 @@ class LibraryCategoryChips extends ConsumerWidget {
       categories: data.categories,
       selected: ref.watch(libraryFilterProvider),
       unlocked: ref.watch(unlockedCategoriesProvider),
+      padding: padding,
       onSelect: filter.select,
       onEdit: (c) => showCategorySheet(context, ref, existing: c),
       onAdd: () async {
@@ -253,12 +256,15 @@ class LibraryCategoryChips extends ConsumerWidget {
 }
 
 class CategoryChipRow extends StatelessWidget {
+  static const defaultPadding = EdgeInsets.fromLTRB(20, 10, 14, 6);
+
   final List<Category> categories;
   final int? selected;
   final Set<int> unlocked;
   final ValueChanged<int?> onSelect;
   final ValueChanged<Category> onEdit;
   final VoidCallback onAdd;
+  final EdgeInsets padding;
 
   const CategoryChipRow({
     super.key,
@@ -268,13 +274,14 @@ class CategoryChipRow extends StatelessWidget {
     required this.onSelect,
     required this.onEdit,
     required this.onAdd,
+    this.padding = defaultPadding,
   });
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(20, 10, 14, 6),
+      padding: padding,
       child: Row(
         children: [
           Padding(

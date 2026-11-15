@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/dongle_controller.dart';
 import '../state/library_controller.dart';
 import '../state/navigation.dart';
 import '../widgets/cb_widgets.dart';
@@ -86,6 +87,14 @@ class ModuleSpec {
   /// Needs the page's hidden live-keyboard field (the page adds one).
   final bool usesLiveKeyboard;
 
+  /// Draws to the screen edges and handles its own side padding (lists and
+  /// horizontal scrollers); the page doesn't inset it.
+  final bool bleed;
+
+  /// When the block is shown at all; while this is false the page leaves it
+  /// out entirely, spacing included. Null means always.
+  final bool Function(WidgetRef ref, BlockContext block)? shownWhen;
+
   /// Settings a new block starts with.
   final Map<String, Object?> defaultSettings;
   final Widget Function(BuildContext context, BlockContext block) build;
@@ -101,6 +110,8 @@ class ModuleSpec {
     this.height = BlockHeight.natural,
     this.square = false,
     this.usesLiveKeyboard = false,
+    this.bleed = false,
+    this.shownWhen,
     this.defaultSettings = const {},
     required this.build,
   });
@@ -169,8 +180,9 @@ final builtInModules = ModuleRegistry([
         final ids? => KeyBar.keysById(ids),
         null => KeyBar.allKeys,
       },
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(20, 0, 14, 0),
     ),
+    bleed: true,
   ),
   ModuleSpec(
     id: 'keyboard_toggle',
@@ -193,6 +205,7 @@ final builtInModules = ModuleRegistry([
     group: ModuleGroup.page,
     placements: const {Placement.grid},
     defaultSettings: const {'message': 'Connect to a paired dongle to use this page.'},
+    shownWhen: (ref, _) => !ref.watch(dongleProvider.select((s) => s.canSend)),
     build: (_, b) => NotConnectedNotice(
       message: b.settings.string('message', 'Connect to a paired dongle to use this page.'),
       padding: EdgeInsets.zero,
@@ -242,6 +255,8 @@ final builtInModules = ModuleRegistry([
     icon: Icons.linear_scale,
     group: ModuleGroup.clipboard,
     placements: const {Placement.grid},
+    bleed: true,
+    shownWhen: (ref, _) => ref.watch(dongleProvider.select((s) => s.progress)) != null,
     build: (_, _) => const TransferProgressBar(),
   ),
   ModuleSpec(
@@ -260,6 +275,7 @@ final builtInModules = ModuleRegistry([
     icon: Icons.history,
     group: ModuleGroup.clipboard,
     placements: const {Placement.fill},
+    bleed: true,
     build: (_, _) => const HistoryList(),
   ),
 
@@ -280,7 +296,8 @@ final builtInModules = ModuleRegistry([
     icon: Icons.label_outline,
     group: ModuleGroup.library,
     placements: const {Placement.grid},
-    build: (_, _) => const LibraryCategoryChips(),
+    bleed: true,
+    build: (_, _) => const LibraryCategoryChips(padding: EdgeInsets.fromLTRB(20, 0, 14, 0)),
   ),
   ModuleSpec(
     id: 'library_list',
@@ -289,6 +306,7 @@ final builtInModules = ModuleRegistry([
     icon: Icons.bookmarks_outlined,
     group: ModuleGroup.library,
     placements: const {Placement.fill},
+    bleed: true,
     // `category`: show only this category id instead of following the chips.
     build: (_, b) => LibraryList(category: _category(b)),
   ),
