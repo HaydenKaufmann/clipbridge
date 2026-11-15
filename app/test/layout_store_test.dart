@@ -8,6 +8,7 @@ import 'package:clipbridge/data/app_database.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/state/theme_controller.dart';
+import 'package:clipbridge/workspace/layout_edits.dart';
 import 'package:clipbridge/workspace/layout_repository.dart';
 import 'package:clipbridge/workspace/model.dart';
 
@@ -178,6 +179,31 @@ void main() {
       await layouts.delete(work.id);
       expect(c.read(activeLayoutProvider).value!.layout.name, 'Classic');
       expect(c.read(layoutsProvider).value!.assignments, isEmpty);
+    });
+
+    test('edits can be undone in order; an edit that changes nothing isn\'t recorded', () async {
+      final c = container();
+      final id = (await c.read(layoutsProvider.future)).defaultLayout.id;
+      final layouts = c.read(layoutsProvider.notifier);
+      String name() => c.read(activeLayoutProvider).value!.layout.name;
+      expect(layouts.canUndo(id), isFalse);
+      expect(c.read(canUndoProvider), isFalse);
+
+      await layouts.edit(id, (l) => l.copyWith(name: 'One'));
+      await layouts.edit(id, (l) => l.copyWith(name: 'Two'));
+      await layouts.edit(id, (l) => l.movePage('remote', -1)); // already first: no change
+      expect(c.read(canUndoProvider), isTrue);
+
+      await layouts.undo(id);
+      expect(name(), 'One');
+      await layouts.undo(id);
+      expect(name(), 'Classic');
+      expect(layouts.canUndo(id), isFalse);
+      expect(
+        (await LayoutRepository(db).all()).single.layout.name,
+        'Classic',
+        reason: 'undo is saved too',
+      );
     });
 
     test('a new default replaces the old one for dongles without their own', () async {

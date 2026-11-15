@@ -8,6 +8,37 @@ import 'module_registry.dart';
 import 'modules/live_keyboard.dart';
 import 'role_colors.dart';
 
+/// Where edit mode adds a block.
+sealed class AddTarget {
+  const AddTarget();
+}
+
+/// A button in the page header.
+class AddToHeader extends AddTarget {
+  const AddToHeader();
+}
+
+/// The end of grid section [sectionId].
+class AddToSection extends AddTarget {
+  final String sectionId;
+  const AddToSection(this.sectionId);
+}
+
+/// A new section (grid or fill, depending on the block picked).
+class AddSection extends AddTarget {
+  const AddSection();
+}
+
+/// What edit mode does when a block, section or add button is tapped. The
+/// page only draws; these open the menus.
+class PageEditing {
+  final void Function(BlockSpec block, Placement where) onBlock;
+  final void Function(Section section) onSection;
+  final void Function(AddTarget target) onAdd;
+
+  const PageEditing({required this.onBlock, required this.onSection, required this.onAdd});
+}
+
 /// Draws one [PageSpec]: the header with its action blocks, then the
 /// sections top to bottom, with docked sections pinned to the bottom edge.
 ///
@@ -29,7 +60,11 @@ class BlockPage extends ConsumerWidget {
   /// live-keyboard field, so two pages with a keyboard don't fight over it.
   final bool active;
 
-  const BlockPage({super.key, required this.page, this.active = true});
+  /// Set in edit mode: blocks become tappable frames (their own controls
+  /// are off), hidden blocks show, and add buttons appear.
+  final PageEditing? editing;
+
+  const BlockPage({super.key, required this.page, this.active = true, this.editing});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,8 +83,18 @@ class BlockPage extends ConsumerWidget {
           modules: modules,
           afterFill: (i == 0 ? before : list[i - 1]) is FillSection,
           last: last && i == list.length - 1,
+          editing: editing,
         ),
     ];
+    final addSection = editing == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(BlockPage.gutter, 4, BlockPage.gutter, 12),
+            child: _AddButton(
+              label: 'add a section',
+              onTap: () => editing!.onAdd(const AddSection()),
+            ),
+          );
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -60,22 +105,38 @@ class BlockPage extends ConsumerWidget {
             showMark: page.showMark,
             actions: [
               for (final b in page.headerActions)
-                _BlockView(block: b, page: page, modules: modules, placement: Placement.header),
+                _BlockView(
+                  block: b,
+                  page: page,
+                  modules: modules,
+                  placement: Placement.header,
+                  editing: editing,
+                ),
+              if (editing != null)
+                SquareIconButton(
+                  tooltip: 'Add a header button',
+                  onPressed: () => editing!.onAdd(const AddToHeader()),
+                  child: const Icon(Icons.add),
+                ),
             ],
           )
         else
           const SizedBox(height: 12),
         // Offscreen field that receives the phone keyboard's input.
-        if (usesKeyboard && active) const LiveKeyboardCapture(),
-        if (body.any((s) => s is FillSection))
-          ...sections(body, last: docked.isEmpty)
-        else
+        if (usesKeyboard && active && editing == null) const LiveKeyboardCapture(),
+        if (body.any((s) => s is FillSection)) ...[
+          ...sections(body, last: docked.isEmpty),
+          ?addSection,
+        ] else
           // Nothing stretches to fill the height, so let a long page scroll.
           Expanded(
             child: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: sections(body, last: docked.isEmpty),
+                children: [
+                  ...sections(body, last: docked.isEmpty),
+                  ?addSection,
+                ],
               ),
             ),
           ),
@@ -111,6 +172,7 @@ class _SectionView extends ConsumerWidget {
   final ModuleRegistry modules;
   final bool afterFill;
   final bool last;
+  final PageEditing? editing;
 
   const _SectionView({
     required this.section,
@@ -118,10 +180,40 @@ class _SectionView extends ConsumerWidget {
     required this.modules,
     required this.afterFill,
     required this.last,
+    this.editing,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final view = _view(context, ref);
+    final editing = this.editing;
+    if (editing == null) return view;
+    // In edit mode each section gets a bar naming it, with its menu.
+    final bar = _SectionBar(section: section, onTap: () => editing.onSection(section));
+    if (section is FillSection) {
+      return Expanded(
+        flex: (section as FillSection).flex,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            bar,
+            Expanded(child: _unexpand(view)),
+          ],
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [bar, view],
+    );
+  }
+
+  /// The fill view is an Expanded for the page's column; inside the edit
+  /// column it's the child that matters.
+  static Widget _unexpand(Widget w) => w is Expanded ? w.child : w;
+
+  Widget _view(BuildContext context, WidgetRef ref) {
     final bottom = last ? 12.0 : BlockPage.sectionGap;
     switch (section) {
       case FillSection(:final block, :final flex):
@@ -138,11 +230,23 @@ class _SectionView extends ConsumerWidget {
               page: page,
               modules: modules,
               placement: Placement.fill,
+              editing: editing,
             ),
           ),
         );
       case GridSection(:final blocks):
         final rows = _rows(ref, blocks);
+        if (editing case final e?) {
+          rows.add(
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: BlockPage.gutter),
+              child: _AddButton(
+                label: 'add to this section',
+                onTap: () => e.onAdd(AddToSection(section.id)),
+              ),
+            ),
+          );
+        }
         if (rows.isEmpty) return const SizedBox.shrink();
         return Padding(
           padding: EdgeInsets.only(top: afterFill ? 12 : 0, bottom: bottom),
@@ -180,10 +284,18 @@ class _SectionView extends ConsumerWidget {
     for (final b in blocks) {
       final module = modules[b.module];
       final context = BlockContext(block: b, page: page, placement: Placement.grid);
-      if (module?.shownWhen case final shown? when !shown(ref, context)) continue;
+      // Edit mode shows hidden blocks too, so they can be changed.
+      final hidden = !(module?.shownWhen?.call(ref, context) ?? true);
+      if (hidden && editing == null) continue;
       if (module == null || module.height == BlockHeight.natural) {
         flush();
-        final view = _BlockView(block: b, page: page, modules: modules, placement: Placement.grid);
+        final view = _BlockView(
+          block: b,
+          page: page,
+          modules: modules,
+          placement: Placement.grid,
+          editing: editing,
+        );
         rows.add(
           module?.bleed ?? false
               ? view
@@ -223,6 +335,7 @@ class _SectionView extends ConsumerWidget {
                       page: page,
                       modules: modules,
                       placement: Placement.grid,
+                      editing: editing,
                     ),
                   ),
                 )
@@ -234,6 +347,7 @@ class _SectionView extends ConsumerWidget {
                     page: page,
                     modules: modules,
                     placement: Placement.grid,
+                    editing: editing,
                   ),
                 ),
             ],
@@ -250,30 +364,141 @@ class _BlockView extends StatelessWidget {
   final PageSpec page;
   final ModuleRegistry modules;
   final Placement placement;
+  final PageEditing? editing;
 
   const _BlockView({
     required this.block,
     required this.page,
     required this.modules,
     required this.placement,
+    this.editing,
   });
 
   @override
   Widget build(BuildContext context) {
     final module = modules[block.module];
+    final Widget view;
     if (module == null) {
-      return placement == Placement.header
+      view = placement == Placement.header
           ? const SquareIconButton(
               tooltip: 'Needs a newer ClipBridge',
               child: Icon(Icons.extension_off_outlined),
             )
           : const _Unsupported();
+    } else {
+      view = KeyedSubtree(
+        key: ValueKey(block.id),
+        child: module.build(context, BlockContext(block: block, page: page, placement: placement)),
+      );
     }
-    return KeyedSubtree(
-      key: ValueKey(block.id),
-      child: module.build(context, BlockContext(block: block, page: page, placement: placement)),
+    final editing = this.editing;
+    if (editing == null) return view;
+    return _EditFrame(
+      label: 'Edit ${module?.name ?? 'unsupported block'}',
+      onTap: () => editing.onBlock(block, placement),
+      child: view,
     );
   }
+}
+
+/// A block in edit mode: its own controls are off, and a tap opens its menu.
+class _EditFrame extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _EditFrame({required this.label, required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            IgnorePointer(child: Opacity(opacity: 0.85, child: child)),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: scheme.primary, width: 1.5),
+                ),
+              ),
+            ),
+            Positioned(
+              top: -6,
+              right: -6,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+                child: Icon(Icons.tune, size: 12, color: scheme.onPrimary),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The bar above a section in edit mode: what kind it is, and its menu.
+class _SectionBar extends StatelessWidget {
+  final Section section;
+  final VoidCallback onTap;
+
+  const _SectionBar({required this.section, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final name = switch (section) {
+      GridSection(docked: true) => 'GRID · DOCKED',
+      GridSection() => 'GRID',
+      FillSection(:final flex) => 'FILL · ×$flex',
+      UnknownSection() => 'UNKNOWN',
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(BlockPage.gutter, 4, BlockPage.gutter, 6),
+      child: Semantics(
+        button: true,
+        label: 'Section options, $name',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(4),
+          child: Row(
+            children: [
+              Text(name, style: CbType.heading(context, 10, scheme.primary)),
+              const SizedBox(width: 8),
+              Expanded(child: Divider(color: scheme.primary.withValues(alpha: 0.4))),
+              Icon(Icons.more_horiz, size: 18, color: scheme.primary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dashed-looking "+ ..." button for adding in edit mode.
+class _AddButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+
+  const _AddButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    onPressed: onTap,
+    icon: const Icon(Icons.add, size: 16),
+    label: Text(label),
+  );
 }
 
 class _Unsupported extends StatelessWidget {

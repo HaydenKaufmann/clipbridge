@@ -10,6 +10,7 @@ import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/walkthrough.dart';
 import 'block_page.dart';
+import 'edit/page_editor.dart';
 import 'icons.dart';
 import 'layout_repository.dart';
 import 'model.dart';
@@ -56,7 +57,7 @@ class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
     final scheme = Theme.of(context).colorScheme;
     return switch (layout) {
       AsyncValue(value: final stored?) when stored.layout.pages.isNotEmpty => _Shell(
-        layout: stored.layout,
+        stored: stored,
       ),
       AsyncValue(value: final stored?) => _Broken(stored: stored),
       AsyncError(:final error) => Material(
@@ -120,13 +121,14 @@ class _Broken extends ConsumerWidget {
 }
 
 class _Shell extends ConsumerWidget {
-  final Layout layout;
+  final StoredLayout stored;
 
-  const _Shell({required this.layout});
+  const _Shell({required this.stored});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pages = layout.pages;
+    final pages = stored.layout.pages;
+    final editing = ref.watch(editModeProvider);
     final selectedId = ref.watch(selectedPageProvider);
     final index = switch (pages.indexWhere((p) => p.id == selectedId)) {
       -1 => 0,
@@ -169,15 +171,24 @@ class _Shell extends ConsumerWidget {
                     index: index,
                     children: [
                       for (final (i, p) in pages.indexed)
-                        BlockPage(key: ValueKey(p.id), page: p, active: i == index),
+                        BlockPage(
+                          key: ValueKey(p.id),
+                          page: p,
+                          active: i == index,
+                          editing: editing && i == index
+                              ? pageEditing(context, ref, stored.id, p)
+                              : null,
+                        ),
                     ],
                   ),
                 ),
                 // The walkthrough points at SEND CLIPBOARD and the history.
-                if (page.blocks.any((b) => b.module == 'send_clipboard')) const WalkthroughCard(),
+                if (!editing && page.blocks.any((b) => b.module == 'send_clipboard'))
+                  const WalkthroughCard(),
               ],
             ),
           ),
+          if (editing && !keyboardUp) _EditToolbar(layoutId: stored.id, page: page),
           if (!keyboardUp)
             ShellTabBar(
               selected: selectedTab,
@@ -190,6 +201,13 @@ class _Shell extends ConsumerWidget {
                 }
                 unawaited(HapticFeedback.selectionClick());
                 ref.read(shellOpenProvider.notifier).close();
+              },
+              // Hold a page's tab to edit that page.
+              onLongPress: (i) {
+                if (i >= inBar.length) return;
+                unawaited(HapticFeedback.mediumImpact());
+                open(inBar[i]);
+                ref.read(editModeProvider.notifier).set(true);
               },
             ),
         ],
@@ -222,4 +240,54 @@ class _Shell extends ConsumerWidget {
       ),
     ),
   );
+}
+
+/// Edit mode's bar above the tabs: undo, this page's settings, a new page,
+/// and done.
+class _EditToolbar extends ConsumerWidget {
+  final int layoutId;
+  final PageSpec page;
+
+  const _EditToolbar({required this.layoutId, required this.page});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final canUndo = ref.watch(canUndoProvider);
+    return Material(
+      color: scheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        child: Row(
+          children: [
+            Text('EDITING', style: CbType.heading(context, 12, scheme.onPrimaryContainer)),
+            const Spacer(),
+            IconButton(
+              tooltip: 'Undo',
+              color: scheme.onPrimaryContainer,
+              onPressed: canUndo ? () => ref.read(layoutsProvider.notifier).undo(layoutId) : null,
+              icon: const Icon(Icons.undo),
+            ),
+            IconButton(
+              tooltip: 'Page settings',
+              color: scheme.onPrimaryContainer,
+              onPressed: () => editPageSettings(context, ref, layoutId, page),
+              icon: const Icon(Icons.tune),
+            ),
+            IconButton(
+              tooltip: 'Add a page',
+              color: scheme.onPrimaryContainer,
+              onPressed: () => addPage(context, ref, layoutId, page),
+              icon: const Icon(Icons.add_box_outlined),
+            ),
+            const SizedBox(width: 4),
+            FilledButton(
+              onPressed: () => ref.read(editModeProvider.notifier).set(false),
+              child: const Text('DONE'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

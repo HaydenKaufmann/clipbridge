@@ -242,6 +242,7 @@ Future<void> showHelpSheet(
   required String title,
   required List<(IconData, String)> tips,
   VoidCallback? onReplayWalkthrough,
+  VoidCallback? onEditPage,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -275,6 +276,17 @@ Future<void> showHelpSheet(
                     ],
                   ),
                 ),
+              if (onEditPage != null) ...[
+                const SizedBox(height: 4),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.dashboard_customize_outlined, size: 16),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    onEditPage();
+                  },
+                  label: const Text('edit this page'),
+                ),
+              ],
               if (onReplayWalkthrough != null) ...[
                 const SizedBox(height: 4),
                 OutlinedButton(

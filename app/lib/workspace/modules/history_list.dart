@@ -146,22 +146,25 @@ class EmptyHistory extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GliderMark(size: 30, color: scheme.outlineVariant),
-            const SizedBox(height: 16),
-            Text(
-              searching
-                  ? 'no matches'
-                  : 'Copy text or an image on your phone,\nthen tap SEND CLIPBOARD.\n'
-                        'Text you send shows up here.',
-              textAlign: TextAlign.center,
-              style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
-            ),
-          ],
+      // Scrolls if a page leaves the list little room.
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GliderMark(size: 30, color: scheme.outlineVariant),
+              const SizedBox(height: 16),
+              Text(
+                searching
+                    ? 'no matches'
+                    : 'Copy text or an image on your phone,\nthen tap SEND CLIPBOARD.\n'
+                          'Text you send shows up here.',
+                textAlign: TextAlign.center,
+                style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -401,22 +401,25 @@ class _LibraryEntries extends StatelessWidget {
 
     if (children.isEmpty) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GliderMark(size: 30, color: scheme.outlineVariant),
-              const SizedBox(height: 16),
-              Text(
-                searching
-                    ? 'no matches'
-                    : 'Save text, shortcuts and macros you reuse.\n'
-                          'Tap + to add one, or save one from history.',
-                textAlign: TextAlign.center,
-                style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
-              ),
-            ],
+        // Scrolls if a page leaves the list little room.
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GliderMark(size: 30, color: scheme.outlineVariant),
+                const SizedBox(height: 16),
+                Text(
+                  searching
+                      ? 'no matches'
+                      : 'Save text, shortcuts and macros you reuse.\n'
+                            'Tap + to add one, or save one from history.',
+                  textAlign: TextAlign.center,
+                  style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
+                ),
+              ],
+            ),
           ),
         ),
       );

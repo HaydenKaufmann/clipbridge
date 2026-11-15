@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../workspace/layout_repository.dart';
@@ -66,6 +68,35 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
 
   void _set(LayoutsState s) => state = AsyncData(s);
 
+  /// Undo history per layout id, most recent last; lost when the app closes.
+  final _undo = <int, List<Layout>>{};
+  static const undoLimit = 50;
+
+  /// Whether layout [id] has an edit to undo.
+  bool canUndo(int id) => _undo[id]?.isNotEmpty ?? false;
+
+  /// Applies an edit-mode [change] to layout [id] and saves it, remembering
+  /// the old version for [undo]. A change that returns the layout unchanged
+  /// (e.g. moving the first block left) records nothing.
+  Future<void> edit(int id, Layout Function(Layout) change) async {
+    final before = (await _current).byId(id)?.layout;
+    if (before == null) return;
+    final after = change(before);
+    if (identical(after, before) || _sameJson(after, before)) return;
+    (_undo[id] ??= []).add(before);
+    if (_undo[id]!.length > undoLimit) _undo[id]!.removeAt(0);
+    await save(id, after);
+  }
+
+  /// Puts layout [id] back as it was before its last edit.
+  Future<void> undo(int id) async {
+    final stack = _undo[id];
+    if (stack == null || stack.isEmpty) return;
+    await save(id, stack.removeLast());
+  }
+
+  static bool _sameJson(Layout a, Layout b) => jsonEncode(a.toJson()) == jsonEncode(b.toJson());
+
   /// Saves [layout] over layout [id].
   Future<void> save(int id, Layout layout) async {
     final s = await _current;
@@ -131,4 +162,11 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
 final activeLayoutProvider = Provider<AsyncValue<StoredLayout>>((ref) {
   final target = ref.watch(dongleProvider.select((d) => d.targetId));
   return ref.watch(layoutsProvider).whenData((s) => s.layoutFor(target));
+});
+
+/// Whether the active layout has an edit to undo.
+final canUndoProvider = Provider<bool>((ref) {
+  final id = ref.watch(activeLayoutProvider).value?.id;
+  ref.watch(layoutsProvider); // every edit changes it
+  return id != null && ref.read(layoutsProvider.notifier).canUndo(id);
 });

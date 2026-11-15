@@ -8,11 +8,15 @@ class ShellTabBar extends StatelessWidget {
   final List<(IconData, String, String)> tabs;
   final void Function(int) onSelect;
 
+  /// Holding a tab; null where holding does nothing.
+  final void Function(int)? onLongPress;
+
   const ShellTabBar({
     super.key,
     required this.selected,
     required this.tabs,
     required this.onSelect,
+    this.onLongPress,
   });
 
   @override
@@ -39,6 +43,7 @@ class ShellTabBar extends StatelessWidget {
                     count: tabs.length,
                     selected: i == selected,
                     onTap: () => onSelect(i),
+                    onLongPress: onLongPress == null ? null : () => onLongPress!(i),
                   ),
                 ),
             ],
@@ -57,6 +62,7 @@ class _Tab extends StatelessWidget {
   final int count;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   const _Tab({
     required this.icon,
@@ -66,6 +72,7 @@ class _Tab extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.onTap,
+    this.onLongPress,
   });
 
   @override
@@ -82,6 +89,7 @@ class _Tab extends StatelessWidget {
         excludeSemantics: true,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(6),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 8),

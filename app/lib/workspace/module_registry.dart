@@ -9,6 +9,8 @@ import '../widgets/status_card.dart';
 import '../widgets/walkthrough.dart';
 import 'model.dart';
 import 'modules/action_button.dart';
+import 'modules/action_button_settings.dart';
+import 'modules/block_settings_editors.dart';
 import 'modules/clipboard_buttons.dart';
 import 'modules/help_topics.dart';
 import 'modules/history_list.dart';
@@ -98,6 +100,14 @@ class ModuleSpec {
 
   /// Settings a new block starts with.
   final Map<String, Object?> defaultSettings;
+
+  /// Opens this module's settings and returns the new ones, or null if
+  /// dismissed. Null for modules with nothing to set.
+  final Future<BlockSettings?> Function(BuildContext context, BlockSpec block)? editSettings;
+
+  /// A new block opens its settings straight away, and isn't added if
+  /// they're dismissed (a tool button with no action does nothing).
+  final bool setUpWhenAdded;
   final Widget Function(BuildContext context, BlockContext block) build;
 
   const ModuleSpec({
@@ -114,6 +124,8 @@ class ModuleSpec {
     this.bleed = false,
     this.shownWhen,
     this.defaultSettings = const {},
+    this.editSettings,
+    this.setUpWhenAdded = false,
     required this.build,
   });
 
@@ -184,6 +196,7 @@ final builtInModules = ModuleRegistry([
       padding: const EdgeInsets.fromLTRB(20, 0, 14, 0),
     ),
     bleed: true,
+    editSettings: editKeyBar,
   ),
   ModuleSpec(
     id: 'keyboard_toggle',
@@ -207,6 +220,7 @@ final builtInModules = ModuleRegistry([
     placements: const {Placement.grid},
     defaultSettings: const {'message': 'Connect to a paired dongle to use this page.'},
     shownWhen: (ref, _) => !ref.watch(dongleProvider.select((s) => s.canSend)),
+    editSettings: editNoticeMessage,
     build: (_, b) => NotConnectedNotice(
       message: b.settings.string('message', 'Connect to a paired dongle to use this page.'),
       padding: EdgeInsets.zero,
@@ -309,6 +323,7 @@ final builtInModules = ModuleRegistry([
     placements: const {Placement.fill},
     bleed: true,
     // `category`: show only this category id instead of following the chips.
+    editSettings: editLibraryList,
     build: (_, b) => LibraryList(category: _category(b)),
   ),
   ModuleSpec(
@@ -341,6 +356,8 @@ final builtInModules = ModuleRegistry([
     spans: const [1, 2, 3, 4],
     height: BlockHeight.cell,
     square: true,
+    editSettings: editActionButton,
+    setUpWhenAdded: true,
     build: (_, b) => ActionButtonBlock(block: b),
   ),
   ModuleSpec(
@@ -362,6 +379,7 @@ final builtInModules = ModuleRegistry([
     group: ModuleGroup.page,
     placements: const {Placement.header},
     defaultSettings: const {'topic': 'clipboard'},
+    editSettings: editHelp,
     build: (_, b) => _HelpBlock(
       topic: HelpTopic.values.asNameMap()[b.settings.string('topic', '')] ?? HelpTopic.clipboard,
       walkthrough: b.settings.flag('walkthrough', false),
@@ -405,6 +423,7 @@ class _HelpBlock extends ConsumerWidget {
       title: topic.title,
       tips: topic.tips,
       onReplayWalkthrough: walkthrough ? ref.read(walkthroughProvider.notifier).start : null,
+      onEditPage: () => ref.read(editModeProvider.notifier).set(true),
     ),
   );
 }

@@ -137,6 +137,20 @@ the existing unlock controller and never shows its text on the button.
 
   ![Tool buttons and their settings](images/tool-buttons.png)
 
+- **Step 7 (done)**: edit mode. Hold a page's tab (or use "edit this page"
+  in a help sheet) to edit it: blocks get frames and open a menu (settings,
+  width, height, move earlier/later, remove); sections get a bar (move up/down,
+  dock, height share, remove); "+" buttons add header buttons, blocks to a
+  section, or new sections via a grouped picker. A toolbar above the tabs has
+  undo, page settings (names, header, background, accent, icon, move,
+  duplicate, delete) and add page. Edits are pure functions
+  (`layout_edits.dart`) applied through `LayoutController.edit`, which saves
+  at once and keeps a 50-step undo per layout for the session. Settings
+  sheets exist for the tool button, key bar, notice, library list and help.
+  Blocks move with arrows rather than drag and drop for now.
+
+  ![Edit mode](images/edit-mode.png)
+
 ## Code structure
 
 ```

@@ -14,7 +14,10 @@ class ShellOpen extends Notifier<bool> {
   }
 
   /// Back to the dongle list. The connection stays up until another dongle is picked.
-  void close() => state = false;
+  void close() {
+    ref.read(editModeProvider.notifier).set(false);
+    state = false;
+  }
 }
 
 /// The page showing in a layout-driven shell, by page id; null is the first
@@ -26,4 +29,15 @@ class SelectedPage extends Notifier<String?> {
   String? build() => null;
 
   void select(String? pageId) => state = pageId;
+}
+
+/// Whether the shell is in edit mode: blocks show their menus, pages can be
+/// added and changed. Leaving the tabs leaves edit mode.
+final editModeProvider = NotifierProvider<EditMode, bool>(EditMode.new);
+
+class EditMode extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool on) => state = on;
 }
