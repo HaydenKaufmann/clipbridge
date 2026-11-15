@@ -83,14 +83,14 @@ void main() {
     await enterEditMode(tester, 'LIBRARY');
     expect(c.read(editModeProvider), isTrue);
     expect(c.read(selectedPageProvider), 'library');
-    expect(find.text('EDITING'), findsOneWidget);
+    expect(find.bySemanticsLabel('Editing library'), findsOneWidget);
     expect(find.bySemanticsLabel('Edit Library'), findsOneWidget);
     expect(find.text('add a section'), findsOneWidget);
 
     await tester.tap(find.text('DONE'));
     await tester.pumpAndSettle();
     expect(c.read(editModeProvider), isFalse);
-    expect(find.text('EDITING'), findsNothing);
+    expect(find.bySemanticsLabel('Editing library'), findsNothing);
     expect(find.bySemanticsLabel('Edit Library'), findsNothing);
   });
 

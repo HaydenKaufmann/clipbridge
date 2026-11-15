@@ -7,8 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ble/dongle_version.dart';
 import '../ble/known_dongle.dart';
 import '../state/dongle_controller.dart';
+import '../state/layout_controller.dart';
 import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
+import '../workspace/edit/layouts_screen.dart';
 import 'cb_widgets.dart';
 import 'pairing_flow.dart';
 import 'version_mismatch.dart';
@@ -66,6 +68,7 @@ class _DongleListState extends ConsumerState<DongleList> {
       if (!open) unawaited(_scan());
     });
     final s = ref.watch(dongleProvider);
+    final layouts = ref.watch(layoutsProvider).value;
     final scheme = Theme.of(context).colorScheme;
     final connected = s.connection == DongleConnection.connected ? s.device?.device : null;
     final connectedId = connected?.remoteId.str;
@@ -158,6 +161,10 @@ class _DongleListState extends ConsumerState<DongleList> {
               child: _DongleRow(
                 name: d.name,
                 label: label,
+                layout: switch (layouts?.assignments[d.id]) {
+                  final id? => layouts!.byId(id)?.layout.name,
+                  null => null,
+                },
                 tone: tone,
                 connected: d.id == connectedId,
                 action: action,
@@ -215,6 +222,9 @@ class _DongleRow extends StatelessWidget {
   final Color tone;
   final bool connected;
 
+  /// The dongle's own layout, if it has one (null: the default).
+  final String? layout;
+
   /// What a tap does, e.g. "use ›"; null while there's nothing to do but wait.
   final String? action;
   final VoidCallback onTap;
@@ -227,6 +237,7 @@ class _DongleRow extends StatelessWidget {
     required this.label,
     required this.tone,
     required this.connected,
+    this.layout,
     required this.action,
     required this.onTap,
     this.onMore,
@@ -279,6 +290,8 @@ class _DongleRow extends StatelessWidget {
                           label,
                           style: CbType.mono(11, tone, weight: connected ? FontWeight.w700 : null),
                         ),
+                        if (layout case final l?)
+                          Text('layout: $l', style: CbType.mono(11, scheme.onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -290,7 +303,7 @@ class _DongleRow extends StatelessWidget {
                   ),
                 if (onMore != null)
                   IconButton(
-                    tooltip: 'Rename or forget $name',
+                    tooltip: 'Rename, layout or forget $name',
                     icon: Icon(Icons.more_horiz, color: scheme.onSurfaceVariant),
                     onPressed: onMore,
                   ),
@@ -316,6 +329,15 @@ Future<void> _dongleActions(BuildContext context, WidgetRef ref, KnownDongle d) 
             onTap: () {
               Navigator.pop(ctx);
               unawaited(renameDongle(context, ref, d));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.dashboard_customize_outlined),
+            title: const Text('Layout'),
+            subtitle: const Text('which pages and theme this dongle uses'),
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(pickLayoutFor(context, ref, d));
             },
           ),
           ListTile(

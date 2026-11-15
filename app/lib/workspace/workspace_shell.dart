@@ -11,6 +11,7 @@ import '../theme/cb_theme.dart';
 import '../widgets/walkthrough.dart';
 import 'block_page.dart';
 import 'edit/page_editor.dart';
+import 'edit/theme_picker.dart';
 import 'icons.dart';
 import 'layout_repository.dart';
 import 'model.dart';
@@ -254,38 +255,55 @@ class _EditToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final canUndo = ref.watch(canUndoProvider);
-    return Material(
-      color: scheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        child: Row(
-          children: [
-            Text('EDITING', style: CbType.heading(context, 12, scheme.onPrimaryContainer)),
-            const Spacer(),
-            IconButton(
-              tooltip: 'Undo',
-              color: scheme.onPrimaryContainer,
-              onPressed: canUndo ? () => ref.read(layoutsProvider.notifier).undo(layoutId) : null,
-              icon: const Icon(Icons.undo),
+    // The bar's colour says "editing"; the label is for screen readers.
+    // Compact buttons so it fits a 320 pt wide phone.
+    return Semantics(
+      container: true,
+      label: 'Editing ${page.title.toLowerCase()}',
+      child: Material(
+        color: scheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+          child: IconButtonTheme(
+            data: const IconButtonThemeData(
+              style: ButtonStyle(visualDensity: VisualDensity.compact),
             ),
-            IconButton(
-              tooltip: 'Page settings',
-              color: scheme.onPrimaryContainer,
-              onPressed: () => editPageSettings(context, ref, layoutId, page),
-              icon: const Icon(Icons.tune),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Undo',
+                  color: scheme.onPrimaryContainer,
+                  onPressed: canUndo
+                      ? () => ref.read(layoutsProvider.notifier).undo(layoutId)
+                      : null,
+                  icon: const Icon(Icons.undo),
+                ),
+                IconButton(
+                  tooltip: 'Theme',
+                  color: scheme.onPrimaryContainer,
+                  onPressed: () => editTheme(context, layoutId),
+                  icon: const Icon(Icons.palette_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Page settings',
+                  color: scheme.onPrimaryContainer,
+                  onPressed: () => editPageSettings(context, ref, layoutId, page),
+                  icon: const Icon(Icons.tune),
+                ),
+                IconButton(
+                  tooltip: 'Add a page',
+                  color: scheme.onPrimaryContainer,
+                  onPressed: () => addPage(context, ref, layoutId, page),
+                  icon: const Icon(Icons.add_box_outlined),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: () => ref.read(editModeProvider.notifier).set(false),
+                  child: const Text('DONE'),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'Add a page',
-              color: scheme.onPrimaryContainer,
-              onPressed: () => addPage(context, ref, layoutId, page),
-              icon: const Icon(Icons.add_box_outlined),
-            ),
-            const SizedBox(width: 4),
-            FilledButton(
-              onPressed: () => ref.read(editModeProvider.notifier).set(false),
-              child: const Text('DONE'),
-            ),
-          ],
+          ),
         ),
       ),
     );

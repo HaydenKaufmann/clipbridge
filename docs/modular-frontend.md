@@ -151,6 +151,19 @@ the existing unlock controller and never shows its text on the button.
 
   ![Edit mode](images/edit-mode.png)
 
+- **Step 8 (done)**: a LAYOUTS screen (from the dongle list's header):
+  each layout with its theme swatches, pages, default status and the dongles
+  using it; new (from Classic, blank or a copy), rename, duplicate, make
+  default, delete (not the default; its dongles go back to the default),
+  theme, and "use on" the connected dongle. A paired dongle's ⋯ menu picks its
+  layout (or makes one), and the row shows it. The theme picker (also on the
+  edit toolbar) has live preset cards, 12 custom colours, light/dark/phone
+  (off for one-brightness presets) and pixel/mono headings; changes apply at
+  once and undo like any edit. The edit toolbar lost its "EDITING" label to
+  fit a 320 pt phone.
+
+  ![Layouts and themes](images/layouts-and-themes.png)
+
 ## Code structure
 
 ```

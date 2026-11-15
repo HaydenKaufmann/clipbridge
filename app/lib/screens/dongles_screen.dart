@@ -10,6 +10,7 @@ import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
 import '../widgets/version_mismatch.dart';
+import '../workspace/edit/layouts_screen.dart';
 
 /// What the app opens on: the dongles to pick from, then the connected one's
 /// status, pairing and recent activity. DONGLE in the tab bar comes back here.
@@ -102,7 +103,14 @@ class DonglesScreen extends ConsumerWidget {
               ScreenHeader(
                 title: 'CLIPBRIDGE',
                 showMark: true,
-                actions: [HelpButton(onPressed: () => _showHelp(context))],
+                actions: [
+                  SquareIconButton(
+                    tooltip: 'Layouts and themes',
+                    onPressed: () => openLayouts(context),
+                    child: const Icon(Icons.dashboard_customize_outlined),
+                  ),
+                  HelpButton(onPressed: () => _showHelp(context)),
+                ],
               ),
               Expanded(
                 child: ListView(
