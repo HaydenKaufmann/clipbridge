@@ -218,7 +218,7 @@ class _DuckyImportState extends State<DuckyImport> {
                                 width: 32,
                                 child: Text(
                                   '${i + 1}',
-                                  style: CbType.pixel(11, scheme.onSurfaceVariant),
+                                  style: CbType.heading(context, 11, scheme.onSurfaceVariant),
                                 ),
                               ),
                               Expanded(

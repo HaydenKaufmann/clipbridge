@@ -67,7 +67,7 @@ class ScreenHeader extends StatelessWidget {
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(title, style: CbType.pixel(20, scheme.onSurface)),
+              child: Text(title, style: CbType.heading(context, 20, scheme.onSurface)),
             ),
           ),
           for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
@@ -128,7 +128,7 @@ class HelpButton extends StatelessWidget {
   Widget build(BuildContext context) => SquareIconButton(
     tooltip: 'Help and tips',
     onPressed: onPressed,
-    child: Text('?', style: CbType.pixel(18, Theme.of(context).colorScheme.primary)),
+    child: Text('?', style: CbType.heading(context, 18, Theme.of(context).colorScheme.primary)),
   );
 }
 
@@ -143,7 +143,7 @@ class SectionLabel extends StatelessWidget {
     header: true,
     child: Text(
       text.toUpperCase(),
-      style: CbType.pixel(12, Theme.of(context).colorScheme.onSurfaceVariant),
+      style: CbType.heading(context, 12, Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
 }
@@ -259,7 +259,7 @@ Future<void> showHelpSheet(
                 children: [
                   const GliderMark(size: 18),
                   const SizedBox(width: 10),
-                  Text(title, style: CbType.pixel(16, scheme.onSurface)),
+                  Text(title, style: CbType.heading(context, 16, scheme.onSurface)),
                 ],
               ),
               const SizedBox(height: 16),

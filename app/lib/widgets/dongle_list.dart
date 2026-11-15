@@ -419,7 +419,7 @@ Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref) {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('SEND TO', style: CbType.pixel(16, scheme.onSurface)),
+                Text('SEND TO', style: CbType.heading(context, 16, scheme.onSurface)),
                 const SizedBox(height: 12),
                 for (final d in s.known)
                   ListTile(

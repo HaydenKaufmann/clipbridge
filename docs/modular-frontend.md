@@ -97,6 +97,15 @@ the existing unlock controller and never shows its text on the button.
   toggle is 44 pt and should be centred in its 54 pt cell; only the visible
   page may hold the live-keyboard focus.
 
+- **Step 3 (done)**: `CbTheme.build(ThemeSpec, Brightness)` with five
+  presets in `app/lib/theme/theme_presets.dart` (Pixel Indigo — today's look,
+  unchanged — Terminal, Amber, Paper, High Contrast) plus a custom seed
+  colour; headings read the theme's font (`CbType.heading`), pixel or bold
+  mono. The app's theme comes from `appThemeProvider` (default for now).
+  Every preset passes WCAG AA on the surfaces the app uses (`theme_test.dart`).
+
+  ![The presets](images/theme-presets.png)
+
 ## Code structure
 
 ```

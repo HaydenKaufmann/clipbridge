@@ -32,7 +32,7 @@ class SendClipboardButton extends ConsumerWidget {
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(54),
-            textStyle: const TextStyle(fontFamily: CbFonts.pixel, fontSize: 16, letterSpacing: 1),
+            textStyle: CbType.heading(context, 16),
           ),
           onPressed: busy
               ? null

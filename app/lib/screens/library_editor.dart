@@ -364,7 +364,10 @@ class _MacroEditor extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Text('${i + 1}', style: CbType.pixel(11, scheme.onSurfaceVariant)),
+                        Text(
+                          '${i + 1}',
+                          style: CbType.heading(context, 11, scheme.onSurfaceVariant),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(child: _stepEditor(context, r)),
                         IconButton(
@@ -527,7 +530,7 @@ Future<Category?> showCategorySheet(
               children: [
                 Text(
                   existing == null ? 'NEW CATEGORY' : 'EDIT CATEGORY',
-                  style: CbType.pixel(16, scheme.onSurface),
+                  style: CbType.heading(context, 16, scheme.onSurface),
                 ),
                 const SizedBox(height: 14),
                 TextField(

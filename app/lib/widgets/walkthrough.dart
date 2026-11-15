@@ -94,7 +94,7 @@ class WalkthroughCard extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         'GETTING STARTED · ${step + 1}/${Walkthrough.steps.length}',
-                        style: CbType.pixel(12, scheme.onInverseSurface),
+                        style: CbType.heading(context, 12, scheme.onInverseSurface),
                       ),
                     ),
                     for (var i = 0; i < Walkthrough.steps.length; i++)

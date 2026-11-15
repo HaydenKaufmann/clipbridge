@@ -560,7 +560,7 @@ class LibraryKindBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(3),
         border: Border.all(color: color),
       ),
-      child: Text(kind.badge, style: CbType.pixel(9, color)),
+      child: Text(kind.badge, style: CbType.heading(context, 9, color)),
     );
   }
 }

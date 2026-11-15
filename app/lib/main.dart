@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'screens/app_root.dart';
+import 'state/theme_controller.dart';
 import 'splash/splash_gate.dart';
 import 'theme/cb_theme.dart';
 import 'widgets/incoming_text_banner.dart';
@@ -25,15 +26,17 @@ void _registerFontLicenses() {
   });
 }
 
-class ClipBridgeApp extends StatelessWidget {
+class ClipBridgeApp extends ConsumerWidget {
   const ClipBridgeApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spec = ref.watch(appThemeProvider);
     return MaterialApp(
       title: 'ClipBridge',
-      theme: CbTheme.light(),
-      darkTheme: CbTheme.dark(),
+      theme: CbTheme.build(spec, Brightness.light),
+      darkTheme: CbTheme.build(spec, Brightness.dark),
+      themeMode: CbTheme.modeOf(spec),
       home: const IncomingTextHost(child: SplashGate(child: AppRoot())),
     );
   }

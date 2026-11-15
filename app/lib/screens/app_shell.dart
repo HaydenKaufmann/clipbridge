@@ -162,7 +162,7 @@ class _Tab extends StatelessWidget {
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(label, style: CbType.pixel(10, color)),
+                  child: Text(label, style: CbType.heading(context, 10, color)),
                 ),
               ],
             ),
