@@ -53,6 +53,28 @@ enum HelpTopic {
     ),
     (Icons.swipe_left_outlined, 'Swipe an item left to delete it.'),
     (Icons.lock_outline, 'Everything is encrypted between this phone and your dongle.'),
+  ]),
+  pages('YOUR PAGES', [
+    (
+      Icons.dashboard_customize_outlined,
+      'Hold a tab to change its page: add blocks, move or remove them, and set them up. DONE when you\'re finished.',
+    ),
+    (
+      Icons.bolt,
+      'Tool buttons do one thing: run a library item or your own keys and text, send or get the clipboard, or open a page.',
+    ),
+    (
+      Icons.undo,
+      'The bar above the tabs has undo, the theme, this page\'s settings and a new page, blank or from a template.',
+    ),
+    (
+      Icons.usb_rounded,
+      'Each dongle can have its own pages and theme: ⋯ beside it in the dongle list, then Layout.',
+    ),
+    (
+      Icons.ios_share,
+      'Copy a layout as text to back it up or move it to another phone. Importing shows what its buttons press first.',
+    ),
   ]);
 
   final String title;

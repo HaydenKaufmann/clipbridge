@@ -256,18 +256,17 @@ class _EditToolbar extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final canUndo = ref.watch(canUndoProvider);
     // The bar's colour says "editing"; the label is for screen readers.
-    // Compact buttons so it fits a 320 pt wide phone.
     return Semantics(
       container: true,
       label: 'Editing ${page.title.toLowerCase()}',
       child: Material(
         color: scheme.primaryContainer,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+          padding: const EdgeInsets.fromLTRB(4, 6, 8, 6),
           child: IconButtonTheme(
-            data: const IconButtonThemeData(
-              style: ButtonStyle(visualDensity: VisualDensity.compact),
-            ),
+            // Full-size (48 pt) buttons: above iOS's 44 pt minimum, and with
+            // DONE they still fit a 320 pt wide phone.
+            data: const IconButtonThemeData(),
             child: Row(
               children: [
                 IconButton(

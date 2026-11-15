@@ -79,7 +79,11 @@ class DonglesScreen extends ConsumerWidget {
       ),
       (
         Icons.desktop_mac_outlined,
-        'Once connected, the app opens on REMOTE. DONGLE in the tab bar brings you back here.',
+        'Once connected, the app opens on your first page. DONGLE in the tab bar brings you back here.',
+      ),
+      (
+        Icons.dashboard_customize_outlined,
+        'The layouts button (top right) holds your sets of pages and their themes. Each dongle can use its own: ⋯ beside it, then Layout.',
       ),
       (
         Icons.refresh,

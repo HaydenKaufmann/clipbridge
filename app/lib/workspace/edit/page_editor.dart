@@ -11,6 +11,7 @@ import '../../widgets/key_picker.dart';
 import '../block_page.dart';
 import '../icons.dart';
 import '../layout_edits.dart';
+import '../modules/help_topics.dart';
 import '../model.dart';
 import '../module_registry.dart';
 import '../role_colors.dart';
@@ -354,7 +355,22 @@ Future<void> editPageSettings(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                 children: [
-                  Text('PAGE', style: CbType.heading(ctx, 16, scheme.onSurface)),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('PAGE', style: CbType.heading(ctx, 16, scheme.onSurface)),
+                      ),
+                      TextButton.icon(
+                        icon: const Icon(Icons.help_outline, size: 18),
+                        label: const Text('how pages work'),
+                        onPressed: () => showHelpSheet(
+                          ctx,
+                          title: HelpTopic.pages.title,
+                          tips: HelpTopic.pages.tips,
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 12),
                   const SectionLabel('Tab name'),
                   const SizedBox(height: 6),

@@ -179,6 +179,26 @@ the existing unlock controller and never shows its text on the button.
 
   ![Templates and the import review](images/templates.png)
 
+- **Step 11 (done)**: `accessibility_test.dart` runs Flutter's iOS tap-target
+  (44 pt), labelled-target and text-contrast guidelines over every page of
+  every template, Classic in each preset, edit mode and every editing sheet
+  and screen, and lays every template out at 1.35× text. It found the edit
+  toolbar's compact 40 pt buttons; they're 48 pt again, with tighter padding
+  so it still fits 320 pt. A "Your pages" help topic (linked from page
+  settings, and choosable for help buttons), dongle-screen help about
+  layouts, and the user docs (getting-started "Make it yours", README,
+  architecture limitations) are updated.
+
+**Left to do**
+
+- **Step 10, media keys in the app**: waiting on the firmware PR
+  (HaydenKaufmann/clipbridge#17). Then a Media keys module, a `MediaKey`
+  button action, and a Media template.
+- Smaller things noticed along the way: drag and drop for blocks; editing a
+  layout that isn't on screen; a share sheet for exports (needs a package);
+  the key bar's edit badge sits half off-screen; the trackpad gets small on
+  REMOTE in edit mode.
+
 ## Code structure
 
 ```

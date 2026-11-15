@@ -35,6 +35,10 @@ clipboard instantly — and images work too.
 - **Library** of saved text, shortcuts and macros (keys, text and pauses), with Face ID-locked
   categories. Macros can be imported from and exported to a subset of
   [DuckyScript](docs/getting-started.md#duckyscript).
+- **Make it your own app:** pages of blocks (trackpad, key bar, lists, clipboard buttons) and
+  one-tap tool buttons, edited on the phone; a layout and theme per dongle; templates; and
+  layouts that copy between phones as text. See
+  [Make it yours](docs/getting-started.md#make-it-yours).
 - **Large transfers** are chunked over BLE and reassembled in the dongle's PSRAM; images are
   downscaled on the phone first.
 

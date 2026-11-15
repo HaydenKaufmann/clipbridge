@@ -279,6 +279,8 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **No NVS encryption or secure boot** | Someone with the dongle in hand can read its keys over USB. See [security.md](security.md#physical-access-to-the-dongle). |
 | **No firmware updates over the air** | Reflash over USB with `flash.sh`. |
 | **Foreground only** | By design; the app connects when opened. |
+| **Layouts stay on the phone** | No sync; copy a layout as text to move or back it up. Library items aren't included. |
+| **Only the layout on screen can be edited** | Use a layout on a dongle to change its pages. Blocks move with earlier/later buttons, not drag and drop. |
 
 Open questions from the requirements sheet that remain open: Windows and Linux agent
 packaging, NVS encryption + secure boot, and a custom PCB for a smaller dongle.
