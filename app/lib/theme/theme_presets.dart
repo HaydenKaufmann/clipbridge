@@ -59,6 +59,19 @@ class ThemePreset {
           inverseSurface: const Color(0xFFC2F5CD),
           onInverseSurface: const Color(0xFF032008),
           inversePrimary: const Color(0xFF006E2C),
+          // Button colours that stay in the palette.
+          secondary: const Color(0xFF9BE8B0),
+          onSecondary: const Color(0xFF00210A),
+          secondaryContainer: const Color(0xFF1C3A25),
+          onSecondaryContainer: const Color(0xFFC2F5CD),
+          tertiary: const Color(0xFF5CE1E6),
+          onTertiary: const Color(0xFF002022),
+          tertiaryContainer: const Color(0xFF0B3B3D),
+          onTertiaryContainer: const Color(0xFFA8F6F8),
+          error: const Color(0xFFFF6B5E),
+          onError: const Color(0xFF2D0300),
+          errorContainer: const Color(0xFF4A120D),
+          onErrorContainer: const Color(0xFFFFC2BC),
         ),
   );
 
@@ -90,6 +103,19 @@ class ThemePreset {
           inverseSurface: const Color(0xFFF7DDB4),
           onInverseSurface: const Color(0xFF2A1B06),
           inversePrimary: const Color(0xFF7F5600),
+          // Button colours that stay in the palette.
+          secondary: const Color(0xFFE8C48A),
+          onSecondary: const Color(0xFF2A1800),
+          secondaryContainer: const Color(0xFF3B2C17),
+          onSecondaryContainer: const Color(0xFFF7DDB4),
+          tertiary: const Color(0xFFFF8A3D),
+          onTertiary: const Color(0xFF2E1100),
+          tertiaryContainer: const Color(0xFF4D2508),
+          onTertiaryContainer: const Color(0xFFFFCFAE),
+          error: const Color(0xFFFF6B5E),
+          onError: const Color(0xFF2D0300),
+          errorContainer: const Color(0xFF4A120D),
+          onErrorContainer: const Color(0xFFFFC2BC),
         ),
   );
 

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/layout_controller.dart';
+import '../state/library_controller.dart';
 import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/walkthrough.dart';
@@ -19,14 +20,38 @@ import 'templates.dart';
 /// The tabs, built from the active layout's pages, and the bar that switches
 /// them. DONGLE, always last, goes back to the dongle list. With more pages
 /// than fit, the last slot opens a list of the rest.
-class WorkspaceShell extends ConsumerWidget {
+///
+/// Sensitive library categories lock again whenever the app is hidden, here
+/// because any page (a list, a tool button) may have unlocked one.
+class WorkspaceShell extends ConsumerStatefulWidget {
   /// Page tabs in the bar, before DONGLE.
   static const maxTabs = 5;
 
   const WorkspaceShell({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WorkspaceShell> createState() => _WorkspaceShellState();
+}
+
+class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
+  late final _lifecycle = AppLifecycleListener(
+    onHide: () => ref.read(unlockedCategoriesProvider.notifier).lockAll(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // start listening
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final layout = ref.watch(activeLayoutProvider);
     final scheme = Theme.of(context).colorScheme;
     return switch (layout) {

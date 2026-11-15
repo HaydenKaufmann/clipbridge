@@ -6,6 +6,7 @@ import '../widgets/cb_widgets.dart';
 import 'model.dart';
 import 'module_registry.dart';
 import 'modules/live_keyboard.dart';
+import 'role_colors.dart';
 
 /// Draws one [PageSpec]: the header with its action blocks, then the
 /// sections top to bottom, with docked sections pinned to the bottom edge.
@@ -81,7 +82,7 @@ class BlockPage extends ConsumerWidget {
       ],
     );
     final safe = SafeArea(bottom: docked.isEmpty, child: content);
-    return Scaffold(
+    final scaffold = Scaffold(
       body: page.background == PageBackground.grid ? CellBackground(child: safe) : safe,
       bottomNavigationBar: docked.isEmpty
           ? null
@@ -92,6 +93,15 @@ class BlockPage extends ConsumerWidget {
               ),
             ),
     );
+    // A page accent swaps the theme's primary colours for the chosen role's.
+    if (page.accent case final accent?) {
+      final theme = Theme.of(context);
+      return Theme(
+        data: theme.copyWith(colorScheme: withAccent(theme.colorScheme, accent)),
+        child: scaffold,
+      );
+    }
+    return scaffold;
   }
 }
 

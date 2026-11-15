@@ -8,6 +8,7 @@ import '../widgets/cb_widgets.dart';
 import '../widgets/status_card.dart';
 import '../widgets/walkthrough.dart';
 import 'model.dart';
+import 'modules/action_button.dart';
 import 'modules/clipboard_buttons.dart';
 import 'modules/help_topics.dart';
 import 'modules/history_list.dart';
@@ -330,6 +331,18 @@ final builtInModules = ModuleRegistry([
   ),
 
   // Page
+  ModuleSpec(
+    id: 'action_button',
+    name: 'Tool button',
+    description: 'One tap: a library item or your own steps, the clipboard, or another page.',
+    icon: Icons.bolt,
+    group: ModuleGroup.page,
+    placements: const {Placement.grid, Placement.header},
+    spans: const [1, 2, 3, 4],
+    height: BlockHeight.cell,
+    square: true,
+    build: (_, b) => ActionButtonBlock(block: b),
+  ),
   ModuleSpec(
     id: 'status_card',
     name: 'Dongle status',

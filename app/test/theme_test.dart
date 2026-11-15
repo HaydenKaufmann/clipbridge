@@ -7,6 +7,7 @@ import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/theme/theme_presets.dart';
 import 'package:clipbridge/widgets/cb_widgets.dart';
 import 'package:clipbridge/workspace/model.dart';
+import 'package:clipbridge/workspace/role_colors.dart';
 
 /// WCAG contrast ratio between two opaque colours.
 double contrast(Color a, Color b) {
@@ -30,6 +31,12 @@ Map<String, (Color, Color, double)> pairs(ColorScheme s) => {
   'snack bar text': (s.onInverseSurface, s.inverseSurface, 4.5),
   'snack bar action': (s.inversePrimary, s.inverseSurface, 3),
   'error text on card': (s.error, CbColors.card(s), 4.5),
+  // Tool buttons in every colour, solid (text on the colour) and outlined
+  // (the colour on a card).
+  for (final role in ThemeRole.values) ...{
+    'solid ${role.name} button': (roleColors(s, role).onMain, roleColors(s, role).main, 4.5),
+    'outlined ${role.name} button': (roleColors(s, role).main, CbColors.card(s), 4.5),
+  },
 };
 
 void main() {

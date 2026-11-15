@@ -123,6 +123,20 @@ the existing unlock controller and never shows its text on the button.
   gone, and the build flag with them. A layout that can't be read or has no
   pages shows a "reset to Classic" screen; nothing is overwritten otherwise.
 
+- **Step 6 (done)**: the `action_button` module ("Tool button",
+  `modules/action_button.dart`): runs a library item or its own steps, sends
+  or gets the clipboard, opens compose, or opens a page; icon-only at one
+  column, tall at two rows; any of the five theme roles, solid or outlined.
+  A sensitive item asks for Face ID and its name never shows (button or
+  notice) unless the user labels it; deleted items and pages show as missing.
+  `editActionButton` opens its settings sheet, reusing the library's
+  `MacroStepsEditor`. Page accents (`role_colors.dart`) recolour a page.
+  Sensitive categories now re-lock from the shell, not the library list.
+  Terminal and Amber gained matching secondary/tertiary/error colours; every
+  button colour passes AA in every preset.
+
+  ![Tool buttons and their settings](images/tool-buttons.png)
+
 ## Code structure
 
 ```

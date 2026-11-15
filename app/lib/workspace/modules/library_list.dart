@@ -26,13 +26,21 @@ class LibraryFilter extends Notifier<int?> {
   void select(int? categoryId) => state = categoryId;
 }
 
-/// Sends a text item or plays a shortcut or macro, and says how it went.
-Future<void> runLibraryItem(BuildContext context, WidgetRef ref, LibraryItem item) async {
+/// Sends a text item or plays a shortcut or macro, and says how it went,
+/// calling it [displayName] if given (a tool button for a sensitive item
+/// doesn't show the item's own name).
+Future<void> runLibraryItem(
+  BuildContext context,
+  WidgetRef ref,
+  LibraryItem item, {
+  String? displayName,
+}) async {
   unawaited(HapticFeedback.selectionClick());
+  final name = displayName ?? item.name;
   String message;
   try {
     await ref.read(libraryProvider.notifier).run(item);
-    message = item.kind == LibraryKind.text ? 'Sent ${item.name}' : 'Played ${item.name}';
+    message = item.kind == LibraryKind.text ? 'Sent $name' : 'Played $name';
   } on StateError {
     message = 'Not connected to a paired dongle.';
   } on ClipBridgeWriteException catch (e) {
@@ -143,8 +151,8 @@ Future<void> showLibraryItemActions(BuildContext context, WidgetRef ref, Library
 /// Shows the category picked in [libraryFilterProvider], or always [category]
 /// if one is given. Fills the space it's given.
 ///
-/// Sensitive categories show as locked until Face ID, and lock again when the
-/// app is hidden.
+/// Sensitive categories show as locked until Face ID (they lock again when
+/// the app is hidden; see WorkspaceShell).
 class LibraryList extends ConsumerStatefulWidget {
   final int? category;
 
@@ -155,22 +163,6 @@ class LibraryList extends ConsumerStatefulWidget {
 }
 
 class _LibraryListState extends ConsumerState<LibraryList> {
-  late final _lifecycle = AppLifecycleListener(
-    onHide: () => ref.read(unlockedCategoriesProvider.notifier).lockAll(),
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    _lifecycle; // start listening
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final library = ref.watch(libraryProvider);
