@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/cb_widgets.dart';
+import '../workspace/modules/help_topics.dart';
 import '../workspace/modules/key_bar.dart';
 import '../workspace/modules/live_keyboard.dart';
 import '../workspace/modules/mouse_buttons.dart';
@@ -11,19 +12,8 @@ import '../workspace/modules/trackpad.dart';
 class RemoteScreen extends StatelessWidget {
   const RemoteScreen({super.key});
 
-  void _showHelp(BuildContext context) => showHelpSheet(
-    context,
-    title: 'REMOTE',
-    tips: const [
-      (Icons.pan_tool_alt_outlined, 'Drag one finger to move the pointer, two fingers to scroll.'),
-      (Icons.touch_app_outlined, 'Tap to click. Tap with two fingers to right-click.'),
-      (Icons.mouse_outlined, 'Hold LEFT while you drag on the pad to select or move things.'),
-      (
-        Icons.keyboard_outlined,
-        'The keyboard button types live on your computer. Tap ⌘ ⌃ ⌥ ⇧ first for shortcuts like ⌘C.',
-      ),
-    ],
-  );
+  void _showHelp(BuildContext context) =>
+      showHelpSheet(context, title: HelpTopic.remote.title, tips: HelpTopic.remote.tips);
 
   @override
   Widget build(BuildContext context) {

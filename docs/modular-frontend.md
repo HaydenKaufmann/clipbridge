@@ -60,7 +60,7 @@ Each comes out of an existing screen; the extraction is step 1 below.
 | Library list | `LibraryScreen` list + category chips | category filter, kinds, show search |
 | **Action button** | new; runs through `LibraryController.run` / `MacroRunner` | see below |
 | Dongle status | `widgets/status_card.dart` | compact / full |
-| Page link | new | target page |
+| Page link | an action button with `OpenPage` | target page |
 | Media keys | new; needs firmware support (see *Media keys*) | which keys: play/pause, next, previous, volume up/down, mute |
 
 ### Action button — the "tool button"
@@ -83,6 +83,19 @@ class MediaKey       extends ButtonAction { final MediaUsage key; }   // needs f
 A `RunLibraryItem` whose item was deleted shows as "missing" rather than
 breaking the page; one in a **sensitive** category asks for Face ID first via
 the existing unlock controller and never shows its text on the button.
+
+## Progress
+
+- **Step 1 (done)**: the screens' parts are standalone blocks in
+  `app/lib/workspace/modules/`; state they shared lives in providers.
+- **Step 2 (done)**: `model.dart` (layout, page, section, block, settings,
+  theme spec), `button_action.dart`, `icons.dart`, `module_registry.dart`
+  (19 modules), `layout_check.dart`, and `assets/templates/classic.json`.
+  Notes for step 4: a one-column `square` block is drawn square at cell
+  height and the row's other blocks share the rest (so Classic's send row
+  matches today's); natural-height blocks are full width; the keyboard
+  toggle is 44 pt and should be centred in its 54 pt cell; only the visible
+  page may hold the live-keyboard focus.
 
 ## Code structure
 

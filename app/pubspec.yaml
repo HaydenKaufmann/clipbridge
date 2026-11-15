@@ -88,6 +88,8 @@ flutter:
     - assets/fonts/OFL-JetBrainsMono.txt
     # Signed dongle firmware (.cbfw) offered by "update firmware"; see the README there.
     - assets/firmware/
+    # Bundled layouts (pages and blocks); see lib/workspace/templates.dart.
+    - assets/templates/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

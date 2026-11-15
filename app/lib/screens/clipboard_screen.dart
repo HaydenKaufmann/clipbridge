@@ -5,6 +5,7 @@ import '../state/navigation.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/status_card.dart';
 import '../widgets/walkthrough.dart';
+import '../workspace/modules/help_topics.dart';
 import '../workspace/modules/clipboard_buttons.dart';
 import '../workspace/modules/history_list.dart';
 
@@ -14,28 +15,8 @@ class ClipboardScreen extends ConsumerWidget {
 
   void _showHelp(BuildContext context, WidgetRef ref) => showHelpSheet(
     context,
-    title: 'CLIPBOARD',
-    tips: const [
-      (
-        Icons.content_paste_go,
-        'SEND CLIPBOARD sends whatever your phone last copied: text or an image.',
-      ),
-      (
-        Icons.download_outlined,
-        'The arrow gets your computer\'s clipboard onto this phone. It needs the ClipBridge agent.',
-      ),
-      (Icons.edit_outlined, 'The pencil lets you type something to send instead.'),
-      (
-        Icons.touch_app_outlined,
-        'Tap a history item to send it again. Hold it for more: copy, save, delete.',
-      ),
-      (
-        Icons.bookmark_add_outlined,
-        'Save the things you reuse to the LIBRARY, where you can name and sort them.',
-      ),
-      (Icons.swipe_left_outlined, 'Swipe an item left to delete it.'),
-      (Icons.lock_outline, 'Everything is encrypted between this phone and your dongle.'),
-    ],
+    title: HelpTopic.clipboard.title,
+    tips: HelpTopic.clipboard.tips,
     onReplayWalkthrough: ref.read(walkthroughProvider.notifier).start,
   );
 

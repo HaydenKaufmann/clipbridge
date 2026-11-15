@@ -3,41 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/library_controller.dart';
 import '../widgets/cb_widgets.dart';
+import '../workspace/modules/help_topics.dart';
 import '../workspace/modules/library_list.dart';
 
 /// Saved text, shortcuts and macros, sorted into categories.
 class LibraryScreen extends ConsumerWidget {
   const LibraryScreen({super.key});
 
-  void _showHelp(BuildContext context) => showHelpSheet(
-    context,
-    title: 'LIBRARY',
-    tips: const [
-      (
-        Icons.text_fields,
-        'TEXT items send like the clipboard: pasted with the agent, typed without it.',
-      ),
-      (
-        Icons.keyboard_command_key,
-        'SHORTCUT items press one key combo on your computer, like ⌘⇧4.',
-      ),
-      (
-        Icons.playlist_play,
-        'MACRO items play keys, text and pauses in order: ⌘space → "Terminal" → ↵.',
-      ),
-      (
-        Icons.file_open_outlined,
-        'Import a DuckyScript as a macro from a file or the clipboard; you review the steps '
-            'before saving. Copy a macro out again from its ⋯ menu.',
-      ),
-      (Icons.touch_app_outlined, 'Tap an item to send or play it. Tap ⋯ to edit, copy or delete.'),
-      (Icons.label_outline, 'Hold a category chip to rename it, lock it or delete it.'),
-      (
-        Icons.lock_outline,
-        'Sensitive categories need Face ID to open, and lock again when you leave the app.',
-      ),
-    ],
-  );
+  void _showHelp(BuildContext context) =>
+      showHelpSheet(context, title: HelpTopic.library.title, tips: HelpTopic.library.tips);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

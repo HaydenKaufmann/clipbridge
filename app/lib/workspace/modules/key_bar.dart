@@ -9,10 +9,10 @@ import '../../theme/cb_theme.dart';
 import 'remote_session.dart';
 
 /// A sticky modifier on the key bar.
-typedef BarMod = ({String label, int bit, String name});
+typedef BarMod = ({String id, String label, int bit, String name});
 
 /// A key the bar taps, with the modifiers that are on.
-typedef BarKey = ({String label, int code, String name, IconData? icon});
+typedef BarKey = ({String id, String label, int code, String name, IconData? icon});
 
 /// A scrolling row of sticky modifiers and keys with no character. Modifiers
 /// stay on for the next key sent from anywhere (this bar or the live keyboard).
@@ -30,26 +30,42 @@ class KeyBar extends ConsumerWidget {
   });
 
   static const List<BarMod> allMods = [
-    (label: '⌘', bit: HidMod.gui, name: 'Command'),
-    (label: '⌃', bit: HidMod.ctrl, name: 'Control'),
-    (label: '⌥', bit: HidMod.alt, name: 'Option'),
-    (label: '⇧', bit: HidMod.shift, name: 'Shift'),
+    (id: 'cmd', label: '⌘', bit: HidMod.gui, name: 'Command'),
+    (id: 'ctrl', label: '⌃', bit: HidMod.ctrl, name: 'Control'),
+    (id: 'alt', label: '⌥', bit: HidMod.alt, name: 'Option'),
+    (id: 'shift', label: '⇧', bit: HidMod.shift, name: 'Shift'),
   ];
 
   static const List<BarKey> allKeys = [
-    (label: 'esc', code: HidKey.escape, name: 'Escape', icon: null),
-    (label: 'tab', code: HidKey.tab, name: 'Tab', icon: null),
-    (label: 'Left', code: HidKey.left, name: 'Left arrow', icon: Icons.arrow_back),
-    (label: 'Up', code: HidKey.up, name: 'Up arrow', icon: Icons.arrow_upward),
-    (label: 'Down', code: HidKey.down, name: 'Down arrow', icon: Icons.arrow_downward),
-    (label: 'Right', code: HidKey.right, name: 'Right arrow', icon: Icons.arrow_forward),
-    (label: '⌫', code: HidKey.backspace, name: 'Backspace', icon: null),
-    (label: 'del', code: HidKey.delete, name: 'Forward delete', icon: null),
-    (label: '↵', code: HidKey.enter, name: 'Return', icon: null),
-    (label: 'home', code: HidKey.home, name: 'Home', icon: null),
-    (label: 'end', code: HidKey.end, name: 'End', icon: null),
-    (label: 'pg up', code: HidKey.pageUp, name: 'Page up', icon: null),
-    (label: 'pg dn', code: HidKey.pageDown, name: 'Page down', icon: null),
+    (id: 'esc', label: 'esc', code: HidKey.escape, name: 'Escape', icon: null),
+    (id: 'tab', label: 'tab', code: HidKey.tab, name: 'Tab', icon: null),
+    (id: 'left', label: 'Left', code: HidKey.left, name: 'Left arrow', icon: Icons.arrow_back),
+    (id: 'up', label: 'Up', code: HidKey.up, name: 'Up arrow', icon: Icons.arrow_upward),
+    (id: 'down', label: 'Down', code: HidKey.down, name: 'Down arrow', icon: Icons.arrow_downward),
+    (
+      id: 'right',
+      label: 'Right',
+      code: HidKey.right,
+      name: 'Right arrow',
+      icon: Icons.arrow_forward,
+    ),
+    (id: 'delete', label: '⌫', code: HidKey.backspace, name: 'Backspace', icon: null),
+    (id: 'fwd-delete', label: 'del', code: HidKey.delete, name: 'Forward delete', icon: null),
+    (id: 'return', label: '↵', code: HidKey.enter, name: 'Return', icon: null),
+    (id: 'home', label: 'home', code: HidKey.home, name: 'Home', icon: null),
+    (id: 'end', label: 'end', code: HidKey.end, name: 'End', icon: null),
+    (id: 'page-up', label: 'pg up', code: HidKey.pageUp, name: 'Page up', icon: null),
+    (id: 'page-down', label: 'pg dn', code: HidKey.pageDown, name: 'Page down', icon: null),
+  ];
+
+  /// The modifiers with these ids, in the given order; unknown ids are skipped.
+  static List<BarMod> modsById(Iterable<String> ids) => [
+    for (final id in ids) ...allMods.where((m) => m.id == id),
+  ];
+
+  /// The keys with these ids (names from `Keys.special`), in the given order.
+  static List<BarKey> keysById(Iterable<String> ids) => [
+    for (final id in ids) ...allKeys.where((k) => k.id == id),
   ];
 
   @override

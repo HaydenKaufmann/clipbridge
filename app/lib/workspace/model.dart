@@ -1,0 +1,378 @@
+import 'dart:math';
+
+/// The user's app, as data: a [Layout] holds [PageSpec]s, a page holds
+/// [Section]s, a section holds [BlockSpec]s. A block names a module from the
+/// registry (`module_registry.dart`) and carries that module's settings.
+///
+/// Everything here is immutable and round-trips through JSON, which is also
+/// the template and export format. Things this version doesn't know (a
+/// module, a setting, a section type from a newer app) are kept as they are,
+/// so loading and saving never loses them.
+
+/// The JSON format version written by this app. Older formats are migrated
+/// in [Layout.fromJson]; newer ones load as far as they can.
+const layoutFormat = 1;
+
+final _random = Random.secure();
+
+/// A short random id for a page, section or block, unique enough within a layout.
+String newId() => List.generate(8, (_) => _chars[_random.nextInt(_chars.length)]).join();
+const _chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+/// Reads JSON defensively: a missing or wrongly typed value gives [fallback].
+T _get<T>(Map<String, Object?> j, String key, T fallback) => switch (j[key]) {
+  final T v => v,
+  _ => fallback,
+};
+
+List<Map<String, Object?>> _maps(Object? list) => [
+  if (list is List)
+    for (final e in list)
+      if (e is Map) e.cast<String, Object?>(),
+];
+
+/// A named set of pages and the theme they're drawn in. A user can have
+/// several, one per dongle if they like; see `docs/modular-frontend.md`.
+class Layout {
+  final String name;
+  final ThemeSpec theme;
+  final List<PageSpec> pages;
+
+  const Layout({required this.name, this.theme = const ThemeSpec(), required this.pages});
+
+  factory Layout.fromJson(Map<String, Object?> j) {
+    // Format 1 is the first; migrations from older formats go here.
+    return Layout(
+      name: _get(j, 'name', 'Layout'),
+      theme: switch (j['theme']) {
+        final Map<Object?, Object?> t => ThemeSpec.fromJson(t.cast()),
+        _ => const ThemeSpec(),
+      },
+      pages: [for (final p in _maps(j['pages'])) PageSpec.fromJson(p)],
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'format': layoutFormat,
+    'name': name,
+    'theme': theme.toJson(),
+    'pages': [for (final p in pages) p.toJson()],
+  };
+
+  PageSpec? page(String id) => pages.where((p) => p.id == id).firstOrNull;
+
+  Layout copyWith({String? name, ThemeSpec? theme, List<PageSpec>? pages}) =>
+      Layout(name: name ?? this.name, theme: theme ?? this.theme, pages: pages ?? this.pages);
+}
+
+/// The background drawn behind a page.
+enum PageBackground { plain, grid }
+
+/// One page: a tab in the bar. Optional header (title, glider, small action
+/// blocks), then sections top to bottom.
+class PageSpec {
+  final String id;
+
+  /// The tab's label.
+  final String title;
+
+  /// The header's title, if not [title] (the clipboard page's tab says
+  /// CLIPBOARD but its header says CLIPBRIDGE).
+  final String? heading;
+
+  /// A name from the icon catalogue (`icons.dart`).
+  final String icon;
+
+  /// Draws the title row with [headerActions] on the right.
+  final bool showHeader;
+
+  /// The glider mark before the title.
+  final bool showMark;
+  final List<BlockSpec> headerActions;
+  final PageBackground background;
+
+  /// Overrides the theme's accent on this page; null keeps it.
+  final ThemeRole? accent;
+  final List<Section> sections;
+
+  const PageSpec({
+    required this.id,
+    required this.title,
+    this.heading,
+    this.icon = 'page',
+    this.showHeader = true,
+    this.showMark = false,
+    this.headerActions = const [],
+    this.background = PageBackground.plain,
+    this.accent,
+    required this.sections,
+  });
+
+  factory PageSpec.fromJson(Map<String, Object?> j) => PageSpec(
+    id: _get(j, 'id', '') == '' ? newId() : j['id']! as String,
+    title: _get(j, 'title', 'PAGE'),
+    heading: _get<String?>(j, 'heading', null),
+    icon: _get(j, 'icon', 'page'),
+    showHeader: _get(j, 'header', true),
+    showMark: _get(j, 'mark', false),
+    headerActions: [for (final b in _maps(j['actions'])) BlockSpec.fromJson(b)],
+    background: PageBackground.values.asNameMap()[j['background']] ?? PageBackground.plain,
+    accent: ThemeRole.values.asNameMap()[j['accent']],
+    sections: [for (final s in _maps(j['sections'])) Section.fromJson(s)],
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'heading': ?heading,
+    'icon': icon,
+    if (!showHeader) 'header': false,
+    if (showMark) 'mark': true,
+    if (headerActions.isNotEmpty) 'actions': [for (final b in headerActions) b.toJson()],
+    if (background != PageBackground.plain) 'background': background.name,
+    'accent': ?accent?.name,
+    'sections': [for (final s in sections) s.toJson()],
+  };
+
+  String get headingText => heading ?? title;
+
+  /// Every block on the page, header actions first.
+  Iterable<BlockSpec> get blocks => [...headerActions, for (final s in sections) ...s.blocks];
+
+  PageSpec copyWith({
+    String? title,
+    String? Function()? heading,
+    String? icon,
+    bool? showHeader,
+    bool? showMark,
+    List<BlockSpec>? headerActions,
+    PageBackground? background,
+    ThemeRole? Function()? accent,
+    List<Section>? sections,
+  }) => PageSpec(
+    id: id,
+    title: title ?? this.title,
+    heading: heading != null ? heading() : this.heading,
+    icon: icon ?? this.icon,
+    showHeader: showHeader ?? this.showHeader,
+    showMark: showMark ?? this.showMark,
+    headerActions: headerActions ?? this.headerActions,
+    background: background ?? this.background,
+    accent: accent != null ? accent() : this.accent,
+    sections: sections ?? this.sections,
+  );
+}
+
+/// A horizontal band of a page.
+sealed class Section {
+  final String id;
+
+  const Section(this.id);
+
+  factory Section.fromJson(Map<String, Object?> j) {
+    final id = _get(j, 'id', '') == '' ? newId() : j['id']! as String;
+    return switch (j['type']) {
+      'grid' => GridSection(
+        id: id,
+        blocks: [for (final b in _maps(j['blocks'])) BlockSpec.fromJson(b)],
+      ),
+      'fill' => switch (j['block']) {
+        final Map<Object?, Object?> b => FillSection(
+          id: id,
+          block: BlockSpec.fromJson(b.cast()),
+          flex: _get<int>(j, 'flex', 1).clamp(1, 10),
+        ),
+        _ => UnknownSection(id, j),
+      },
+      _ => UnknownSection(id, j),
+    };
+  }
+
+  Map<String, Object?> toJson();
+
+  List<BlockSpec> get blocks;
+}
+
+/// Blocks laid out on a [columns]-wide grid, left to right, wrapping.
+class GridSection extends Section {
+  static const columns = 4;
+
+  @override
+  final List<BlockSpec> blocks;
+
+  const GridSection({required String id, required this.blocks}) : super(id);
+
+  @override
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'type': 'grid',
+    'blocks': [for (final b in blocks) b.toJson()],
+  };
+}
+
+/// One block that takes a [flex] share of the height left over after the
+/// page's other sections, e.g. the trackpad or a list.
+class FillSection extends Section {
+  final BlockSpec block;
+  final int flex;
+
+  const FillSection({required String id, required this.block, this.flex = 1}) : super(id);
+
+  @override
+  List<BlockSpec> get blocks => [block];
+
+  @override
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'type': 'fill',
+    'flex': flex,
+    'block': block.toJson(),
+  };
+}
+
+/// A section type from a newer app: shown as unsupported, saved back unchanged.
+class UnknownSection extends Section {
+  final Map<String, Object?> raw;
+
+  const UnknownSection(super.id, this.raw);
+
+  @override
+  List<BlockSpec> get blocks => const [];
+
+  @override
+  Map<String, Object?> toJson() => {...raw, 'id': id};
+}
+
+/// One module placed on a page. [span] is in grid columns (1 to
+/// [GridSection.columns]); [rows] is 1 or 2 cell heights for cell-sized
+/// modules. Both are ignored where they don't apply (fill sections, header).
+class BlockSpec {
+  final String id;
+
+  /// The module's id in the registry, e.g. `trackpad`.
+  final String module;
+  final int span;
+  final int rows;
+  final BlockSettings settings;
+
+  const BlockSpec({
+    required this.id,
+    required this.module,
+    this.span = GridSection.columns,
+    this.rows = 1,
+    this.settings = const BlockSettings({}),
+  });
+
+  factory BlockSpec.fromJson(Map<String, Object?> j) => BlockSpec(
+    id: _get(j, 'id', '') == '' ? newId() : j['id']! as String,
+    module: _get(j, 'module', ''),
+    span: _get<int>(j, 'span', GridSection.columns).clamp(1, GridSection.columns),
+    rows: _get<int>(j, 'rows', 1).clamp(1, 2),
+    settings: switch (j['settings']) {
+      final Map<Object?, Object?> s => BlockSettings(s.cast()),
+      _ => const BlockSettings({}),
+    },
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'module': module,
+    if (span != GridSection.columns) 'span': span,
+    if (rows != 1) 'rows': rows,
+    if (settings.raw.isNotEmpty) 'settings': settings.raw,
+  };
+
+  BlockSpec copyWith({int? span, int? rows, BlockSettings? settings}) => BlockSpec(
+    id: id,
+    module: module,
+    span: span ?? this.span,
+    rows: rows ?? this.rows,
+    settings: settings ?? this.settings,
+  );
+}
+
+/// A block's settings as stored: plain JSON values. Modules read them through
+/// the typed getters, which fall back to a default for anything missing or
+/// malformed, so a bad value never breaks a page. Keys a module doesn't know
+/// are kept.
+class BlockSettings {
+  final Map<String, Object?> raw;
+
+  const BlockSettings(this.raw);
+
+  String string(String key, String fallback) => _get(raw, key, fallback);
+
+  String? optionalString(String key) => _get<String?>(raw, key, null);
+
+  bool flag(String key, bool fallback) => _get(raw, key, fallback);
+
+  int integer(String key, int fallback, {int? min, int? max}) {
+    final v = _get(raw, key, fallback);
+    return v.clamp(min ?? v, max ?? v);
+  }
+
+  double number(String key, double fallback, {double? min, double? max}) {
+    final v = switch (raw[key]) {
+      final num n => n.toDouble(),
+      _ => fallback,
+    };
+    return v.clamp(min ?? v, max ?? v);
+  }
+
+  /// A list of strings; null if the setting is missing or not a list.
+  List<String>? strings(String key) => switch (raw[key]) {
+    final List<Object?> l => [
+      for (final e in l)
+        if (e is String) e,
+    ],
+    _ => null,
+  };
+
+  Map<String, Object?>? map(String key) => switch (raw[key]) {
+    final Map<Object?, Object?> m => m.cast(),
+    _ => null,
+  };
+
+  BlockSettings withValue(String key, Object? value) =>
+      BlockSettings({...raw, key: value}..removeWhere((_, v) => v == null));
+}
+
+/// A colour picked by role, not value, so it follows the theme and light/dark.
+enum ThemeRole { primary, secondary, tertiary, error, neutral }
+
+enum ThemeBrightness { system, light, dark }
+
+enum HeadingFont { pixel, mono }
+
+/// How a layout looks. [preset] names a built-in theme; [seed] (ARGB), if
+/// set, replaces its colours with a generated scheme. The look itself is
+/// built from this in step 3 of the plan.
+class ThemeSpec {
+  static const defaultPreset = 'pixel_indigo';
+
+  final String preset;
+  final int? seed;
+  final ThemeBrightness brightness;
+  final HeadingFont headingFont;
+
+  const ThemeSpec({
+    this.preset = defaultPreset,
+    this.seed,
+    this.brightness = ThemeBrightness.system,
+    this.headingFont = HeadingFont.pixel,
+  });
+
+  factory ThemeSpec.fromJson(Map<String, Object?> j) => ThemeSpec(
+    preset: _get(j, 'preset', defaultPreset),
+    seed: _get<int?>(j, 'seed', null),
+    brightness: ThemeBrightness.values.asNameMap()[j['brightness']] ?? ThemeBrightness.system,
+    headingFont: HeadingFont.values.asNameMap()[j['headingFont']] ?? HeadingFont.pixel,
+  );
+
+  Map<String, Object?> toJson() => {
+    'preset': preset,
+    'seed': ?seed,
+    if (brightness != ThemeBrightness.system) 'brightness': brightness.name,
+    if (headingFont != HeadingFont.pixel) 'headingFont': headingFont.name,
+  };
+}
