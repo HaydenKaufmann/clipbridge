@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:clipbridge/home/home_edits.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/pixel_icons.dart';
+import 'package:clipbridge/workspace/model.dart';
 
 HomeTile icon(String id) => HomeTile(id: id, app: id);
 HomeTile widget(String id, TileSize size) => HomeTile(id: id, app: id, widget: 'w', size: size);
@@ -124,6 +125,23 @@ void main() {
       expect(back.pages[1].tiles, isEmpty, reason: 'kept while dragging');
       expect(back.normalized().pages, hasLength(1));
     });
+  });
+
+  test('a new built-in app is offered once, and stays gone if removed', () {
+    final l = Layout(
+      name: 'l',
+      pages: const [],
+      home: HomeSpec.empty.addIcon('store'),
+      seenApps: const {'store'},
+    );
+    final offered = l.offerNewApps(['store', 'keyboard']);
+    expect(offered.home.hasIcon('keyboard'), isTrue);
+    expect(offered.seenApps, {'store', 'keyboard'});
+    expect(offered.offerNewApps(['store', 'keyboard']), same(offered));
+
+    final removed = offered.copyWith(home: offered.home.removeApp('keyboard'));
+    expect(removed.offerNewApps(['store', 'keyboard']).home.hasIcon('keyboard'), isFalse);
+    expect(Layout.fromJson({'format': 2, 'name': 'x'}).seenApps, Layout.firstApps);
   });
 
   test('tiles round-trip, and bad sizes become icons', () {

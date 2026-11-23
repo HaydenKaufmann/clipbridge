@@ -189,7 +189,7 @@ class ExtensionManifest {
     switch (b.module) {
       case 'trackpad' || 'mouse_buttons':
         yield ExtensionPermission.mouse;
-      case 'keyboard_toggle' || 'send_clipboard' || 'compose':
+      case 'keyboard_toggle' || 'keyboard_pad' || 'send_clipboard' || 'compose':
         yield ExtensionPermission.typeText;
       case 'key_bar':
         yield ExtensionPermission.pressKeys;

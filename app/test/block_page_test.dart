@@ -246,6 +246,40 @@ void main() {
       expect(c.read(liveKeyboardProvider), isFalse);
     });
 
+    testWidgets('Keyboard opens straight into typing; the Type widget opens it', (tester) async {
+      final standard = standardLayout();
+      final layout = standard.copyWith(
+        // First on the page (the page is full, so the rest flow on).
+        home: standard.home.withPageTiles(0, [
+          HomeTile.widget('keyboard', 'type', TileSize.wide4),
+          ...standard.home.pages.first.tiles,
+        ]).normalized(),
+      );
+      final c = await pump(tester, const HomeScreen(), layout: layout, connected: true);
+      expect(find.text('Keyboard'), findsWidgets);
+
+      await tester.tap(find.text('TYPE ON COMPUTER'));
+      await tester.pumpAndSettle();
+      expect(find.byType(KeyboardPad), findsOneWidget);
+      expect(c.read(liveKeyboardProvider), isTrue);
+      expect(find.text('TYPING LIVE'), findsOneWidget);
+
+      await tester.tap(find.byType(KeyboardPad));
+      await tester.pumpAndSettle();
+      expect(c.read(liveKeyboardProvider), isFalse);
+      expect(find.text('TAP TO TYPE'), findsOneWidget);
+    });
+
+    testWidgets('without a dongle the Keyboard app says so and keeps the keyboard down', (
+      tester,
+    ) async {
+      final c = await pump(tester, const HomeScreen(), layout: standardLayout());
+      await tester.tap(find.text('Keyboard').last);
+      await tester.pumpAndSettle();
+      expect(c.read(liveKeyboardProvider), isFalse);
+      expect(find.text('NOT CONNECTED'), findsOneWidget);
+    });
+
     testWidgets('a layout that can\'t be read says so and offers to start afresh', (tester) async {
       await tester.pumpWidget(
         ProviderScope(

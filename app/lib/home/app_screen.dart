@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/dongle_controller.dart';
 import '../state/layout_controller.dart';
 import '../state/navigation.dart';
 import '../widgets/walkthrough.dart';
@@ -31,7 +32,14 @@ Future<void> openApp(BuildContext context, String appId, {Rect? from, bool edit 
   final nav = Navigator.of(context);
   final route = AppRoute(app: app, from: from);
   final shown = ModalRoute.of(context) is AppRoute ? nav.pushReplacement(route) : nav.push(route);
-  if (edit && app.page != null) container.read(editModeProvider.notifier).set(true);
+  if (edit && app.page != null) {
+    container.read(editModeProvider.notifier).set(true);
+  } else if (app.opensKeyboard && container.read(dongleProvider).canSend) {
+    // After the page (and its keyboard field) is built.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => container.read(liveKeyboardProvider.notifier).set(true),
+    );
+  }
   await shown;
   reset();
 }

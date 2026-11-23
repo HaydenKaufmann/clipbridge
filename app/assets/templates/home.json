@@ -1,25 +1,78 @@
 {
   "format": 2,
   "name": "Home",
-  "theme": { "preset": "pixel_indigo" },
+  "theme": {
+    "preset": "pixel_indigo"
+  },
   "home": {
     "pages": [
       {
         "id": "home-1",
         "tiles": [
-          { "id": "t-connection", "app": "dongles", "widget": "connection", "size": "4x1" },
-          { "id": "t-send", "app": "clipboard", "widget": "send", "size": "4x1" },
-          { "id": "t-trackpad", "app": "keys_mouse", "widget": "trackpad", "size": "2x2" },
-          { "id": "t-recent", "app": "history", "widget": "recent", "size": "2x2" },
-          { "id": "t-keys-mouse", "app": "keys_mouse" },
-          { "id": "t-clipboard", "app": "clipboard" },
-          { "id": "t-history", "app": "history" },
-          { "id": "t-store", "app": "store" },
-          { "id": "t-dongles", "app": "dongles" },
-          { "id": "t-settings", "app": "settings" }
+          {
+            "id": "t-connection",
+            "app": "dongles",
+            "widget": "connection",
+            "size": "4x1"
+          },
+          {
+            "id": "t-send",
+            "app": "clipboard",
+            "widget": "send",
+            "size": "4x1"
+          },
+          {
+            "id": "t-trackpad",
+            "app": "keys_mouse",
+            "widget": "trackpad",
+            "size": "2x2"
+          },
+          {
+            "id": "t-recent",
+            "app": "history",
+            "widget": "recent",
+            "size": "2x2"
+          },
+          {
+            "id": "t-keys-mouse",
+            "app": "keys_mouse"
+          },
+          {
+            "id": "t-keyboard",
+            "app": "keyboard"
+          },
+          {
+            "id": "t-clipboard",
+            "app": "clipboard"
+          },
+          {
+            "id": "t-history",
+            "app": "history"
+          },
+          {
+            "id": "t-store",
+            "app": "store"
+          },
+          {
+            "id": "t-dongles",
+            "app": "dongles"
+          },
+          {
+            "id": "t-settings",
+            "app": "settings"
+          }
         ]
       }
     ]
   },
-  "pages": []
+  "pages": [],
+  "seenApps": [
+    "keys_mouse",
+    "keyboard",
+    "clipboard",
+    "history",
+    "dongles",
+    "store",
+    "settings"
+  ]
 }

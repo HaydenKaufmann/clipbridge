@@ -78,6 +78,31 @@ class ClipboardActionsTile extends StatelessWidget {
   }
 }
 
+/// Opens the Keyboard app, which puts the keyboard up to type live.
+class TypeTile extends ConsumerWidget {
+  final TileSize size;
+
+  const TypeTile({super.key, required this.size});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final canSend = ref.watch(dongleProvider.select((s) => s.canSend));
+    return SizedBox.expand(
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.primary,
+          side: BorderSide(color: canSend ? scheme.primary : scheme.outlineVariant),
+          textStyle: CbType.heading(context, 14),
+        ),
+        onPressed: () => unawaited(openApp(context, AppIds.keyboard, from: globalRectOf(context))),
+        icon: const Icon(Icons.keyboard_outlined),
+        label: Text(size.w >= 3 ? 'TYPE ON COMPUTER' : 'TYPE'),
+      ),
+    );
+  }
+}
+
 /// The latest clips; tap one to send it again.
 class RecentClipsTile extends ConsumerWidget {
   final TileSize size;

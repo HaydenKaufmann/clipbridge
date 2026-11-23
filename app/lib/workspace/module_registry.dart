@@ -216,6 +216,16 @@ final builtInModules = ModuleRegistry([
     build: (_, _) => const LiveKeyboardButton(),
   ),
   ModuleSpec(
+    id: 'keyboard_pad',
+    name: 'Typing pad',
+    description: 'A big area that shows the phone keyboard to type live on your computer.',
+    icon: Icons.keyboard_alt_outlined,
+    group: ModuleGroup.remote,
+    placements: const {Placement.fill},
+    usesLiveKeyboard: true,
+    build: (_, _) => const KeyboardPad(),
+  ),
+  ModuleSpec(
     id: 'connect_notice',
     name: 'Not connected notice',
     description: 'A note that shows only while no dongle is connected.',

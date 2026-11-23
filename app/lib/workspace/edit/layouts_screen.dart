@@ -309,6 +309,7 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
                         .addIcon(AppIds.store)
                         .addIcon(AppIds.settings),
                     pages: const [],
+                    seenApps: {for (final a in builtInApps) a.id},
                   ),
                   '',
                 ),

@@ -315,11 +315,17 @@ tab bar (`app/lib/home/`):
 - **Tiles.** A 1×1 tile is an app's icon (tap opens the app). Bigger tiles
   are the app's widgets, used in place: 2×1, 3×1, 4×1, 2×2, 4×2 and 4×4.
   Each widget lists the sizes it comes in.
-- **Apps.** Built in: Keys & Mouse, Clipboard, History (pages of blocks) and
+- **Apps.** Built in: Keys & Mouse, Keyboard, Clipboard, History (pages of blocks) and
   the system apps Dongles, Store and Settings (screens of their own; Store
   and Settings can't be removed from Home). Store extensions add more (see
   `docs/extensions.md`), and the user can make their own app: a page of
   blocks, blank or copied from another app.
+- **Keyboard.** Opens with the live keyboard already up (when a dongle is
+  ready), over a typing pad and the key bar; its Type widget (2×1 to 4×1)
+  opens it from the home screen.
+- **New built-in apps.** A layout's `seenApps` lists the built-in apps it has
+  been offered. On load, any built-in app not in it gets its icon added once;
+  removing it after that sticks.
 - **App pages.** An app's page is the user's copy in `layout.pages` (same id
   as the app) if there is one, else its default. The copy is made on the
   first edit; "Reset page" deletes it.

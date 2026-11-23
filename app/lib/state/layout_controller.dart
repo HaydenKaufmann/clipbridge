@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../home/apps.dart';
+import '../home/home_edits.dart';
 import '../workspace/layout_repository.dart';
 import '../workspace/model.dart';
 import '../workspace/templates.dart';
@@ -77,6 +79,14 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
       }
       layouts = await repo.all();
     }
+    // Built-in apps added since a layout was made get their icon, once.
+    final builtIn = [for (final a in builtInApps) a.id];
+    for (final l in layouts) {
+      if (l.unreadable) continue;
+      final offered = l.layout.offerNewApps(builtIn);
+      if (!identical(offered, l.layout)) await repo.update(l.id, offered);
+    }
+    layouts = await repo.all();
     return LayoutsState(layouts: layouts, assignments: await repo.assignments());
   }
 

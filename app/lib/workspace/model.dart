@@ -50,12 +50,22 @@ class Layout {
   /// Read from format 1, from before the home screen; [home] is empty.
   final bool legacy;
 
+  /// The built-in apps this layout has been offered. One that came with a
+  /// later version gets its icon added once (see `offerNewApps`); after that
+  /// it's the user's to keep or remove.
+  final Set<String> seenApps;
+
+  /// What a layout from before [seenApps] existed has seen: the first
+  /// home screen's built-in apps.
+  static const firstApps = {'keys_mouse', 'clipboard', 'history', 'dongles', 'store', 'settings'};
+
   Layout({
     required this.name,
     this.theme = const ThemeSpec(),
     HomeSpec? home,
     required this.pages,
     this.legacy = false,
+    this.seenApps = firstApps,
   }) : home = home ?? HomeSpec.empty;
 
   factory Layout.fromJson(Map<String, Object?> j) {
@@ -72,6 +82,10 @@ class Layout {
       },
       pages: [for (final p in _maps(j['pages'])) PageSpec.fromJson(p)],
       legacy: format < 2,
+      seenApps: switch (j['seenApps']) {
+        final List<Object?> l => {...l.whereType<String>()},
+        _ => firstApps,
+      },
     );
   }
 
@@ -80,18 +94,25 @@ class Layout {
     'name': name,
     'theme': theme.toJson(),
     'home': home.toJson(),
+    'seenApps': [...seenApps],
     'pages': [for (final p in pages) p.toJson()],
   };
 
   PageSpec? page(String id) => pages.where((p) => p.id == id).firstOrNull;
 
-  Layout copyWith({String? name, ThemeSpec? theme, HomeSpec? home, List<PageSpec>? pages}) =>
-      Layout(
-        name: name ?? this.name,
-        theme: theme ?? this.theme,
-        home: home ?? this.home,
-        pages: pages ?? this.pages,
-      );
+  Layout copyWith({
+    String? name,
+    ThemeSpec? theme,
+    HomeSpec? home,
+    List<PageSpec>? pages,
+    Set<String>? seenApps,
+  }) => Layout(
+    name: name ?? this.name,
+    theme: theme ?? this.theme,
+    home: home ?? this.home,
+    pages: pages ?? this.pages,
+    seenApps: seenApps ?? this.seenApps,
+  );
 }
 
 /// The background drawn behind a page.

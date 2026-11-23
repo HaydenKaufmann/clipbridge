@@ -1,3 +1,4 @@
+import '../workspace/model.dart';
 import 'home_model.dart';
 
 /// Changes to the home screen. Each returns a new, [normalized] spec: every
@@ -98,5 +99,22 @@ extension HomeEdits on HomeSpec {
     ];
     list[to] = list[to].withTiles([...list[to].tiles, tile]);
     return HomeSpec(pages: list);
+  }
+}
+
+extension NewApps on Layout {
+  /// Adds the icon of each app in [builtIn] this layout hasn't been offered
+  /// yet, and remembers they were. Unchanged (identical) if there are none.
+  Layout offerNewApps(Iterable<String> builtIn) {
+    final fresh = [
+      for (final id in builtIn)
+        if (!seenApps.contains(id)) id,
+    ];
+    if (fresh.isEmpty) return this;
+    var h = home;
+    for (final id in fresh) {
+      h = h.addIcon(id);
+    }
+    return copyWith(home: h, seenApps: {...seenApps, ...fresh});
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../remote/input_ops.dart';
 import '../../state/dongle_controller.dart';
+import '../../theme/cb_theme.dart';
 import '../../widgets/cb_widgets.dart';
 import 'remote_session.dart';
 
@@ -119,6 +120,68 @@ class LiveKeyboardButton extends ConsumerWidget {
       tooltip: open ? 'Hide keyboard' : 'Show keyboard',
       onPressed: canSend ? ref.read(liveKeyboardProvider.notifier).toggle : null,
       child: Icon(Icons.keyboard_outlined, color: canSend ? scheme.primary : scheme.outlineVariant),
+    );
+  }
+}
+
+/// A big tap target that shows and hides the live keyboard, and says what's
+/// happening: the Keyboard app's page. Fills the space it's given.
+class KeyboardPad extends ConsumerWidget {
+  const KeyboardPad({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final dongle = ref.watch(dongleProvider);
+    final canSend = dongle.canSend;
+    final open = ref.watch(liveKeyboardProvider);
+    final (title, detail) = switch ((canSend, open)) {
+      (false, _) => ('NOT CONNECTED', 'Connect to a paired dongle to type on your computer.'),
+      (true, true) => (
+        'TYPING LIVE',
+        'Every key goes straight to ${dongle.name}. Swipe the keyboard down, or tap here, to stop.',
+      ),
+      (true, false) => ('TAP TO TYPE', 'The keyboard types live on ${dongle.name}.'),
+    };
+    return Semantics(
+      button: true,
+      enabled: canSend,
+      label: open ? 'Hide keyboard' : 'Show keyboard',
+      excludeSemantics: true,
+      child: Material(
+        color: CbColors.inset(scheme),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: open ? scheme.primary : scheme.outlineVariant),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: canSend ? ref.read(liveKeyboardProvider.notifier).toggle : null,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.keyboard_outlined,
+                    size: 40,
+                    color: canSend ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(title, style: CbType.heading(context, 16, scheme.onSurface)),
+                  const SizedBox(height: 6),
+                  Text(
+                    detail,
+                    textAlign: TextAlign.center,
+                    style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
