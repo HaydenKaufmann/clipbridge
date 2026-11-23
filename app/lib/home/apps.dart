@@ -81,10 +81,6 @@ class AppSpec {
   /// Set for store apps.
   final ExtensionManifest? manifest;
 
-  /// Opening it puts the live keyboard up straight away (when a dongle is
-  /// ready), so typing on the computer is one tap from the home screen.
-  final bool opensKeyboard;
-
   const AppSpec({
     required this.id,
     required this.name,
@@ -95,7 +91,6 @@ class AppSpec {
     this.screen,
     this.widgets = const [],
     this.manifest,
-    this.opensKeyboard = false,
   }) : assert((page == null) != (screen == null));
 
   /// Whether its tiles can be taken off the home screen.
@@ -119,7 +114,6 @@ class AppSpec {
 
 abstract final class AppIds {
   static const keysMouse = 'keys_mouse';
-  static const keyboard = 'keyboard';
   static const clipboard = 'clipboard';
   static const history = 'history';
   static const dongles = 'dongles';
@@ -245,54 +239,18 @@ final builtInApps = <AppSpec>[
         build: (_, t) => TrackpadTile(size: t.size),
       ),
       AppWidgetSpec(
+        id: 'keyboard',
+        name: 'Keyboard',
+        description: 'Type live on your computer, right from the home screen.',
+        sizes: const [TileSize.wide2, TileSize.wide3, TileSize.wide4],
+        build: (_, t) => KeyboardTile(size: t.size),
+      ),
+      AppWidgetSpec(
         id: 'keys',
         name: 'Key bar',
         description: 'Sticky modifiers, esc, tab and the arrows.',
         sizes: const [TileSize.wide4],
         build: (_, _) => const KeyBarTile(),
-      ),
-    ],
-  ),
-  AppSpec(
-    id: AppIds.keyboard,
-    name: 'Keyboard',
-    icon: 'keyboard',
-    kind: AppKind.builtIn,
-    opensKeyboard: true,
-    page: _page({
-      'id': AppIds.keyboard,
-      'title': 'KEYBOARD',
-      'icon': 'keyboard',
-      'actions': [
-        {
-          'id': 'kb-help',
-          'module': 'help',
-          'settings': {'topic': 'remote'},
-        },
-      ],
-      'sections': [
-        {
-          'id': 'kb-top',
-          'type': 'grid',
-          'blocks': [
-            {'id': 'kb-keys', 'module': 'key_bar'},
-          ],
-        },
-        {
-          'id': 'kb-pad',
-          'type': 'fill',
-          'flex': 1,
-          'block': {'id': 'kb-typing', 'module': 'keyboard_pad'},
-        },
-      ],
-    }),
-    widgets: [
-      AppWidgetSpec(
-        id: 'type',
-        name: 'Type',
-        description: 'One tap to type live on your computer.',
-        sizes: const [TileSize.wide2, TileSize.wide3, TileSize.wide4],
-        build: (_, t) => TypeTile(size: t.size),
       ),
     ],
   ),

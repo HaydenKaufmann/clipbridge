@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:clipbridge/ble/clipbridge_device.dart';
 import 'package:clipbridge/history/clip_entry.dart';
+import 'package:clipbridge/home/app_screen.dart';
 import 'package:clipbridge/home/home_edits.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/home_screen.dart';
@@ -234,10 +235,14 @@ void main() {
 
     testWidgets('an app holds the live keyboard, and going home drops it', (tester) async {
       final c = await pump(tester, const HomeScreen(), layout: apps(2), connected: true);
-      expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsNothing);
+      expect(find.byType(LiveKeyboardCapture), findsOneWidget, reason: 'home\'s own');
       await tester.tap(find.text('P1'));
       await tester.pumpAndSettle();
-      expect(find.byType(LiveKeyboardCapture), findsOneWidget);
+      expect(
+        find.byType(LiveKeyboardCapture, skipOffstage: false),
+        findsOneWidget,
+        reason: 'only the app\'s, so the two don\'t fight over the keyboard',
+      );
 
       c.read(liveKeyboardProvider.notifier).set(true);
       await tester.pump();
@@ -246,38 +251,37 @@ void main() {
       expect(c.read(liveKeyboardProvider), isFalse);
     });
 
-    testWidgets('Keyboard opens straight into typing; the Type widget opens it', (tester) async {
-      final standard = standardLayout();
-      final layout = standard.copyWith(
-        // First on the page (the page is full, so the rest flow on).
-        home: standard.home.withPageTiles(0, [
-          HomeTile.widget('keyboard', 'type', TileSize.wide4),
-          ...standard.home.pages.first.tiles,
-        ]).normalized(),
-      );
-      final c = await pump(tester, const HomeScreen(), layout: layout, connected: true);
-      expect(find.text('Keyboard'), findsWidgets);
+    testWidgets('the Keyboard widget types from the home screen, with the key bar', (tester) async {
+      final c = await pump(tester, const HomeScreen(), layout: standardLayout(), connected: true);
+      expect(find.byType(LiveKeyboardCapture), findsOneWidget, reason: 'home holds the field');
 
       await tester.tap(find.text('TYPE ON COMPUTER'));
       await tester.pumpAndSettle();
-      expect(find.byType(KeyboardPad), findsOneWidget);
       expect(c.read(liveKeyboardProvider), isTrue);
-      expect(find.text('TYPING LIVE'), findsOneWidget);
+      expect(find.byType(AppScreen), findsNothing, reason: 'still on the home screen');
+      expect(find.text('TYPING · TAP TO STOP'), findsOneWidget);
+      expect(find.byType(KeyBar), findsOneWidget, reason: 'the bar above the keyboard');
 
-      await tester.tap(find.byType(KeyboardPad));
+      await tester.tap(find.byTooltip('Hide keyboard'));
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
-      expect(find.text('TAP TO TYPE'), findsOneWidget);
+      expect(find.byType(KeyBar), findsNothing);
+
+      // An open app holds its own field; home lets go of its one.
+      await tester.tap(find.text('TYPE ON COMPUTER'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keys & Mouse').last);
+      await tester.pumpAndSettle();
+      expect(c.read(liveKeyboardProvider), isFalse, reason: 'opening an app drops it');
+      expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('without a dongle the Keyboard app says so and keeps the keyboard down', (
-      tester,
-    ) async {
+    testWidgets('without a dongle the Keyboard widget opens Dongles', (tester) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout());
-      await tester.tap(find.text('Keyboard').last);
+      await tester.tap(find.text('CONNECT TO TYPE'));
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
-      expect(find.text('NOT CONNECTED'), findsOneWidget);
+      expect(find.text('YOUR DONGLES'), findsOneWidget);
     });
 
     testWidgets('a layout that can\'t be read says so and offers to start afresh', (tester) async {

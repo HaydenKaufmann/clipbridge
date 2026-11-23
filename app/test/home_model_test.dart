@@ -144,6 +144,50 @@ void main() {
     expect(Layout.fromJson({'format': 2, 'name': 'x'}).seenApps, Layout.firstApps);
   });
 
+  test('the old Keyboard app\'s icon becomes the Keyboard widget where it was', () {
+    final l = Layout(
+      name: 'l',
+      pages: [PageSpec(id: 'keyboard', title: 'KEYBOARD', sections: const [])],
+      home: HomeSpec(
+        pages: [
+          HomePage(
+            id: 'p',
+            tiles: [
+              icon('a'),
+              HomeTile(id: 'k', app: 'keyboard'),
+              icon('b'),
+            ],
+          ),
+        ],
+      ),
+    );
+    final done = l.retireKeyboardApp();
+    expect(done.page('keyboard'), isNull);
+    final k = done.home.tiles.singleWhere((t) => t.id == 'k');
+    expect((k.app, k.widget, k.size), ('keys_mouse', 'keyboard', TileSize.wide4));
+    expect(done.home.tiles.map((t) => t.id), ['a', 'k', 'b']);
+    expect(done.retireKeyboardApp(), same(done));
+
+    // On a nearly full page it takes the widest size that still fits.
+    final full = Layout(
+      name: 'f',
+      pages: const [],
+      home: HomeSpec(
+        pages: [
+          HomePage(
+            id: 'p',
+            tiles: [
+              for (var i = 0; i < 22; i++) icon('$i'),
+              HomeTile(id: 'k', app: 'keyboard'),
+            ],
+          ),
+        ],
+      ),
+    ).retireKeyboardApp();
+    expect(full.home.pages, hasLength(1));
+    expect(full.home.tiles.singleWhere((t) => t.id == 'k').size, TileSize.wide2);
+  });
+
   test('tiles round-trip, and bad sizes become icons', () {
     final h = HomeSpec(
       pages: [

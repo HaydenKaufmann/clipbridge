@@ -14,6 +14,7 @@ import '../workspace/modules/clipboard_actions.dart';
 import '../workspace/modules/clipboard_buttons.dart';
 import '../workspace/modules/key_bar.dart';
 import '../workspace/modules/mouse_buttons.dart';
+import '../workspace/modules/remote_session.dart';
 import '../workspace/modules/trackpad.dart';
 import 'app_screen.dart';
 import 'apps.dart';
@@ -78,26 +79,65 @@ class ClipboardActionsTile extends StatelessWidget {
   }
 }
 
-/// Opens the Keyboard app, which puts the keyboard up to type live.
-class TypeTile extends ConsumerWidget {
+/// Puts the phone keyboard up to type live on the computer, without leaving
+/// the home screen (which holds the keyboard field and the key bar above
+/// the keyboard). Without a dongle, opens Dongles.
+class KeyboardTile extends ConsumerWidget {
   final TileSize size;
 
-  const TypeTile({super.key, required this.size});
+  const KeyboardTile({super.key, required this.size});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final canSend = ref.watch(dongleProvider.select((s) => s.canSend));
+    final open = ref.watch(liveKeyboardProvider);
+    final wide = size.w >= 3;
+    final label = switch ((canSend, open)) {
+      (false, _) => wide ? 'CONNECT TO TYPE' : 'CONNECT',
+      (true, true) => wide ? 'TYPING · TAP TO STOP' : 'TYPING',
+      (true, false) => wide ? 'TYPE ON COMPUTER' : 'TYPE',
+    };
+    final style = ButtonStyle(
+      textStyle: WidgetStatePropertyAll(CbType.heading(context, 14)),
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
+    );
+    void tap() {
+      if (!canSend) {
+        unawaited(openApp(context, AppIds.dongles));
+      } else {
+        ref.read(liveKeyboardProvider.notifier).toggle();
+      }
+    }
+
     return SizedBox.expand(
-      child: OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.primary,
-          side: BorderSide(color: canSend ? scheme.primary : scheme.outlineVariant),
-          textStyle: CbType.heading(context, 14),
-        ),
-        onPressed: () => unawaited(openApp(context, AppIds.keyboard, from: globalRectOf(context))),
-        icon: const Icon(Icons.keyboard_outlined),
-        label: Text(size.w >= 3 ? 'TYPE ON COMPUTER' : 'TYPE'),
+      child: Semantics(
+        button: true,
+        toggled: canSend ? open : null,
+        label: canSend
+            ? 'Keyboard: type live on your computer'
+            : 'Keyboard: connect a dongle first',
+        excludeSemantics: true,
+        child: open
+            ? FilledButton.icon(
+                style: style,
+                onPressed: tap,
+                icon: const Icon(Icons.keyboard_hide_outlined),
+                label: Text(label),
+              )
+            : OutlinedButton.icon(
+                style: style.copyWith(
+                  foregroundColor: WidgetStatePropertyAll(
+                    canSend ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  side: WidgetStatePropertyAll(
+                    BorderSide(color: canSend ? scheme.primary : scheme.outlineVariant),
+                  ),
+                ),
+                onPressed: tap,
+                icon: const Icon(Icons.keyboard_outlined),
+                label: Text(label),
+              ),
       ),
     );
   }

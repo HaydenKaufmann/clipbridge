@@ -118,3 +118,35 @@ extension NewApps on Layout {
     return copyWith(home: h, seenApps: {...seenApps, ...fresh});
   }
 }
+
+extension RetiredApps on Layout {
+  /// The Keyboard app (briefly built in) became Keys & Mouse's Keyboard
+  /// widget: its tiles turn into that widget where they were, at the widest
+  /// size that still fits the page (4×1, 3×1, then 2×1), and any saved copy
+  /// of its page goes. Unchanged (identical) if it had none.
+  Layout retireKeyboardApp() {
+    const old = 'keyboard';
+    if (!home.tiles.any((t) => t.app == old) && page(old) == null) return this;
+
+    List<HomeTile> swap(List<HomeTile> tiles) {
+      var out = tiles;
+      for (final (i, t) in tiles.indexed) {
+        if (t.app != old) continue;
+        HomeTile widget(TileSize s) =>
+            HomeTile(id: t.id, app: 'keys_mouse', widget: 'keyboard', size: s);
+        final sizes = [TileSize.wide4, TileSize.wide3, TileSize.wide2];
+        final fitting = sizes.where((s) => HomeGrid.fits([...out]..[i] = widget(s)));
+        out = [...out]..[i] = widget(fitting.firstOrNull ?? TileSize.wide4);
+      }
+      return out;
+    }
+
+    return copyWith(
+      home: HomeSpec(pages: [for (final p in home.pages) p.withTiles(swap(p.tiles))]).normalized(),
+      pages: [
+        for (final p in pages)
+          if (p.id != old) p,
+      ],
+    );
+  }
+}

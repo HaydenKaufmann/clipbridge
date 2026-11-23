@@ -10,15 +10,15 @@
         "id": "home-1",
         "tiles": [
           {
-            "id": "t-connection",
-            "app": "dongles",
-            "widget": "connection",
-            "size": "4x1"
-          },
-          {
             "id": "t-send",
             "app": "clipboard",
             "widget": "send",
+            "size": "4x1"
+          },
+          {
+            "id": "t-keyboard",
+            "app": "keys_mouse",
+            "widget": "keyboard",
             "size": "4x1"
           },
           {
@@ -36,10 +36,6 @@
           {
             "id": "t-keys-mouse",
             "app": "keys_mouse"
-          },
-          {
-            "id": "t-keyboard",
-            "app": "keyboard"
           },
           {
             "id": "t-clipboard",
@@ -68,7 +64,6 @@
   "pages": [],
   "seenApps": [
     "keys_mouse",
-    "keyboard",
     "clipboard",
     "history",
     "dongles",
