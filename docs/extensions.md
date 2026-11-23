@@ -4,9 +4,16 @@ The app ships with Keys & Mouse, Clipboard and History. Everything else
 comes from the **Store** as an *extension*: an app with its own page and,
 optionally, home screen widgets.
 
-Status (November 2026): the Store UI works against a sample catalogue
-bundled with the app (`app/assets/store/catalogue.json`). Fetching a signed
-catalogue from GitHub, and running extension scripts, come next.
+Status (November 2026): the catalogue is signed and downloaded from the
+public repository `HaydenKaufmann/clipbridge-extensions`; a signed snapshot
+is bundled with the app for first launch and offline. Running extension
+scripts comes next.
+
+The exact format is [`extension.schema.json`](extension.schema.json),
+generated from the app (`app/lib/store/extension_schema.dart`), so it lists
+exactly the blocks, icons and keys the app knows. Regenerate it with
+`UPDATE_SCHEMA=1 flutter test test/extension_schema_test.dart` (in `app/`)
+after changing any of those, and copy it to the catalogue repository.
 
 ## What an extension is
 
@@ -75,13 +82,33 @@ does, so a manifest can't hide a capability by leaving it out:
 - Changes the user makes to an extension's page are kept in their layout,
   like any app's. Uninstalling removes the tiles and those changes.
 
-## The catalogue, next
+## The catalogue
 
-Planned: extensions live as JSON files in a GitHub repository. CI checks
-each one (the same checks as `test/layout_io_test.dart`'s "store catalogue"
-group), builds an index, and signs it; the app fetches the index, checks the
-signature against a key built into the app, and only then shows it.
-Pull requests to that repository are how people submit extensions.
+- **Where.** Extensions live as JSON files in the public repository
+  `HaydenKaufmann/clipbridge-extensions` (`extensions/<id>.json`). Pull
+  requests are how extensions are submitted; CI checks each one against the
+  schema plus rules the schema can't express (file name matches the id, no
+  clash with a built-in app, unique block ids, 64 KB at most).
+- **Signing.** On every push to `main`, CI builds an index
+  (`{"format": 1, "sequence": <unix seconds>, "extensions": [...]}`), signs it
+  with Ed25519, and publishes the envelope
+  (`{"format": 1, "keyId", "payload", "signature"}`) to the `dist` branch. The
+  private key is the `CATALOGUE_SIGNING_KEY` secret of the repository's
+  `catalogue-signing` environment; the only other copy is offline with the
+  maintainer (`~/.clipbridge/catalogue-signing-key`).
+- **The app** (`app/lib/store/catalogue_signing.dart`, `extension_store.dart`)
+  downloads `https://raw.githubusercontent.com/HaydenKaufmann/clipbridge-extensions/dist/catalogue.json`
+  over HTTPS (at most 4 MB, 15 s), checks the signature against the public
+  keys built into it (`trustedCatalogueKeys`, by key id, so the key can be
+  rotated through an app update), and refuses an index whose sequence is
+  lower than the newest it has accepted, so an old signed catalogue can't be
+  replayed. The last good one is saved on the phone; it checks again after 6
+  hours, when the Store opens (if 5 minutes have passed), or on pull to
+  refresh. If the store can't be reached it keeps what it has and says so.
+- **Snapshot.** `app/assets/store/catalogue.json` is a signed envelope
+  bundled with the app for first launch. Refresh it before a release by
+  copying the published one:
+  `curl -fsSL <the URL above> -o app/assets/store/catalogue.json`.
 
 ## Scripts, next
 

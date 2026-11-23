@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -8,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../home/home_edits.dart';
 import '../state/layout_controller.dart';
 import '../workspace/model.dart';
+import 'catalogue_signing.dart';
 import 'extension_manifest.dart';
 
 /// The store's list of extensions.
@@ -37,16 +39,170 @@ class Catalogue {
   ExtensionManifest? byId(String id) => extensions.where((e) => e.id == id).firstOrNull;
 }
 
-/// Where the catalogue comes from. For now a sample bundled with the app;
-/// the signed index from GitHub replaces this (see `docs/extensions.md`).
-final catalogueSourceProvider = Provider<Future<String> Function()>(
+/// Downloads the live catalogue's envelope (a provider so tests don't touch
+/// the network).
+final catalogueFetchProvider = Provider<Future<String> Function()>(
+  (_) =>
+      () => downloadCatalogue(catalogueUrl),
+);
+
+/// The signed snapshot bundled with the app: what the store shows before it
+/// has ever been online.
+final catalogueBundleProvider = Provider<Future<String> Function()>(
   (_) =>
       () => rootBundle.loadString('assets/store/catalogue.json'),
 );
 
-final catalogueProvider = FutureProvider<Catalogue>(
-  (ref) async => Catalogue.parse(await ref.watch(catalogueSourceProvider)()),
+/// Where the catalogue on show came from.
+enum CatalogueOrigin {
+  /// The snapshot that came with the app.
+  bundled,
+
+  /// The last one downloaded, saved on the phone.
+  saved,
+
+  /// Just downloaded.
+  online,
+}
+
+class CatalogueState {
+  final Catalogue catalogue;
+  final CatalogueOrigin origin;
+
+  /// When the store was last reached; null if never.
+  final DateTime? checkedAt;
+
+  /// Why the last check failed, for the user; null if it didn't.
+  final String? problem;
+  final bool checking;
+
+  const CatalogueState({
+    required this.catalogue,
+    required this.origin,
+    this.checkedAt,
+    this.problem,
+    this.checking = false,
+  });
+
+  CatalogueState copyWith({
+    Catalogue? catalogue,
+    CatalogueOrigin? origin,
+    DateTime? checkedAt,
+    String? Function()? problem,
+    bool? checking,
+  }) => CatalogueState(
+    catalogue: catalogue ?? this.catalogue,
+    origin: origin ?? this.origin,
+    checkedAt: checkedAt ?? this.checkedAt,
+    problem: problem != null ? problem() : this.problem,
+    checking: checking ?? this.checking,
+  );
+}
+
+final catalogueProvider = AsyncNotifierProvider<CatalogueController, CatalogueState>(
+  CatalogueController.new,
 );
+
+/// The store's catalogue: the saved copy (or the bundled snapshot) at once,
+/// then the live one when it can be reached. Only signed catalogues are
+/// accepted, and never one older than the newest seen.
+class CatalogueController extends AsyncNotifier<CatalogueState> {
+  static const envelopeKey = 'catalogue_envelope_v1';
+  static const sequenceKey = 'catalogue_sequence_v1';
+  static const checkedKey = 'catalogue_checked_v1';
+
+  /// How old a check can be before the store looks again on its own.
+  static const staleAfter = Duration(hours: 6);
+
+  @override
+  Future<CatalogueState> build() async {
+    final keys = ref.watch(catalogueKeysProvider);
+    final prefs = await SharedPreferences.getInstance();
+    final checked = switch (prefs.getInt(checkedKey)) {
+      final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
+      null => null,
+    };
+    CatalogueState? shown;
+    if (prefs.getString(envelopeKey) case final saved?) {
+      try {
+        final verified = await openCatalogue(saved, keys);
+        shown = CatalogueState(
+          catalogue: Catalogue.parse(verified.index),
+          origin: CatalogueOrigin.saved,
+          checkedAt: checked,
+        );
+      } on Object catch (e) {
+        debugPrint('Dropped the saved catalogue: $e');
+        await prefs.remove(envelopeKey);
+      }
+    }
+    shown ??= await _bundled(keys, checked);
+    if (checked == null || DateTime.now().difference(checked) > staleAfter) {
+      // After build returns, so the saved list shows first.
+      unawaited(Future.microtask(refresh));
+    }
+    return shown;
+  }
+
+  Future<CatalogueState> _bundled(Map<String, String> keys, DateTime? checked) async {
+    try {
+      final verified = await openCatalogue(await ref.read(catalogueBundleProvider)(), keys);
+      return CatalogueState(
+        catalogue: Catalogue.parse(verified.index),
+        origin: CatalogueOrigin.bundled,
+        checkedAt: checked,
+      );
+    } on Object catch (e) {
+      return CatalogueState(
+        catalogue: const Catalogue([]),
+        origin: CatalogueOrigin.bundled,
+        checkedAt: checked,
+        problem: '$e',
+      );
+    }
+  }
+
+  /// Looks for a newer catalogue. Keeps the one on show if the store can't
+  /// be reached or sends something it shouldn't, and says why.
+  Future<void> refresh() async {
+    final current = state.value ?? await future;
+    if (current.checking || !ref.mounted) return;
+    state = AsyncData(current.copyWith(checking: true));
+    try {
+      final envelope = await ref.read(catalogueFetchProvider)();
+      final verified = await openCatalogue(envelope, ref.read(catalogueKeysProvider));
+      final prefs = await SharedPreferences.getInstance();
+      final newest = prefs.getInt(sequenceKey) ?? 0;
+      if (verified.sequence < newest) {
+        throw const CatalogueError(
+          'The store sent an older catalogue than one already seen, so it was ignored.',
+        );
+      }
+      final now = DateTime.now();
+      await prefs.setString(envelopeKey, envelope);
+      await prefs.setInt(sequenceKey, verified.sequence);
+      await prefs.setInt(checkedKey, now.millisecondsSinceEpoch);
+      if (!ref.mounted) return;
+      state = AsyncData(
+        CatalogueState(
+          catalogue: Catalogue.parse(verified.index),
+          origin: CatalogueOrigin.online,
+          checkedAt: now,
+        ),
+      );
+    } on Object catch (e) {
+      if (!ref.mounted) return;
+      state = AsyncData(current.copyWith(checking: false, problem: () => '$e'));
+    }
+  }
+
+  /// Looks again if the last check is older than [age].
+  Future<void> refreshIfOlderThan(Duration age) async {
+    final current = state.value ?? await future;
+    final at = current.checkedAt;
+    if (at == null || DateTime.now().difference(at) > age) await refresh();
+  }
+}
 
 final installedExtensionsProvider =
     AsyncNotifierProvider<InstalledExtensions, List<ExtensionManifest>>(InstalledExtensions.new);

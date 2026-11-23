@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
@@ -29,6 +28,7 @@ import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 
+import 'support/catalogue.dart';
 import 'support/layouts.dart';
 import 'support/memory_layouts.dart';
 
@@ -75,9 +75,6 @@ class _Library extends LibraryController {
   );
 }
 
-/// Every extension in the bundled sample catalogue.
-final _catalogue = File('assets/store/catalogue.json').readAsStringSync();
-
 /// The real home screen showing [layout], in [theme], with every store
 /// extension installed.
 Future<ProviderContainer> pump(
@@ -90,7 +87,7 @@ Future<ProviderContainer> pump(
   SharedPreferences.setMockInitialValues({
     Walkthrough.seenKey: true,
     if (installAll)
-      InstalledExtensions.prefsKey: jsonEncode((jsonDecode(_catalogue) as Map)['extensions']),
+      InstalledExtensions.prefsKey: jsonEncode((jsonDecode(bundledIndex) as Map)['extensions']),
   });
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
@@ -107,7 +104,7 @@ Future<ProviderContainer> pump(
         libraryProvider.overrideWith(_Library.new),
         layoutRepositoryProvider.overrideWith((_) async => repo),
         templatesFromDisk(),
-        catalogueSourceProvider.overrideWithValue(() async => _catalogue),
+        ...offlineStore(),
       ],
       child: Consumer(
         builder: (_, ref, _) {

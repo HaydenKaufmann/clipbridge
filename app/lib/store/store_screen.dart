@@ -17,7 +17,7 @@ import 'extension_store.dart';
 
 /// Installed extensions with a newer version in the catalogue: (installed, newer).
 final storeUpdatesProvider = Provider<List<(ExtensionManifest, ExtensionManifest)>>((ref) {
-  final catalogue = ref.watch(catalogueProvider).value;
+  final catalogue = ref.watch(catalogueProvider).value?.catalogue;
   final installed = ref.watch(installedExtensionsProvider).value ?? const [];
   if (catalogue == null) return const [];
   return [
@@ -38,6 +38,19 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
   final _search = TextEditingController();
   String _query = '';
   ExtensionCategory? _category;
+
+  @override
+  void initState() {
+    super.initState();
+    // Look for a newer catalogue when the store opens, unless it just did.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(
+          ref.read(catalogueProvider.notifier).refreshIfOlderThan(const Duration(minutes: 5)),
+        );
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -91,7 +104,10 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
             ),
             Expanded(
               child: switch (catalogue) {
-                AsyncValue(value: final cat?) => _list(cat, updates, scheme),
+                AsyncValue(value: final cat?) => RefreshIndicator(
+                  onRefresh: ref.read(catalogueProvider.notifier).refresh,
+                  child: _list(cat, updates, scheme),
+                ),
                 AsyncError() => Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -117,10 +133,11 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
   }
 
   Widget _list(
-    Catalogue cat,
+    CatalogueState state,
     List<(ExtensionManifest, ExtensionManifest)> updates,
     ColorScheme scheme,
   ) {
+    final cat = state.catalogue;
     final shown = [
       for (final e in cat.extensions)
         if ((_category == null || e.category == _category) &&
@@ -131,8 +148,12 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
           e,
     ];
     return ListView(
+      // Pull down to look for a newer catalogue, even when it's short.
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       children: [
+        _CatalogueStatus(state: state),
+        const SizedBox(height: 8),
         if (updates.isNotEmpty && _query.isEmpty && _category == null) ...[
           Row(
             children: [
@@ -169,6 +190,56 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
           textAlign: TextAlign.center,
           style: CbType.mono(11, scheme.onSurfaceVariant),
         ),
+      ],
+    );
+  }
+}
+
+/// One line on where the list came from and how fresh it is.
+class _CatalogueStatus extends StatelessWidget {
+  final CatalogueState state;
+
+  const _CatalogueStatus({required this.state});
+
+  static String ago(DateTime t) {
+    final d = DateTime.now().difference(t);
+    if (d.inMinutes < 1) return 'just now';
+    if (d.inHours < 1) return '${d.inMinutes} min ago';
+    if (d.inDays < 1) return '${d.inHours} h ago';
+    return '${d.inDays} d ago';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final checked = state.checkedAt;
+    final (icon, text, color) = switch (state) {
+      CatalogueState(checking: true) => (
+        Icons.sync,
+        'Checking the store…',
+        scheme.onSurfaceVariant,
+      ),
+      CatalogueState(problem: final p?) => (
+        Icons.cloud_off_outlined,
+        '$p ${switch (state.origin) {
+          CatalogueOrigin.bundled => 'Showing the list that came with the app.',
+          _ => 'Showing the list from ${checked == null ? 'before' : ago(checked)}.',
+        }}',
+        scheme.tertiary,
+      ),
+      _ when checked != null => (
+        Icons.cloud_done_outlined,
+        'Up to date · checked ${ago(checked)} · pull to check again',
+        scheme.onSurfaceVariant,
+      ),
+      _ => (Icons.cloud_outlined, 'Pull down to check the store.', scheme.onSurfaceVariant),
+    };
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: CbType.mono(11, color))),
       ],
     );
   }
@@ -407,7 +478,7 @@ class ExtensionDetail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final m = ref.watch(catalogueProvider).value?.byId(id) ?? _installed(ref, id);
+    final m = ref.watch(catalogueProvider).value?.catalogue.byId(id) ?? _installed(ref, id);
     if (m == null) return const Scaffold(body: Center(child: Text('Not in the store any more.')));
     final installed = _installed(ref, id);
     final perms = m.permissions.toList()..sort((a, b) => a.index - b.index);

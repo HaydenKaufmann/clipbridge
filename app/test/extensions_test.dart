@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,6 +18,7 @@ import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 
+import 'support/catalogue.dart';
 import 'support/layouts.dart';
 import 'support/memory_layouts.dart';
 
@@ -30,8 +30,7 @@ class _NoDongle extends DongleController {
   Future<List<NearbyDongle>> scanNearby({Duration duration = Duration.zero}) async => [];
 }
 
-final _catalogueJson = File('assets/store/catalogue.json').readAsStringSync();
-final _catalogue = Catalogue.parse(_catalogueJson);
+final _catalogue = Catalogue.parse(bundledIndex);
 
 Map<String, Object?> _manifest({
   String id = 'demo',
@@ -154,7 +153,7 @@ void main() {
         overrides: [
           layoutRepositoryProvider.overrideWith((_) async => repo),
           dongleProvider.overrideWith(_NoDongle.new),
-          catalogueSourceProvider.overrideWithValue(() async => _catalogueJson),
+          ...offlineStore(),
         ],
       );
       addTearDown(c.dispose);
@@ -266,7 +265,7 @@ void main() {
             layoutRepositoryProvider.overrideWith((_) async => repo),
             firstLayoutProvider.overrideWithValue(() async => standardLayout()),
             dongleProvider.overrideWith(_NoDongle.new),
-            catalogueSourceProvider.overrideWithValue(() async => _catalogueJson),
+            ...offlineStore(),
           ],
           child: MaterialApp(theme: CbTheme.light(), home: const HomeScreen()),
         ),

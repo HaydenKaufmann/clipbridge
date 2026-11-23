@@ -17,6 +17,7 @@ import 'package:clipbridge/workspace/module_registry.dart';
 import 'package:clipbridge/workspace/modules/action_button.dart';
 import 'package:clipbridge/workspace/templates.dart';
 
+import 'support/catalogue.dart';
 import 'support/layouts.dart';
 
 BlockSpec button(String id, ButtonAction action, {String label = ''}) => BlockSpec(
@@ -96,7 +97,7 @@ void main() {
   });
 
   group('store catalogue', () {
-    final catalogue = Catalogue.parse(File('assets/store/catalogue.json').readAsStringSync());
+    final catalogue = Catalogue.parse(bundledIndex);
 
     test('every entry reads, with a unique id', () {
       expect(catalogue.skipped, isEmpty);
