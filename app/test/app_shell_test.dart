@@ -12,7 +12,6 @@ import 'package:clipbridge/screens/app_root.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
-import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 
@@ -90,18 +89,33 @@ Future<ProviderContainer> _pump(
   return ProviderScope.containerOf(tester.element(find.byType(AppRoot)));
 }
 
-/// Opens the tabs on CLIPBOARD, as if a dongle had connected and the user switched there.
-Future<void> _openClipboard(WidgetTester tester, ProviderContainer c) async {
-  c.read(shellOpenProvider.notifier).open();
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('CLIPBOARD'));
+/// Taps the home screen icon labelled [name] and waits for the app to open.
+Future<void> _openApp(WidgetTester tester, String name) async {
+  await tester.tap(find.text(name).last);
   await tester.pumpAndSettle();
 }
+
+/// Back to the home screen with the bar at the bottom of an app.
+Future<void> _goHome(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Home').last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openClipboard(WidgetTester tester) => _openApp(tester, 'Clipboard');
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true}));
 
-  testWidgets('opens on the dongle list: paired dongles and new ones nearby', (tester) async {
+  testWidgets('opens on the home screen: the dongle bar, then app icons', (tester) async {
+    await _pump(tester);
+    expect(find.text('NO DONGLE'), findsOneWidget);
+    for (final name in ['REMOTE', 'LIBRARY', 'Clipboard', 'Store', 'Settings', 'Dongles']) {
+      expect(find.text(name), findsOneWidget, reason: name);
+    }
+    expect(find.bySemanticsLabel('Page 1 of 1'), findsOneWidget);
+  });
+
+  testWidgets('Dongles lists paired dongles and new ones nearby', (tester) async {
     await _pump(
       tester,
       dongle: _FakeDongle(
@@ -112,31 +126,26 @@ void main() {
         ],
       ),
     );
+    await _openApp(tester, 'Dongles');
 
     expect(find.text('YOUR DONGLES'), findsOneWidget);
     expect(find.text('Work Mac'), findsOneWidget);
     expect(find.text('in range'), findsOneWidget);
     expect(find.text('ClipBridge-1A2B'), findsOneWidget);
     expect(find.text('pair ›'), findsOneWidget);
-    expect(find.text('REMOTE'), findsNothing); // no tab bar until connected
   });
 
-  testWidgets('tapping a paired dongle connects and opens on REMOTE', (tester) async {
+  testWidgets('tapping a paired dongle connects and goes back home', (tester) async {
     final dongle = _FakeDongle(initial: const DongleState(known: [_workMac]));
-    final c = await _pump(tester, dongle: dongle);
+    await _pump(tester, dongle: dongle);
+    await _openApp(tester, 'Dongles');
 
     await tester.tap(find.text('Work Mac'));
     await tester.pumpAndSettle();
 
     expect(dongle.picked, ['AA:01']);
-    expect(c.read(shellOpenProvider), isTrue);
-    expect(c.read(selectedPageProvider), isNull, reason: 'the first page');
-    expect(find.byTooltip('Show keyboard'), findsOneWidget, reason: 'REMOTE is showing');
-    final x = [
-      for (final t in ['REMOTE', 'LIBRARY', 'CLIPBOARD', 'DONGLE'])
-        tester.getCenter(find.text(t).last).dx,
-    ];
-    expect(x, orderedEquals([...x]..sort()), reason: 'tabs in order');
+    expect(find.text('YOUR DONGLES'), findsNothing);
+    expect(find.text('WORK MAC'), findsOneWidget, reason: 'the dongle bar names it');
   });
 
   testWidgets('tapping a new dongle pairs; cancelling goes back to the one in use', (tester) async {
@@ -144,7 +153,8 @@ void main() {
       initial: const DongleState(known: [_workMac], targetId: 'AA:01'),
       nearby: [_stranger],
     );
-    final c = await _pump(tester, dongle: dongle);
+    await _pump(tester, dongle: dongle);
+    await _openApp(tester, 'Dongles');
 
     await tester.tap(find.text('ClipBridge-1A2B'));
     await tester.pumpAndSettle();
@@ -153,34 +163,32 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(dongle.picked, ['BB:02', 'AA:01']);
-    expect(c.read(shellOpenProvider), isTrue); // back on the paired one, so on to REMOTE
+    expect(find.text('YOUR DONGLES'), findsNothing, reason: 'back on the paired one, so home');
   });
 
-  testWidgets('DONGLE goes back to the list, and the connected dongle opens the tabs again', (
+  testWidgets('the dongle in use goes home with "open", and the dongle bar opens Dongles', (
     tester,
   ) async {
-    final c = await _pump(
+    await _pump(
       tester,
       dongle: _FakeDongle(initial: _connected(const [_workMac], 'AA:01', paired: true)),
     );
+    await _openApp(tester, 'Dongles');
     expect(find.text('IN USE'), findsOneWidget);
 
     await tester.tap(find.text('open ›'));
     await tester.pumpAndSettle();
-    expect(c.read(shellOpenProvider), isTrue);
     expect(find.text('YOUR DONGLES'), findsNothing);
 
-    await tester.tap(find.text('DONGLE'));
+    await tester.tap(find.text('WORK MAC'));
     await tester.pumpAndSettle();
-    expect(c.read(shellOpenProvider), isFalse);
     expect(find.text('YOUR DONGLES'), findsOneWidget);
-    expect(find.text('Work Mac'), findsOneWidget);
   });
 
   testWidgets('first launch shows the walkthrough, and finishing it is remembered', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final c = await _pump(tester);
-    await _openClipboard(tester, c);
+    await _pump(tester);
+    await _openClipboard(tester);
 
     expect(find.text('GETTING STARTED · 1/3'), findsOneWidget);
     await tester.tap(find.text('Next →'));
@@ -197,33 +205,33 @@ void main() {
   });
 
   testWidgets('a returning user goes straight to the clipboard', (tester) async {
-    final c = await _pump(tester);
-    await _openClipboard(tester, c);
+    await _pump(tester);
+    await _openClipboard(tester);
     expect(find.textContaining('GETTING STARTED'), findsNothing);
     expect(find.text('SEND CLIPBOARD'), findsOneWidget);
   });
 
-  testWidgets('tabs switch screens, and the status card opens the dongle list', (tester) async {
-    final c = await _pump(tester, brightness: Brightness.dark);
-    c.read(shellOpenProvider.notifier).open();
-    await tester.pumpAndSettle();
+  testWidgets('icons open apps, the home bar comes back, the status card opens Dongles', (
+    tester,
+  ) async {
+    await _pump(tester, brightness: Brightness.dark);
+    await _openApp(tester, 'REMOTE');
     expect(find.text('Connect to a paired dongle to use the trackpad.'), findsOneWidget);
+    await _goHome(tester);
 
-    await tester.tap(find.text('LIBRARY'));
-    await tester.pumpAndSettle();
+    await _openApp(tester, 'LIBRARY');
     expect(find.textContaining('Save text, shortcuts and macros'), findsOneWidget);
+    await _goHome(tester);
 
-    await tester.tap(find.text('CLIPBOARD'));
-    await tester.pumpAndSettle();
+    await _openClipboard(tester);
     await tester.tap(find.text('SEARCHING…'));
     await tester.pumpAndSettle();
-    expect(c.read(shellOpenProvider), isFalse);
     expect(find.text('RECENT ACTIVITY'), findsOneWidget);
   });
 
   testWidgets('help explains the screen and can replay the walkthrough', (tester) async {
-    final c = await _pump(tester);
-    await _openClipboard(tester, c);
+    await _pump(tester);
+    await _openClipboard(tester);
 
     await tester.tap(find.byTooltip('Help and tips').first);
     await tester.pumpAndSettle();

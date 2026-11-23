@@ -1,0 +1,241 @@
+import '../home/home_model.dart';
+import '../workspace/button_action.dart';
+import '../workspace/model.dart';
+
+/// What an extension may do on the computer it's connected to. Shown before
+/// install; see [ExtensionManifest.permissions].
+enum ExtensionPermission {
+  typeText('Types text', 'Can type or paste text on your computer.'),
+  pressKeys('Presses keys and shortcuts', 'Can press any key combination, like ⌘Q to quit an app.'),
+  mouse('Moves the mouse', 'Can move the pointer, click and scroll.'),
+  runDucky('Runs DuckyScript', 'Can import and play DuckyScript payloads.'),
+  readClipboard(
+    'Reads your computer\'s clipboard',
+    'Can copy what\'s on your computer\'s clipboard onto this phone.',
+  ),
+  runScript('Runs its own script', 'Comes with JavaScript that decides what to send.');
+
+  final String title;
+  final String detail;
+  const ExtensionPermission(this.title, this.detail);
+}
+
+enum ExtensionCategory {
+  productivity('Productivity'),
+  media('Media'),
+  developer('Developer'),
+  presentation('Presentation'),
+  utilities('Utilities');
+
+  final String label;
+  const ExtensionCategory(this.label);
+}
+
+/// A widget an extension puts on the home screen: [blocks] (the same blocks
+/// a page uses) drawn inside the tile.
+class ExtensionWidget {
+  final String id;
+  final String name;
+  final String description;
+  final List<TileSize> sizes;
+  final List<BlockSpec> blocks;
+
+  const ExtensionWidget({
+    required this.id,
+    required this.name,
+    this.description = '',
+    required this.sizes,
+    required this.blocks,
+  });
+
+  factory ExtensionWidget.fromJson(Map<String, Object?> j) => ExtensionWidget(
+    id: _str(j, 'id', 'widget'),
+    name: _str(j, 'name', 'Widget'),
+    description: _str(j, 'description', ''),
+    sizes: [
+      for (final s in _list(j['sizes']))
+        if (TileSize.parse(s) case final size? when size != TileSize.icon) size,
+    ],
+    blocks: [
+      for (final b in _list(j['blocks']))
+        if (b is Map) BlockSpec.fromJson(b.cast()),
+    ],
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    if (description.isNotEmpty) 'description': description,
+    'sizes': [for (final s in sizes) s.label],
+    'blocks': [for (final b in blocks) b.toJson()],
+  };
+}
+
+class ChangelogEntry {
+  final String version;
+  final String notes;
+
+  const ChangelogEntry(this.version, this.notes);
+}
+
+/// An extension, as published in the store's catalogue and kept once
+/// installed. Declarative: an app [page] and home [widgets] built from the
+/// app's blocks, plus (later) an optional sandboxed [script]. The format is
+/// small and plain JSON on purpose, so people (and, later, an assistant in
+/// the app) can write one by hand. See `docs/extensions.md`.
+class ExtensionManifest {
+  final String id;
+  final String name;
+  final String version;
+  final String author;
+  final String summary;
+  final String description;
+  final ExtensionCategory category;
+
+  /// A pixel icon name (`PixelIcons`) or a page icon name (`BlockIcons`).
+  final String icon;
+  final ThemeRole accent;
+  final Set<ExtensionPermission> declaredPermissions;
+  final List<ChangelogEntry> changelog;
+
+  /// The page the app opens to. Its id is always the extension's [id].
+  final PageSpec page;
+  final List<ExtensionWidget> widgets;
+
+  /// JavaScript run in a sandbox. Not run yet: kept so the format is
+  /// settled before the runtime lands.
+  final String? script;
+
+  const ExtensionManifest({
+    required this.id,
+    required this.name,
+    required this.version,
+    required this.author,
+    required this.summary,
+    this.description = '',
+    this.category = ExtensionCategory.utilities,
+    this.icon = 'star',
+    this.accent = ThemeRole.primary,
+    this.declaredPermissions = const {},
+    this.changelog = const [],
+    required this.page,
+    this.widgets = const [],
+    this.script,
+  });
+
+  factory ExtensionManifest.fromJson(Map<String, Object?> j) {
+    final id = _str(j, 'id', '');
+    if (!RegExp(r'^[a-z0-9][a-z0-9._-]{1,63}$').hasMatch(id)) {
+      throw FormatException('"$id" isn\'t a valid extension id');
+    }
+    final page = switch (j['page']) {
+      final Map<Object?, Object?> p => PageSpec.fromJson({...p.cast<String, Object?>(), 'id': id}),
+      _ => throw const FormatException('An extension needs a page'),
+    };
+    return ExtensionManifest(
+      id: id,
+      name: _str(j, 'name', id),
+      version: _str(j, 'version', '1.0.0'),
+      author: _str(j, 'author', 'Unknown'),
+      summary: _str(j, 'summary', ''),
+      description: _str(j, 'description', ''),
+      category: ExtensionCategory.values.asNameMap()[j['category']] ?? ExtensionCategory.utilities,
+      icon: _str(j, 'icon', 'star'),
+      accent: ThemeRole.values.asNameMap()[j['accent']] ?? ThemeRole.primary,
+      declaredPermissions: {
+        for (final p in _list(j['permissions'])) ?ExtensionPermission.values.asNameMap()[p],
+      },
+      changelog: [
+        for (final c in _list(j['changelog']))
+          if (c is Map) ChangelogEntry('${c['version'] ?? ''}', '${c['notes'] ?? ''}'),
+      ],
+      page: page,
+      widgets: [
+        for (final w in _list(j['widgets']))
+          if (w is Map) ExtensionWidget.fromJson(w.cast()),
+      ],
+      script: j['script'] is String ? j['script']! as String : null,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'version': version,
+    'author': author,
+    'summary': summary,
+    if (description.isNotEmpty) 'description': description,
+    'category': category.name,
+    'icon': icon,
+    'accent': accent.name,
+    'permissions': [for (final p in declaredPermissions) p.name],
+    'changelog': [
+      for (final c in changelog) {'version': c.version, 'notes': c.notes},
+    ],
+    'page': page.toJson(),
+    'widgets': [for (final w in widgets) w.toJson()],
+    'script': ?script,
+  };
+
+  /// Everything it can do: what it declares plus what its blocks show it
+  /// does, so a manifest can't hide a capability by leaving it out.
+  Set<ExtensionPermission> get permissions => {
+    ...declaredPermissions,
+    for (final b in [...page.blocks, for (final w in widgets) ...w.blocks]) ..._blockPermissions(b),
+    if (script != null) ExtensionPermission.runScript,
+  };
+
+  static Iterable<ExtensionPermission> _blockPermissions(BlockSpec b) sync* {
+    switch (b.module) {
+      case 'trackpad' || 'mouse_buttons':
+        yield ExtensionPermission.mouse;
+      case 'keyboard_toggle' || 'send_clipboard' || 'compose':
+        yield ExtensionPermission.typeText;
+      case 'key_bar':
+        yield ExtensionPermission.pressKeys;
+      case 'library_import':
+        yield ExtensionPermission.runDucky;
+      case 'fetch_clipboard':
+        yield ExtensionPermission.readClipboard;
+      case 'library_list':
+        yield ExtensionPermission.typeText;
+        yield ExtensionPermission.pressKeys;
+      case 'action_button':
+        if (b.settings.map('action') case final a?) {
+          yield* switch (ButtonAction.fromJson(a)) {
+            RunSteps(:final steps) => {
+              for (final s in steps)
+                ...switch (s.toJson()['t']) {
+                  'text' => [ExtensionPermission.typeText],
+                  'key' => [ExtensionPermission.pressKeys],
+                  _ => <ExtensionPermission>[],
+                },
+            },
+            RunLibraryItem() => [ExtensionPermission.typeText, ExtensionPermission.pressKeys],
+            SendClipboard() || Compose() => [ExtensionPermission.typeText],
+            FetchClipboard() => [ExtensionPermission.readClipboard],
+            _ => const <ExtensionPermission>[],
+          };
+        }
+    }
+  }
+
+  /// Whether [other] is a newer version of this one.
+  bool olderThan(ExtensionManifest other) => compareVersions(version, other.version) < 0;
+}
+
+/// Compares dotted version numbers: `1.2.0` < `1.10.0`.
+int compareVersions(String a, String b) {
+  List<int> parts(String v) => [for (final p in v.split('.')) int.tryParse(p) ?? 0];
+  final pa = parts(a), pb = parts(b);
+  for (var i = 0; i < pa.length || i < pb.length; i++) {
+    final x = i < pa.length ? pa[i] : 0, y = i < pb.length ? pb[i] : 0;
+    if (x != y) return x.compareTo(y);
+  }
+  return 0;
+}
+
+String _str(Map<String, Object?> j, String key, String fallback) =>
+    j[key] is String ? j[key]! as String : fallback;
+
+List<Object?> _list(Object? v) => v is List ? v : const [];

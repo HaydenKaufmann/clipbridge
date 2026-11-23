@@ -57,19 +57,19 @@ enum HelpTopic {
   pages('YOUR PAGES', [
     (
       Icons.dashboard_customize_outlined,
-      'Hold a tab to change its page: add blocks, move or remove them, and set them up. DONE when you\'re finished.',
+      'Hold an app\'s icon, then "Edit this app\'s page": add blocks, move or remove them, and set them up. DONE when you\'re finished.',
     ),
     (
       Icons.bolt,
-      'Tool buttons do one thing: run a library item or your own keys and text, send or get the clipboard, or open a page.',
+      'Tool buttons do one thing: run a library item or your own keys and text, send or get the clipboard, or open an app.',
     ),
     (
       Icons.undo,
-      'The bar above the tabs has undo, the theme, this page\'s settings and a new page, blank or from a template.',
+      'The bar at the bottom has undo, the theme, and the app\'s settings. Make apps of your own with + on the home screen.',
     ),
     (
       Icons.usb_rounded,
-      'Each dongle can have its own pages and theme: ⋯ beside it in the dongle list, then Layout.',
+      'Each dongle can have its own home screen and theme: ⋯ beside it in Dongles, then Layout.',
     ),
     (
       Icons.ios_share,

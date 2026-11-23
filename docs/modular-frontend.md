@@ -303,37 +303,47 @@ mouse report only. Adding them:
 This is independent of the frontend work and can land first, on its own
 branch; the module and button action are added once both are in.
 
-## Navigation and edit mode
+## Home screen (replaces the tab bar)
 
-- `selectedTabProvider` (an index) becomes `selectedPageProvider` (a page id
-  within the active layout). The bar shows up to 5 pages; more go behind a
-  "⋯" page list. DONGLE stays as the last item, as now.
-- **Edit mode**: an EDIT button in the page header (and long-press on a
-  block). Blocks get a handle and a remove button; drag to reorder within and
-  across sections; tap a block for its settings sheet; "+" in a section opens
-  the module picker. Page settings: name, icon, delete, duplicate, move.
-- Every edit goes through `LayoutController`, which keeps a short undo
-  stack and saves after a short debounce. Leaving edit mode offers undo.
-- Things tied to today's tabs get moved to the shell level: the
-  walkthrough (now on CLIPBOARD), hiding the bar while the keyboard is up, and
-  the incoming-text banner.
+Since November 2026 the app opens on an iPhone-style home screen instead of a
+tab bar (`app/lib/home/`):
+
+- **Grid.** Pages of 4 × 6 cells, swiped between, with page dots. A layout's
+  `home` holds the pages, each an ordered list of tiles; `HomeGrid.pack`
+  places them first-fit, left to right and top to bottom, so moving one tile
+  reflows the rest. What doesn't fit moves to the front of the next page.
+- **Tiles.** A 1×1 tile is an app's icon (tap opens the app). Bigger tiles
+  are the app's widgets, used in place: 2×1, 3×1, 4×1, 2×2, 4×2 and 4×4.
+  Each widget lists the sizes it comes in.
+- **Apps.** Built in: Keys & Mouse, Clipboard, History (pages of blocks) and
+  the system apps Dongles, Store and Settings (screens of their own; Store
+  and Settings can't be removed from Home). Store extensions add more (see
+  `docs/extensions.md`), and the user can make their own app: a page of
+  blocks, blank or copied from another app.
+- **App pages.** An app's page is the user's copy in `layout.pages` (same id
+  as the app) if there is one, else its default. The copy is made on the
+  first edit; "Reset page" deletes it.
+- **Dongle bar.** A thin strip at the top of the home screen and of apps:
+  the dongle in use and its state. Tap to switch dongles (or open Dongles).
+- **Opening apps.** An app grows out of its tile (`AppRoute`) and goes back
+  with the HOME tab at the bottom (tap or swipe up) or the system back
+  gesture.
+- **Wiggle mode.** Hold an empty spot (or a tile, then drag) to move tiles;
+  the others make room live. Drag to a side edge to carry a tile to the next
+  page. "−" removes a tile from Home (undo in the notice), tap a tile for its
+  sizes and widgets, "+" adds apps and widgets or makes a new app.
+- **Edit mode** (a page's blocks) is as before, opened from a tile's menu
+  ("Edit this app's page") or a page's help sheet.
+
+Layouts in format 1 (tabs) aren't migrated: they start afresh from the
+standard home screen, keeping their name and theme. An imported format 1
+layout gets an icon for each of its pages.
 
 ## Templates
 
-Bundled JSON in `assets/templates/`, shown in an "Add page" gallery and a
-"Start over" option:
-
-- **Classic** — Remote, Library, Clipboard, identical to today. The default.
-- **Clipboard only** — one page: send/get buttons over the history list.
-- **Presenter** — big next/previous, black screen (`B`), start (`F5`/`⌘⇧↵`).
-- **Developer** — buttons for terminal launch, paste-as-typed, common shortcuts.
-- **Trackpad** — the trackpad full height with the key bar.
-- **Media** — media keys over the trackpad (once media keys exist).
-
-Users can export a page or a whole layout (with its theme) as JSON (share sheet / copy)
-and import one. Export leaves out library items; buttons that point at them
-come over as "missing" unless the item is included, which is opt-in since a
-library item can be sensitive.
+`assets/templates/home.json` is the standard home screen every install
+starts from. The old page templates (Presenter, Developer and so on) moved to
+the store as extensions.
 
 ## Steps
 

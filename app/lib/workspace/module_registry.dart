@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../home/app_screen.dart';
+import '../home/apps.dart';
 import '../state/dongle_controller.dart';
 import '../state/library_controller.dart';
 import '../state/navigation.dart';
@@ -367,9 +371,8 @@ final builtInModules = ModuleRegistry([
     icon: Icons.usb_rounded,
     group: ModuleGroup.page,
     placements: const {Placement.grid},
-    build: (_, _) => Consumer(
-      builder: (_, ref, _) => StatusCard(onOpenDetails: ref.read(shellOpenProvider.notifier).close),
-    ),
+    build: (context, _) =>
+        StatusCard(onOpenDetails: () => unawaited(openApp(context, AppIds.dongles))),
   ),
   ModuleSpec(
     id: 'help',

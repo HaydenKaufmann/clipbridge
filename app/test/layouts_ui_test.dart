@@ -65,6 +65,7 @@ Future<ProviderContainer> pump(WidgetTester tester, {double width = 390}) async 
         libraryProvider.overrideWith(_EmptyLibrary.new),
         layoutRepositoryProvider.overrideWith((_) async => repo),
         templatesFromDisk(),
+        firstLayoutProvider.overrideWithValue(() async => classicLayout()),
       ],
       child: Consumer(
         builder: (_, ref, _) {
@@ -80,13 +81,23 @@ Future<ProviderContainer> pump(WidgetTester tester, {double width = 390}) async 
     ),
   );
   await tester.pumpAndSettle();
-  return ProviderScope.containerOf(tester.element(find.byType(AppRoot)));
+  return ProviderScope.containerOf(tester.element(find.byType(AppRoot, skipOffstage: false)));
 }
 
 Map<int, (Layout, bool)> get saved => repo.layouts;
 
 Future<void> openLayoutsScreen(WidgetTester tester) async {
+  await tester.tap(find.text('Dongles').last);
+  await tester.pumpAndSettle();
   await tester.tap(find.byTooltip('Layouts and themes'));
+  await tester.pumpAndSettle();
+}
+
+/// Opens app [name] from the home screen in edit mode.
+Future<void> editApp(WidgetTester tester, ProviderContainer c, String name) async {
+  await tester.tap(find.text(name).last);
+  await tester.pumpAndSettle();
+  c.read(editModeProvider.notifier).set(true);
   await tester.pumpAndSettle();
 }
 
@@ -102,10 +113,7 @@ Future<void> typeName(WidgetTester tester, String name) async {
 void main() {
   testWidgets('the theme picker restyles the app at once, and undo takes it back', (tester) async {
     final c = await pump(tester);
-    c.read(shellOpenProvider.notifier).open();
-    await tester.pumpAndSettle();
-    await tester.longPress(find.text('REMOTE').last);
-    await tester.pumpAndSettle();
+    await editApp(tester, c, 'REMOTE');
 
     await tester.tap(find.byTooltip('Theme'));
     await tester.pumpAndSettle();
@@ -114,7 +122,7 @@ void main() {
     expect(c.read(appThemeProvider).preset, 'terminal');
     expect(saved.values.single.$1.theme.preset, 'terminal');
     expect(
-      Theme.of(tester.element(find.byType(AppRoot))).brightness,
+      Theme.of(tester.element(find.byType(AppRoot, skipOffstage: false))).brightness,
       Brightness.dark,
       reason: 'Terminal is always dark',
     );
@@ -151,10 +159,12 @@ void main() {
     expect(c.read(appThemeProvider).toJson(), const ThemeSpec().toJson());
   });
 
-  testWidgets('a dongle gets its own layout from the dongle list, and the tabs follow', (
+  testWidgets('a dongle gets its own layout from the dongle list, and home follows', (
     tester,
   ) async {
-    final c = await pump(tester);
+    await pump(tester);
+    await tester.tap(find.text('Dongles').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Rename, layout or forget Work Mac'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Layout'));
@@ -171,9 +181,10 @@ void main() {
     expect(find.text('layout: Work'), findsOneWidget);
 
     _dongle.target('AA:01');
-    c.read(shellOpenProvider.notifier).open();
     await tester.pumpAndSettle();
-    expect(find.text('HOME'), findsWidgets, reason: 'the Work layout\'s blank page');
+    await tester.tap(find.bySemanticsLabel('Home').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Store'), findsOneWidget, reason: 'the Work layout\'s home screen');
     expect(find.text('REMOTE'), findsNothing);
   });
 
@@ -185,7 +196,9 @@ void main() {
 
     await tester.tap(find.byTooltip('New layout'));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Classic')));
+    await tester.tap(
+      find.descendant(of: find.byType(BottomSheet), matching: find.text('Standard')),
+    );
     await tester.pumpAndSettle();
     await typeName(tester, 'Home');
     expect(find.text('Home'), findsOneWidget);
@@ -332,17 +345,18 @@ void main() {
     });
   });
 
-  testWidgets('a new layout can start from any template', (tester) async {
+  testWidgets('a new layout can start from the standard home screen', (tester) async {
     await pump(tester);
     await openLayoutsScreen(tester);
     await tester.tap(find.byTooltip('New layout'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Presenter'));
+    await tester.tap(find.text('Standard'));
     await tester.pumpAndSettle();
     await typeName(tester, 'Talks');
     final talks = saved.values.last.$1;
     expect(talks.name, 'Talks');
-    expect(talks.pages.single.title, 'SLIDES');
+    expect(talks.home.tiles.map((t) => t.app), contains('store'));
+    expect(talks.pages, isEmpty, reason: 'built-in apps keep their own pages');
   });
 
   testWidgets('the default layout can\'t be deleted', (tester) async {
@@ -356,12 +370,9 @@ void main() {
 
   testWidgets('the edit toolbar fits a small phone', (tester) async {
     final c = await pump(tester, width: 320);
-    c.read(shellOpenProvider.notifier).open();
-    await tester.pumpAndSettle();
-    await tester.longPress(find.text('REMOTE').last);
-    await tester.pumpAndSettle();
+    await editApp(tester, c, 'REMOTE');
     expect(tester.takeException(), isNull);
-    for (final t in ['Undo', 'Theme', 'Page settings', 'Add a page']) {
+    for (final t in ['Undo', 'Theme', 'App settings']) {
       expect(find.byTooltip(t), findsOneWidget);
     }
     expect(find.text('DONE'), findsOneWidget);

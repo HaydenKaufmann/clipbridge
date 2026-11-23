@@ -1,3 +1,4 @@
+import '../home/home_edits.dart';
 import 'model.dart';
 import 'module_registry.dart';
 
@@ -17,25 +18,33 @@ extension LayoutEdits on Layout {
     return copyWith(pages: [...pages]..insert(i < 0 ? pages.length : i + 1, page));
   }
 
-  /// Removes a page. The last page stays: a layout always has one.
-  Layout removePage(String pageId) => pages.length <= 1
-      ? this
-      : copyWith(
-          pages: [
-            for (final p in pages)
-              if (p.id != pageId) p,
-          ],
-        );
+  /// Removes a page: the user's own app is gone (with its home tiles); a
+  /// built-in or store app goes back to its default page.
+  Layout removePage(String pageId) => copyWith(
+    home: home.removeApp(pageId),
+    pages: [
+      for (final p in pages)
+        if (p.id != pageId) p,
+    ],
+  );
+
+  /// Forgets the user's changes to an app's page; its tiles stay.
+  Layout resetPage(String pageId) => copyWith(
+    pages: [
+      for (final p in pages)
+        if (p.id != pageId) p,
+    ],
+  );
 
   /// Moves a page [delta] places along the tab bar, clamped to the ends.
   Layout movePage(String pageId, int delta) =>
       copyWith(pages: _move(pages, (p) => p.id == pageId, delta));
 
-  /// A copy of page [pageId] with fresh ids, placed after it.
-  Layout duplicatePage(String pageId) {
-    final page = this.page(pageId);
-    if (page == null) return this;
-    return addPage(page.withFreshIds(title: '${page.title} 2'), afterId: pageId);
+  /// A copy of page [page] as a new app of the user's own, with its icon on
+  /// the home screen.
+  Layout duplicatePage(PageSpec page) {
+    final copy = page.withFreshIds(title: '${page.title} 2');
+    return addPage(copy, afterId: page.id).copyWith(home: home.addIcon(copy.id));
   }
 }
 

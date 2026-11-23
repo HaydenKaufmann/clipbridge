@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../home/app_screen.dart';
+import '../../home/apps.dart';
 import '../../library/library_item.dart';
-import '../../state/layout_controller.dart';
 import '../../state/library_controller.dart';
-import '../../state/navigation.dart';
 import '../../theme/cb_theme.dart';
 import '../../widgets/cb_widgets.dart';
 import '../button_action.dart';
@@ -19,7 +19,6 @@ import 'block_feedback.dart';
 import 'clipboard_actions.dart';
 import 'clipboard_buttons.dart';
 import 'library_list.dart';
-import 'remote_session.dart';
 
 /// The settings an action button keeps, with their defaults.
 ///
@@ -171,21 +170,18 @@ class ActionButtonBlock extends ConsumerWidget {
       case Compose():
         return _Resolved(label: label('Type to send'), icon: icon('edit'), run: composeAndSend);
       case OpenPage(:final pageId):
-        final page = ref.watch(activeLayoutProvider).value?.layout.page(pageId);
-        if (page == null) {
+        final app = ref.watch(appCatalogProvider)[pageId];
+        if (app == null) {
           return _Resolved(
-            label: label('Missing page'),
+            label: label('Missing app'),
             icon: icon('link'),
-            problem: 'Its page was deleted.',
+            problem: 'Its app was deleted or uninstalled.',
           );
         }
         return _Resolved(
-          label: label(page.title),
-          icon: icon(page.icon),
-          run: (context, ref) async {
-            ref.read(liveKeyboardProvider.notifier).set(false);
-            ref.read(selectedPageProvider.notifier).select(pageId);
-          },
+          label: label(app.name),
+          icon: icon(BlockIcons.all.containsKey(app.icon) ? app.icon : 'link'),
+          run: (context, ref) => openApp(context, pageId),
         );
       case UnknownAction():
         return _Resolved(

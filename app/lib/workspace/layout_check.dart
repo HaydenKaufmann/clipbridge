@@ -42,7 +42,7 @@ List<LayoutProblem> checkLayout(Layout layout, ModuleRegistry modules) {
     }
   }
 
-  if (layout.pages.isEmpty) problems.add(const LayoutProblem('', null, 'no pages'));
+  // No pages is fine: built-in apps bring their own.
   for (final page in layout.pages) {
     if (!pageIds.add(page.id)) problems.add(LayoutProblem(page.id, null, 'duplicate page id'));
     for (final b in page.headerActions) {

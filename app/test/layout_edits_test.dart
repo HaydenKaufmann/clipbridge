@@ -103,12 +103,14 @@ void main() {
   group('pages', () {
     final layout = classicLayout();
 
-    test('a layout keeps at least one page', () {
-      var l = layout;
-      for (final p in layout.pages) {
-        l = l.removePage(p.id);
-      }
-      expect(l.pages, hasLength(1));
+    test('removing your own app\'s page removes its home tiles; reset keeps them', () {
+      final removed = layout.removePage('library');
+      expect(removed.pages.map((p) => p.id), ['remote', 'clipboard']);
+      expect(removed.home.tiles.map((t) => t.app), isNot(contains('library')));
+
+      final reset = layout.resetPage('clipboard');
+      expect(reset.page('clipboard'), isNull);
+      expect(reset.home.hasIcon('clipboard'), isTrue);
     });
 
     test('add after, move, and duplicate with fresh ids', () {
@@ -125,13 +127,14 @@ void main() {
         'clipboard',
       ]);
 
-      final dup = layout.duplicatePage('clipboard');
+      final dup = layout.duplicatePage(layout.page('clipboard')!);
       expect(dup.pages.map((p) => p.title), ['REMOTE', 'LIBRARY', 'CLIPBOARD', 'CLIPBOARD 2']);
       expect(checkLayout(dup, builtInModules), isEmpty, reason: 'no duplicate ids');
       expect(
-        shape(dup.pages.last).split(' ').length,
+        shape(dup.pages[3]).split(' ').length,
         shape(dup.page('clipboard')!).split(' ').length,
       );
+      expect(dup.home.hasIcon(dup.pages[3].id), isTrue, reason: 'a new app on the home screen');
     });
 
     test('unknown ids change nothing', () {
@@ -140,7 +143,6 @@ void main() {
             layout.movePage('nope', 1).pages.length == 3,
         isTrue,
       );
-      expect(layout.duplicatePage('nope'), same(layout));
     });
   });
 }

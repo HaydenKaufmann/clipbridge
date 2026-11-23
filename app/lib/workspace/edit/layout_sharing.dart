@@ -6,8 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../library/macro_step.dart';
+import '../../home/apps.dart';
+import '../../home/home_edits.dart';
+import '../../home/home_model.dart';
 import '../../state/layout_controller.dart';
-import '../../state/navigation.dart';
 import '../../theme/cb_theme.dart';
 import '../button_action.dart';
 import '../layout_edits.dart';
@@ -16,7 +18,6 @@ import '../layout_repository.dart';
 import '../model.dart';
 import '../module_registry.dart';
 import '../modules/block_feedback.dart';
-import '../templates.dart';
 
 /// Copying layouts and pages out as text, and bringing them (or templates) in.
 
@@ -184,48 +185,35 @@ Future<StoredLayout?> importLayout(BuildContext context, WidgetRef ref, ImportSo
   if (!await confirmImport(context, result, ref.read(moduleRegistryProvider))) return null;
   final layout = switch (result.imported) {
     ImportedLayout(:final layout) => layout,
-    ImportedPage(:final page) => Layout(name: page.title, pages: [page]),
+    ImportedPage(:final page) => Layout(
+      name: page.title,
+      pages: [page],
+      home: HomeSpec.empty.addIcon(page.id),
+    ),
   };
   final saved = await ref.read(layoutsProvider.notifier).create(layout);
   if (context.mounted) showBlockNotice(context, 'Imported ${layout.name}');
   return saved;
 }
 
-/// Adds a page to layout [layoutId] after [after]: from a template, or
-/// imported. Opens it. A layout export lends its first page.
-Future<void> addPageFrom(
-  BuildContext context,
-  WidgetRef ref,
-  int layoutId,
-  PageSpec after, {
-  ImportSource? source,
-}) async {
-  final PageSpec page;
+/// Reads a page to start a new app from: imported, or (without [source])
+/// a copy of an app's page. Fresh ids, so it's a new app.
+Future<PageSpec?> pickAppPage(BuildContext context, WidgetRef ref, {ImportSource? source}) async {
   if (source != null) {
     final result = await readImport(context, source);
-    if (result == null || !context.mounted) return;
-    if (!await confirmImport(context, result, ref.read(moduleRegistryProvider))) return;
-    page = switch (result.imported) {
-      ImportedPage(:final page) => page,
-      ImportedLayout(:final layout) => layout.pages.first,
+    if (result == null || !context.mounted) return null;
+    if (!await confirmImport(context, result, ref.read(moduleRegistryProvider))) return null;
+    return switch (result.imported) {
+      ImportedPage(:final page) => page.withFreshIds(),
+      ImportedLayout(:final layout) => layout.pages.firstOrNull?.withFreshIds(),
     };
-  } else {
-    final picked = await pickTemplatePage(context, ref);
-    if (picked == null) return;
-    page = picked.withFreshIds();
   }
-  await ref
-      .read(layoutsProvider.notifier)
-      .edit(layoutId, (l) => l.addPage(page, afterId: after.id));
-  ref.read(selectedPageProvider.notifier).select(page.id);
-}
-
-/// Picks one page from one of the bundled templates.
-Future<PageSpec?> pickTemplatePage(BuildContext context, WidgetRef ref) async {
-  final load = ref.read(templateLoaderProvider);
-  final all = {for (final t in LayoutTemplate.values) t: await load(t)};
-  if (!context.mounted) return null;
-  return showModalBottomSheet<PageSpec>(
+  final layout = ref.read(activeLayoutProvider).value?.layout;
+  final apps = [
+    for (final a in ref.read(appCatalogProvider).all)
+      if (layout != null ? a.pageIn(layout) : a.page case final page?) (a, page),
+  ];
+  final picked = await showModalBottomSheet<PageSpec>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -236,25 +224,21 @@ Future<PageSpec?> pickTemplatePage(BuildContext context, WidgetRef ref) async {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           children: [
-            Text('PAGE FROM A TEMPLATE', style: CbType.heading(ctx, 16, scheme.onSurface)),
-            for (final MapEntry(key: t, value: layout) in all.entries) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
-                child: Text(t.title.toUpperCase(), style: CbType.heading(ctx, 11, scheme.primary)),
+            Text('START FROM AN APP', style: CbType.heading(ctx, 16, scheme.onSurface)),
+            const SizedBox(height: 8),
+            for (final (app, page) in apps)
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                title: Text(app.name),
+                subtitle: Text(_describe(page), maxLines: 2, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.pop(ctx, page),
               ),
-              for (final p in layout.pages)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  title: Text(p.title),
-                  subtitle: Text(_describe(p), maxLines: 2, overflow: TextOverflow.ellipsis),
-                  onTap: () => Navigator.pop(ctx, p),
-                ),
-            ],
           ],
         ),
       );
     },
   );
+  return picked?.withFreshIds(title: picked.title);
 }
 
 /// "trackpad, key bar, 4 buttons" for a page.

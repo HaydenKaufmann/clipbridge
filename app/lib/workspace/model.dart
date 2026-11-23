@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../home/home_model.dart';
+
 /// The user's app, as data: a [Layout] holds [PageSpec]s, a page holds
 /// [Section]s, a section holds [BlockSpec]s. A block names a module from the
 /// registry (`module_registry.dart`) and carries that module's settings.
@@ -9,9 +11,10 @@ import 'dart:math';
 /// module, a setting, a section type from a newer app) are kept as they are,
 /// so loading and saving never loses them.
 
-/// The JSON format version written by this app. Older formats are migrated
-/// in [Layout.fromJson]; newer ones load as far as they can.
-const layoutFormat = 1;
+/// The JSON format version written by this app. Newer ones load as far as
+/// they can. Format 1 (tabs of pages, before the home screen) isn't
+/// migrated: it loads as [Layout.legacy] and the app starts it afresh.
+const layoutFormat = 2;
 
 final _random = Random.secure();
 
@@ -31,24 +34,44 @@ List<Map<String, Object?>> _maps(Object? list) => [
       if (e is Map) e.cast<String, Object?>(),
 ];
 
-/// A named set of pages and the theme they're drawn in. A user can have
-/// several, one per dongle if they like; see `docs/modular-frontend.md`.
+/// A home screen setup: the [home] grid, the theme it's drawn in, and the
+/// app [pages]. A user can have several, one per dongle if they like; see
+/// `docs/modular-frontend.md`.
+///
+/// [pages] holds each app's page by app id: the user's own apps, and
+/// built-in or store apps whose page the user changed (without one here,
+/// such an app shows its default page).
 class Layout {
   final String name;
   final ThemeSpec theme;
+  final HomeSpec home;
   final List<PageSpec> pages;
 
-  const Layout({required this.name, this.theme = const ThemeSpec(), required this.pages});
+  /// Read from format 1, from before the home screen; [home] is empty.
+  final bool legacy;
+
+  Layout({
+    required this.name,
+    this.theme = const ThemeSpec(),
+    HomeSpec? home,
+    required this.pages,
+    this.legacy = false,
+  }) : home = home ?? HomeSpec.empty;
 
   factory Layout.fromJson(Map<String, Object?> j) {
-    // Format 1 is the first; migrations from older formats go here.
+    final format = _get(j, 'format', 1);
     return Layout(
       name: _get(j, 'name', 'Layout'),
       theme: switch (j['theme']) {
         final Map<Object?, Object?> t => ThemeSpec.fromJson(t.cast()),
         _ => const ThemeSpec(),
       },
+      home: switch (j['home']) {
+        final Map<Object?, Object?> h => HomeSpec.fromJson(h.cast()),
+        _ => null,
+      },
       pages: [for (final p in _maps(j['pages'])) PageSpec.fromJson(p)],
+      legacy: format < 2,
     );
   }
 
@@ -56,13 +79,19 @@ class Layout {
     'format': layoutFormat,
     'name': name,
     'theme': theme.toJson(),
+    'home': home.toJson(),
     'pages': [for (final p in pages) p.toJson()],
   };
 
   PageSpec? page(String id) => pages.where((p) => p.id == id).firstOrNull;
 
-  Layout copyWith({String? name, ThemeSpec? theme, List<PageSpec>? pages}) =>
-      Layout(name: name ?? this.name, theme: theme ?? this.theme, pages: pages ?? this.pages);
+  Layout copyWith({String? name, ThemeSpec? theme, HomeSpec? home, List<PageSpec>? pages}) =>
+      Layout(
+        name: name ?? this.name,
+        theme: theme ?? this.theme,
+        home: home ?? this.home,
+        pages: pages ?? this.pages,
+      );
 }
 
 /// The background drawn behind a page.

@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../ble/known_dongle.dart';
 import '../../state/dongle_controller.dart';
+import '../../home/apps.dart';
+import '../../home/home_edits.dart';
+import '../../home/home_model.dart';
 import '../../state/layout_controller.dart';
 import '../../theme/cb_theme.dart';
 import '../../widgets/cb_widgets.dart';
-import '../layout_edits.dart';
 import '../layout_repository.dart';
 import '../model.dart';
 import '../modules/block_feedback.dart';
@@ -289,20 +291,24 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
                   ctx,
                   () => named(
                     () => ref.read(templateLoaderProvider)(t),
-                    t == LayoutTemplate.classic ? '' : t.title,
+                    t == LayoutTemplate.standard ? '' : t.title,
                   ),
                 ),
               ),
             ListTile(
               leading: const Icon(Icons.add_box_outlined),
               title: const Text('Blank'),
-              subtitle: const Text('one empty page'),
+              subtitle: const Text('only Dongles, Store and Settings'),
               onTap: () => Navigator.pop(
                 ctx,
                 () => named(
                   () async => Layout(
                     name: '',
-                    pages: [blankPage(title: 'HOME')],
+                    home: HomeSpec.empty
+                        .addIcon(AppIds.dongles)
+                        .addIcon(AppIds.store)
+                        .addIcon(AppIds.settings),
+                    pages: const [],
                   ),
                   '',
                 ),

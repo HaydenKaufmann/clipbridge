@@ -15,8 +15,8 @@ class Walkthrough extends Notifier<int?> {
 
   static const steps = [
     'Copy anything on your phone, then tap SEND CLIPBOARD. Text and images both work.',
-    'Everything you send lands in history. Tap an item to send it again; save the ones you reuse to the LIBRARY.',
-    'LIBRARY keeps named text, shortcuts and macros. REMOTE is a trackpad and keyboard. DONGLE goes back to your dongles. Hold a tab to change its page.',
+    'Everything you send lands in history. Tap an item to send it again; hold it to save it to your library.',
+    'Swipe up on the bar below to go home. Hold the home screen to move, resize and add apps, and find more in the Store.',
   ];
 
   @override

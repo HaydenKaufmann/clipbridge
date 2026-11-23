@@ -8,10 +8,16 @@ import 'package:clipbridge/workspace/layout_repository.dart';
 import 'package:clipbridge/workspace/model.dart';
 import 'package:clipbridge/workspace/templates.dart';
 
-/// The Classic template, read from disk (bundle loads don't complete under
-/// the widget-test clock).
+/// The bundled starting home screen, read from disk (bundle loads don't
+/// complete under the widget-test clock).
+Layout standardLayout() =>
+    LayoutTemplate.parse(File(LayoutTemplate.standard.assetPath).readAsStringSync());
+
+/// The three pages the app had before the home screen (REMOTE, LIBRARY and
+/// CLIPBOARD, ids `remote`, `library`, `clipboard`) with an icon for each on
+/// the home screen: a layout with real pages for page-level tests.
 Layout classicLayout() =>
-    LayoutTemplate.parse(File(LayoutTemplate.classic.assetPath).readAsStringSync());
+    LayoutTemplate.parse(File('test/support/classic.json').readAsStringSync());
 
 /// Shows [layout] (Classic by default) without touching the database.
 Override activeLayout([Layout? layout]) => activeLayoutProvider.overrideWithValue(

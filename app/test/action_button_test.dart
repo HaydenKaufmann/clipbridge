@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'package:clipbridge/home/app_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:clipbridge/library/library_item.dart';
 import 'package:clipbridge/library/macro_step.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
-import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/block_page.dart';
@@ -196,15 +197,16 @@ void main() {
     expect(_library.ran.single.id, isNull, reason: 'not a library item, so no use count');
   });
 
-  testWidgets('opens another page; a deleted page shows as missing', (tester) async {
-    final c = await pump(tester, button(const OpenPage('there')));
+  testWidgets('opens another app; a deleted one shows as missing', (tester) async {
+    await pump(tester, button(const OpenPage('there')));
     expect(find.text('THERE'), findsOneWidget);
     await tester.tap(theButton);
     await tester.pumpAndSettle();
-    expect(c.read(selectedPageProvider), 'there');
+    expect(find.byType(AppScreen), findsOneWidget);
+    expect(find.text('THERE'), findsWidgets, reason: 'its page\'s header');
 
     await pump(tester, button(const OpenPage('gone')));
-    expect(find.text('Missing page'), findsOneWidget);
+    expect(find.text('Missing app'), findsOneWidget);
   });
 
   testWidgets('an action from a newer app shows as unsupported', (tester) async {

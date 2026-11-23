@@ -22,7 +22,7 @@ final templateLoaderProvider = Provider<Future<Layout> Function(LayoutTemplate)>
 /// Loads the template a fresh install starts with.
 final firstLayoutProvider = Provider<Future<Layout> Function()>(
   (ref) =>
-      () => ref.read(templateLoaderProvider)(LayoutTemplate.classic),
+      () => ref.read(templateLoaderProvider)(LayoutTemplate.standard),
 );
 
 /// Every saved layout and which dongle uses which.
@@ -56,8 +56,8 @@ class LayoutsState {
 final layoutsProvider = AsyncNotifierProvider<LayoutController, LayoutsState>(LayoutController.new);
 
 /// The user's layouts. A fresh install (or an upgrade from before layouts)
-/// gets the Classic layout as its default, so nothing changes until the user
-/// changes it. Every change is saved at once and updates the state in place,
+/// gets the standard home screen as its default. Layouts from before the
+/// home screen (format 1) start afresh from it, keeping their name and theme. Every change is saved at once and updates the state in place,
 /// so pages don't flash a loading state on each edit.
 class LayoutController extends AsyncNotifier<LayoutsState> {
   @override
@@ -66,6 +66,15 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
     var layouts = await repo.all();
     if (layouts.isEmpty) {
       await repo.insert(await ref.read(firstLayoutProvider)(), makeDefault: true);
+      layouts = await repo.all();
+    }
+    if (layouts.any((l) => l.layout.legacy && !l.unreadable)) {
+      final fresh = await ref.read(firstLayoutProvider)();
+      for (final l in layouts) {
+        if (l.layout.legacy && !l.unreadable) {
+          await repo.update(l.id, fresh.copyWith(name: l.layout.name, theme: l.layout.theme));
+        }
+      }
       layouts = await repo.all();
     }
     return LayoutsState(layouts: layouts, assignments: await repo.assignments());
@@ -167,7 +176,7 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
 
 /// The layout on screen: the one for the dongle the app is using (or last
 /// used), else the default. The shell offers to reset a layout that couldn't
-/// be read or has no pages; nothing is overwritten unless the user says so.
+/// be read; nothing is overwritten unless the user says so.
 final activeLayoutProvider = Provider<AsyncValue<StoredLayout>>((ref) {
   final target = ref.watch(dongleProvider.select((d) => d.targetId));
   return ref.watch(layoutsProvider).whenData((s) => s.layoutFor(target));

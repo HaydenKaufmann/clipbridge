@@ -128,10 +128,14 @@ class _TrackpadState extends State<TrackpadSurface> with SingleTickerProviderSta
               glow: scheme.brightness == Brightness.dark,
               trail: _trail,
             ),
-            child: Stack(
-              children: [
-                Positioned(left: 12, right: 12, bottom: 12, child: _Legend(scheme: scheme)),
-              ],
+            // The legend only where it fits (not on a small home widget).
+            child: LayoutBuilder(
+              builder: (context, box) => Stack(
+                children: [
+                  if (box.maxWidth >= 260 && box.maxHeight >= 160)
+                    Positioned(left: 12, right: 12, bottom: 12, child: _Legend(scheme: scheme)),
+                ],
+              ),
             ),
           ),
         ),

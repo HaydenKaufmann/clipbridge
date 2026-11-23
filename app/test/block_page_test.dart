@@ -6,20 +6,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:clipbridge/ble/clipbridge_device.dart';
 import 'package:clipbridge/history/clip_entry.dart';
+import 'package:clipbridge/home/home_edits.dart';
+import 'package:clipbridge/home/home_model.dart';
+import 'package:clipbridge/home/home_screen.dart';
 import 'package:clipbridge/library/library_item.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
+import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
-import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/block_page.dart';
+import 'package:clipbridge/workspace/layout_repository.dart';
 import 'package:clipbridge/workspace/model.dart';
 import 'package:clipbridge/workspace/modules/action_button.dart';
 import 'package:clipbridge/workspace/modules/key_bar.dart';
 import 'package:clipbridge/workspace/modules/live_keyboard.dart';
 import 'package:clipbridge/workspace/modules/remote_session.dart';
-import 'package:clipbridge/workspace/workspace_shell.dart';
 
 import 'support/layouts.dart';
 
@@ -195,8 +198,8 @@ void main() {
     expect(send.width, greaterThan(fetch.width));
   });
 
-  group('shell', () {
-    Layout pages(int n) => Layout(
+  group('home screen', () {
+    Layout apps(int n, {TileSize size = TileSize.icon}) => Layout(
       name: 't',
       pages: [
         for (var i = 1; i <= n; i++)
@@ -208,51 +211,72 @@ void main() {
             actions: [block('keyboard_toggle', span: 1)],
           ),
       ],
+      home: HomeSpec(
+        pages: [
+          HomePage(
+            id: 'h',
+            tiles: [for (var i = 1; i <= n; i++) HomeTile(id: 't$i', app: 'p$i')],
+          ),
+        ],
+      ).normalized(),
     );
 
-    testWidgets('more pages than fit go behind MORE', (tester) async {
-      final c = await pump(tester, const WorkspaceShell(), layout: pages(7));
-      for (final t in ['P1', 'P2', 'P3', 'P4', 'MORE', 'DONGLE']) {
-        expect(find.text(t), findsWidgets, reason: t);
-      }
-      expect(find.text('P5'), findsNothing);
-      await tester.tap(find.text('MORE'));
+    testWidgets('more icons than fit flow onto a second page, swiped to', (tester) async {
+      await pump(tester, const HomeScreen(), layout: apps(30));
+      expect(find.bySemanticsLabel('Page 1 of 2'), findsOneWidget);
+      expect(find.text('P24'), findsOneWidget);
+      expect(find.text('P25'), findsNothing);
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('P6'));
-      await tester.pumpAndSettle();
-      expect(c.read(selectedPageProvider), 'p6');
-      expect(find.text('P6'), findsOneWidget, reason: 'its header');
+      expect(find.text('P25'), findsOneWidget);
+      expect(find.bySemanticsLabel('Page 2 of 2'), findsOneWidget);
     });
 
-    testWidgets('only the page on screen holds the live keyboard, and switching drops it', (
-      tester,
-    ) async {
-      final c = await pump(tester, const WorkspaceShell(), layout: pages(2), connected: true);
-      expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);
+    testWidgets('an app holds the live keyboard, and going home drops it', (tester) async {
+      final c = await pump(tester, const HomeScreen(), layout: apps(2), connected: true);
+      expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsNothing);
+      await tester.tap(find.text('P1'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveKeyboardCapture), findsOneWidget);
 
       c.read(liveKeyboardProvider.notifier).set(true);
       await tester.pump();
-      await tester.tap(find.text('P2').last);
+      await tester.tap(find.bySemanticsLabel('Home').last);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
-      expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('a layout with no pages says so and offers a reset', (tester) async {
+    testWidgets('a layout that can\'t be read says so and offers to start afresh', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            dongleProvider.overrideWith(_Dongle.new),
+            activeLayoutProvider.overrideWithValue(
+              AsyncData(
+                StoredLayout(
+                  id: 1,
+                  layout: Layout(name: 'Odd', pages: const []),
+                  unreadable: true,
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(theme: CbTheme.light(), home: const HomeScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Couldn\'t read the home screen "Odd".'), findsOneWidget);
+      expect(find.text('START AFRESH'), findsOneWidget);
+    });
+
+    testWidgets('a tile of an app that\'s gone shows as missing', (tester) async {
+      final layout = apps(1);
       await pump(
         tester,
-        const WorkspaceShell(),
-        layout: const Layout(name: 'Empty', pages: []),
+        const HomeScreen(),
+        layout: layout.copyWith(home: layout.home.addTile(HomeTile.icon('uninstalled'))),
       );
-      expect(find.text('The layout "Empty" has no pages.'), findsOneWidget);
-      expect(find.text('RESET TO CLASSIC'), findsOneWidget);
-    });
-
-    testWidgets('a selected page that no longer exists falls back to the first', (tester) async {
-      final c = await pump(tester, const WorkspaceShell(), layout: pages(2));
-      c.read(selectedPageProvider.notifier).select('gone');
-      await tester.pumpAndSettle();
-      expect(tester.widget<BlockPage>(find.byType(BlockPage).first).active, isTrue);
+      expect(find.text('Missing app'), findsOneWidget);
     });
   });
 }

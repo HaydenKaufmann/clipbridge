@@ -8,7 +8,6 @@ import '../ble/dongle_version.dart';
 import '../ble/known_dongle.dart';
 import '../state/dongle_controller.dart';
 import '../state/layout_controller.dart';
-import '../state/navigation.dart';
 import '../theme/cb_theme.dart';
 import '../workspace/edit/layouts_screen.dart';
 import 'cb_widgets.dart';
@@ -63,10 +62,6 @@ class _DongleListState extends ConsumerState<DongleList> {
 
   @override
   Widget build(BuildContext context) {
-    // Look again whenever the user comes back here from the tabs.
-    ref.listen(shellOpenProvider, (_, open) {
-      if (!open) unawaited(_scan());
-    });
     final s = ref.watch(dongleProvider);
     final layouts = ref.watch(layoutsProvider).value;
     final scheme = Theme.of(context).colorScheme;
@@ -138,7 +133,8 @@ class _DongleListState extends ConsumerState<DongleList> {
           showVersionMismatch(context, check: s.mismatch!, version: s.version!, dongleName: name),
         );
       } else if (id == connectedId && s.paired) {
-        ref.read(shellOpenProvider.notifier).open();
+        // In use already: back to the home screen.
+        unawaited(Navigator.of(context).maybePop());
       } else {
         unawaited(useDongle(context, ref, id, name));
       }
@@ -469,7 +465,7 @@ Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref) {
 }
 
 /// Connects to dongle [id] and runs the pairing if this phone hasn't paired with it.
-/// Once it's paired, AppRoot opens the tabs. If a new dongle doesn't connect or
+/// Once it's paired, Dongles goes back to the home screen. If a new dongle doesn't connect or
 /// pair, goes back to the one that was in use.
 Future<void> useDongle(BuildContext context, WidgetRef ref, String id, String name) async {
   final dongle = ref.read(dongleProvider.notifier);

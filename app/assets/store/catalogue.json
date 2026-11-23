@@ -1,0 +1,1377 @@
+{
+ "format": 1,
+ "extensions": [
+  {
+   "id": "library",
+   "name": "Library & Macros",
+   "version": "1.1.0",
+   "author": "ClipBridge",
+   "category": "productivity",
+   "icon": "bookmark",
+   "accent": "primary",
+   "summary": "Saved snippets, shortcuts and multi-step macros, sorted into categories.",
+   "description": "Keep the text you type over and over, the shortcuts you can never remember, and macros that chain keys, text and waits. Lock sensitive categories behind Face ID. Tap any item to send it to your computer.",
+   "permissions": [
+    "typeText",
+    "pressKeys"
+   ],
+   "changelog": [
+    {
+     "version": "1.1.0",
+     "notes": "Library widget for the home screen."
+    },
+    {
+     "version": "1.0.0",
+     "notes": "First release."
+    }
+   ],
+   "page": {
+    "title": "LIBRARY",
+    "icon": "library",
+    "background": "grid",
+    "actions": [
+     {
+      "id": "lib-new",
+      "module": "library_new"
+     },
+     {
+      "id": "lib-help",
+      "module": "help",
+      "settings": {
+       "topic": "library"
+      }
+     }
+    ],
+    "sections": [
+     {
+      "id": "lib-top",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "lib-search",
+        "module": "library_search"
+       },
+       {
+        "id": "lib-chips",
+        "module": "library_chips"
+       }
+      ]
+     },
+     {
+      "id": "lib-items",
+      "type": "fill",
+      "flex": 1,
+      "block": {
+       "id": "lib-list",
+       "module": "library_list"
+      }
+     }
+    ]
+   },
+   "widgets": [
+    {
+     "id": "items",
+     "name": "Library",
+     "description": "Your saved items; tap to send.",
+     "sizes": [
+      "4x2",
+      "4x4"
+     ],
+     "blocks": [
+      {
+       "id": "w-lib",
+       "module": "library_list"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ducky",
+   "name": "DuckyScript Runner",
+   "version": "1.0.0",
+   "author": "ClipBridge",
+   "category": "developer",
+   "icon": "duck",
+   "accent": "tertiary",
+   "summary": "Import DuckyScript payloads and run them as macros.",
+   "description": "Opens .txt DuckyScript files (STRING, DELAY, GUI, CTRL, ALT and friends) and turns them into library macros you can review before running. Only run payloads you trust: they type and press keys on your computer exactly as written.",
+   "permissions": [
+    "runDucky",
+    "typeText",
+    "pressKeys"
+   ],
+   "changelog": [
+    {
+     "version": "1.0.0",
+     "notes": "First release."
+    }
+   ],
+   "page": {
+    "title": "DUCKY",
+    "heading": "DUCKYSCRIPT",
+    "icon": "macro",
+    "actions": [
+     {
+      "id": "ducky-import",
+      "module": "library_import"
+     },
+     {
+      "id": "ducky-help",
+      "module": "help",
+      "settings": {
+       "topic": "library"
+      }
+     }
+    ],
+    "sections": [
+     {
+      "id": "ducky-top",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "ducky-notice",
+        "module": "connect_notice",
+        "settings": {
+         "message": "Connect to a paired dongle to run payloads."
+        }
+       },
+       {
+        "id": "ducky-search",
+        "module": "library_search"
+       },
+       {
+        "id": "ducky-chips",
+        "module": "library_chips"
+       }
+      ]
+     },
+     {
+      "id": "ducky-list",
+      "type": "fill",
+      "flex": 1,
+      "block": {
+       "id": "ducky-items",
+       "module": "library_list"
+      }
+     }
+    ]
+   },
+   "widgets": [
+    {
+     "id": "payloads",
+     "name": "Payloads",
+     "description": "Your macros, ready to run.",
+     "sizes": [
+      "4x2",
+      "4x4"
+     ],
+     "blocks": [
+      {
+       "id": "w-ducky",
+       "module": "library_list"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "media-presenter",
+   "name": "Media & Presenter",
+   "version": "1.2.0",
+   "author": "ClipBridge",
+   "category": "presentation",
+   "icon": "slides",
+   "accent": "tertiary",
+   "summary": "Next and previous slide, Keynote and PowerPoint, player controls and a pointer.",
+   "description": "Big buttons for slides, a black-screen key, and play, pause, skip and mute for web players like YouTube (they use the player's own keys, so click into the player first). The trackpad below doubles as a pointer.",
+   "permissions": [
+    "pressKeys",
+    "mouse"
+   ],
+   "changelog": [
+    {
+     "version": "1.2.0",
+     "notes": "Player controls for web video."
+    },
+    {
+     "version": "1.1.0",
+     "notes": "Presenter widget."
+    },
+    {
+     "version": "1.0.0",
+     "notes": "First release."
+    }
+   ],
+   "page": {
+    "title": "MEDIA",
+    "icon": "play",
+    "accent": "tertiary",
+    "actions": [
+     {
+      "id": "m-help",
+      "module": "help",
+      "settings": {
+       "topic": "remote"
+      }
+     }
+    ],
+    "sections": [
+     {
+      "id": "m-notice",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "m-n",
+        "module": "connect_notice",
+        "settings": {
+         "message": "Connect to a paired dongle to control slides and players."
+        }
+       }
+      ]
+     },
+     {
+      "id": "m-slides",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "p-prev",
+        "module": "action_button",
+        "settings": {
+         "label": "Previous",
+         "icon": "skip_previous",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "left",
+            "m": 0
+           }
+          ]
+         }
+        },
+        "span": 2,
+        "rows": 2
+       },
+       {
+        "id": "p-next",
+        "module": "action_button",
+        "settings": {
+         "label": "Next",
+         "icon": "skip_next",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "right",
+            "m": 0
+           }
+          ]
+         },
+         "filled": true
+        },
+        "span": 2,
+        "rows": 2
+       },
+       {
+        "id": "p-keynote",
+        "module": "action_button",
+        "settings": {
+         "label": "Play Keynote",
+         "icon": "play",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "p",
+            "m": 12
+           }
+          ]
+         }
+        },
+        "span": 2
+       },
+       {
+        "id": "p-ppt",
+        "module": "action_button",
+        "settings": {
+         "label": "Play PowerPoint",
+         "icon": "play",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "return",
+            "m": 10
+           }
+          ]
+         }
+        },
+        "span": 2
+       },
+       {
+        "id": "p-black",
+        "module": "action_button",
+        "settings": {
+         "label": "Black screen",
+         "icon": "page",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "b",
+            "m": 0
+           }
+          ]
+         },
+         "color": "neutral"
+        },
+        "span": 2
+       },
+       {
+        "id": "p-end",
+        "module": "action_button",
+        "settings": {
+         "label": "End show",
+         "icon": "undo",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "esc",
+            "m": 0
+           }
+          ]
+         },
+         "color": "error"
+        },
+        "span": 2
+       }
+      ]
+     },
+     {
+      "id": "m-player",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "v-back",
+        "module": "action_button",
+        "settings": {
+         "label": "Back 10 s",
+         "icon": "skip_previous",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "j",
+            "m": 0
+           }
+          ]
+         }
+        },
+        "span": 1
+       },
+       {
+        "id": "v-play",
+        "module": "action_button",
+        "settings": {
+         "label": "Play / pause",
+         "icon": "pause",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "k",
+            "m": 0
+           }
+          ]
+         },
+         "filled": true
+        },
+        "span": 1
+       },
+       {
+        "id": "v-fwd",
+        "module": "action_button",
+        "settings": {
+         "label": "Forward 10 s",
+         "icon": "skip_next",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "l",
+            "m": 0
+           }
+          ]
+         }
+        },
+        "span": 1
+       },
+       {
+        "id": "v-mute",
+        "module": "action_button",
+        "settings": {
+         "label": "Mute",
+         "icon": "mute",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "m",
+            "m": 0
+           }
+          ]
+         },
+         "color": "neutral"
+        },
+        "span": 1
+       }
+      ]
+     },
+     {
+      "id": "m-pad",
+      "type": "fill",
+      "flex": 1,
+      "block": {
+       "id": "m-pointer",
+       "module": "trackpad"
+      }
+     }
+    ]
+   },
+   "widgets": [
+    {
+     "id": "slides",
+     "name": "Slides",
+     "description": "Previous and next.",
+     "sizes": [
+      "2x1",
+      "4x1",
+      "2x2"
+     ],
+     "blocks": [
+      {
+       "id": "ws-prev",
+       "module": "action_button",
+       "settings": {
+        "label": "Previous",
+        "icon": "skip_previous",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "left",
+           "m": 0
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "ws-next",
+       "module": "action_button",
+       "settings": {
+        "label": "Next",
+        "icon": "skip_next",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "right",
+           "m": 0
+          }
+         ]
+        },
+        "filled": true
+       },
+       "span": 1
+      }
+     ]
+    },
+    {
+     "id": "player",
+     "name": "Player",
+     "description": "Back, play or pause, forward, mute.",
+     "sizes": [
+      "4x1"
+     ],
+     "blocks": [
+      {
+       "id": "wp-back",
+       "module": "action_button",
+       "settings": {
+        "label": "Back",
+        "icon": "skip_previous",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "j",
+           "m": 0
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "wp-play",
+       "module": "action_button",
+       "settings": {
+        "label": "Play",
+        "icon": "pause",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "k",
+           "m": 0
+          }
+         ]
+        },
+        "filled": true
+       },
+       "span": 1
+      },
+      {
+       "id": "wp-fwd",
+       "module": "action_button",
+       "settings": {
+        "label": "Forward",
+        "icon": "skip_next",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "l",
+           "m": 0
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "wp-mute",
+       "module": "action_button",
+       "settings": {
+        "label": "Mute",
+        "icon": "mute",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "m",
+           "m": 0
+          }
+         ]
+        },
+        "color": "neutral"
+       },
+       "span": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "shortcut-deck",
+   "name": "Shortcut Deck",
+   "version": "1.0.0",
+   "author": "ClipBridge",
+   "category": "developer",
+   "icon": "deck",
+   "accent": "secondary",
+   "summary": "A button deck for VS Code and macOS: palette, terminal, find, format and more.",
+   "description": "Stream-Deck-style buttons for the shortcuts you reach for all day. Every button is a block, so hold the app's page to change, add or remove them.",
+   "permissions": [
+    "pressKeys"
+   ],
+   "changelog": [
+    {
+     "version": "1.0.0",
+     "notes": "First release."
+    }
+   ],
+   "page": {
+    "title": "DECK",
+    "icon": "bolt",
+    "actions": [
+     {
+      "id": "deck-keyboard",
+      "module": "keyboard_toggle",
+      "span": 1
+     }
+    ],
+    "sections": [
+     {
+      "id": "deck-vscode",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "vs-palette",
+        "module": "action_button",
+        "settings": {
+         "label": "Commands",
+         "icon": "command",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "p",
+            "m": 10
+           }
+          ]
+         },
+         "filled": true
+        },
+        "span": 1
+       },
+       {
+        "id": "vs-open",
+        "module": "action_button",
+        "settings": {
+         "label": "Quick open",
+         "icon": "search",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "p",
+            "m": 8
+           }
+          ]
+         }
+        },
+        "span": 1
+       },
+       {
+        "id": "vs-term",
+        "module": "action_button",
+        "settings": {
+         "label": "Terminal",
+         "icon": "terminal",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "`",
+            "m": 1
+           }
+          ]
+         }
+        },
+        "span": 1
+       },
+       {
+        "id": "vs-save",
+        "module": "action_button",
+        "settings": {
+         "label": "Save",
+         "icon": "star",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "s",
+            "m": 8
+           }
+          ]
+         },
+         "color": "secondary"
+        },
+        "span": 1
+       },
+       {
+        "id": "vs-find",
+        "module": "action_button",
+        "settings": {
+         "label": "Find in files",
+         "icon": "search",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "f",
+            "m": 10
+           }
+          ]
+         },
+         "color": "secondary"
+        },
+        "span": 1
+       },
+       {
+        "id": "vs-comment",
+        "module": "action_button",
+        "settings": {
+         "label": "Comment",
+         "icon": "code",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "/",
+            "m": 8
+           }
+          ]
+         },
+         "color": "secondary"
+        },
+        "span": 1
+       },
+       {
+        "id": "vs-format",
+        "module": "action_button",
+        "settings": {
+         "label": "Format",
+         "icon": "text",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "f",
+            "m": 6
+           }
+          ]
+         },
+         "color": "secondary"
+        },
+        "span": 1
+       },
+       {
+        "id": "vs-def",
+        "module": "action_button",
+        "settings": {
+         "label": "Go to definition",
+         "icon": "link",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "f12",
+            "m": 0
+           }
+          ]
+         },
+         "color": "secondary"
+        },
+        "span": 1
+       }
+      ]
+     },
+     {
+      "id": "deck-mac",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "mac-spot",
+        "module": "action_button",
+        "settings": {
+         "label": "Spotlight",
+         "icon": "search",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "space",
+            "m": 8
+           }
+          ]
+         }
+        },
+        "span": 2
+       },
+       {
+        "id": "mac-switch",
+        "module": "action_button",
+        "settings": {
+         "label": "Switch app",
+         "icon": "window",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "tab",
+            "m": 8
+           }
+          ]
+         }
+        },
+        "span": 2
+       },
+       {
+        "id": "mac-shot",
+        "module": "action_button",
+        "settings": {
+         "label": "Screenshot",
+         "icon": "screenshot",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "4",
+            "m": 10
+           }
+          ]
+         }
+        },
+        "span": 1
+       },
+       {
+        "id": "mac-copy",
+        "module": "action_button",
+        "settings": {
+         "label": "Copy",
+         "icon": "copy",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "c",
+            "m": 8
+           }
+          ]
+         }
+        },
+        "span": 1
+       },
+       {
+        "id": "mac-paste",
+        "module": "action_button",
+        "settings": {
+         "label": "Paste",
+         "icon": "paste",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "v",
+            "m": 8
+           }
+          ]
+         }
+        },
+        "span": 1
+       },
+       {
+        "id": "mac-undo",
+        "module": "action_button",
+        "settings": {
+         "label": "Undo",
+         "icon": "undo",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "z",
+            "m": 8
+           }
+          ]
+         },
+         "color": "neutral"
+        },
+        "span": 1
+       }
+      ]
+     },
+     {
+      "id": "deck-keys",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "deck-bar",
+        "module": "key_bar"
+       }
+      ]
+     }
+    ]
+   },
+   "widgets": [
+    {
+     "id": "deck",
+     "name": "VS Code deck",
+     "description": "Eight VS Code shortcuts.",
+     "sizes": [
+      "4x2"
+     ],
+     "blocks": [
+      {
+       "id": "wvs-palette",
+       "module": "action_button",
+       "settings": {
+        "label": "Commands",
+        "icon": "command",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "p",
+           "m": 10
+          }
+         ]
+        },
+        "filled": true
+       },
+       "span": 1
+      },
+      {
+       "id": "wvs-open",
+       "module": "action_button",
+       "settings": {
+        "label": "Quick open",
+        "icon": "search",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "p",
+           "m": 8
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "wvs-term",
+       "module": "action_button",
+       "settings": {
+        "label": "Terminal",
+        "icon": "terminal",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "`",
+           "m": 1
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "wvs-save",
+       "module": "action_button",
+       "settings": {
+        "label": "Save",
+        "icon": "star",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "s",
+           "m": 8
+          }
+         ]
+        },
+        "color": "secondary"
+       },
+       "span": 1
+      },
+      {
+       "id": "wvs-find",
+       "module": "action_button",
+       "settings": {
+        "label": "Find in files",
+        "icon": "search",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "f",
+           "m": 10
+          }
+         ]
+        },
+        "color": "secondary"
+       },
+       "span": 1
+      },
+      {
+       "id": "wvs-comment",
+       "module": "action_button",
+       "settings": {
+        "label": "Comment",
+        "icon": "code",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "/",
+           "m": 8
+          }
+         ]
+        },
+        "color": "secondary"
+       },
+       "span": 1
+      },
+      {
+       "id": "wvs-format",
+       "module": "action_button",
+       "settings": {
+        "label": "Format",
+        "icon": "text",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "f",
+           "m": 6
+          }
+         ]
+        },
+        "color": "secondary"
+       },
+       "span": 1
+      },
+      {
+       "id": "wvs-def",
+       "module": "action_button",
+       "settings": {
+        "label": "Go to definition",
+        "icon": "link",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "f12",
+           "m": 0
+          }
+         ]
+        },
+        "color": "secondary"
+       },
+       "span": 1
+      }
+     ]
+    },
+    {
+     "id": "mac",
+     "name": "Mac basics",
+     "description": "Spotlight, switch app, screenshot, copy.",
+     "sizes": [
+      "4x1"
+     ],
+     "blocks": [
+      {
+       "id": "wm-spot",
+       "module": "action_button",
+       "settings": {
+        "label": "Spotlight",
+        "icon": "search",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "space",
+           "m": 8
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "wm-switch",
+       "module": "action_button",
+       "settings": {
+        "label": "Switch",
+        "icon": "window",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "tab",
+           "m": 8
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "wm-shot",
+       "module": "action_button",
+       "settings": {
+        "label": "Shot",
+        "icon": "screenshot",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "4",
+           "m": 10
+          }
+         ]
+        }
+       },
+       "span": 1
+      },
+      {
+       "id": "wm-copy",
+       "module": "action_button",
+       "settings": {
+        "label": "Copy",
+        "icon": "copy",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "c",
+           "m": 8
+          }
+         ]
+        }
+       },
+       "span": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "calls",
+   "name": "Call Controls",
+   "version": "1.0.0",
+   "author": "ClipBridge",
+   "category": "productivity",
+   "icon": "mail",
+   "accent": "secondary",
+   "summary": "Mute, camera, share and leave for Zoom on a Mac.",
+   "description": "Zoom's own shortcuts on big buttons, so you can mute without hunting for the window. Zoom has to be the app in front.",
+   "permissions": [
+    "pressKeys"
+   ],
+   "changelog": [
+    {
+     "version": "1.0.0",
+     "notes": "First release."
+    }
+   ],
+   "page": {
+    "title": "CALLS",
+    "icon": "mail",
+    "accent": "secondary",
+    "sections": [
+     {
+      "id": "z-notice",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "z-n",
+        "module": "connect_notice",
+        "settings": {
+         "message": "Connect to a paired dongle to control your call."
+        }
+       }
+      ]
+     },
+     {
+      "id": "z-main",
+      "type": "grid",
+      "blocks": [
+       {
+        "id": "z-mute",
+        "module": "action_button",
+        "settings": {
+         "label": "Mute / unmute",
+         "icon": "mute",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "a",
+            "m": 10
+           }
+          ]
+         },
+         "filled": true
+        },
+        "span": 2,
+        "rows": 2
+       },
+       {
+        "id": "z-video",
+        "module": "action_button",
+        "settings": {
+         "label": "Camera on / off",
+         "icon": "screenshot",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "v",
+            "m": 10
+           }
+          ]
+         }
+        },
+        "span": 2,
+        "rows": 2
+       },
+       {
+        "id": "z-share",
+        "module": "action_button",
+        "settings": {
+         "label": "Share screen",
+         "icon": "window",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "s",
+            "m": 10
+           }
+          ]
+         }
+        },
+        "span": 2
+       },
+       {
+        "id": "z-hand",
+        "module": "action_button",
+        "settings": {
+         "label": "Raise hand",
+         "icon": "star",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "y",
+            "m": 4
+           }
+          ]
+         }
+        },
+        "span": 2
+       },
+       {
+        "id": "z-leave",
+        "module": "action_button",
+        "settings": {
+         "label": "Leave",
+         "icon": "undo",
+         "action": {
+          "type": "steps",
+          "steps": [
+           {
+            "t": "key",
+            "k": "w",
+            "m": 8
+           }
+          ]
+         },
+         "color": "error"
+        },
+        "span": 4
+       }
+      ]
+     }
+    ]
+   },
+   "widgets": [
+    {
+     "id": "mute",
+     "name": "Mute",
+     "description": "Mute and camera.",
+     "sizes": [
+      "2x1",
+      "4x1"
+     ],
+     "blocks": [
+      {
+       "id": "wz-mute",
+       "module": "action_button",
+       "settings": {
+        "label": "Mute",
+        "icon": "mute",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "a",
+           "m": 10
+          }
+         ]
+        },
+        "filled": true
+       },
+       "span": 1
+      },
+      {
+       "id": "wz-video",
+       "module": "action_button",
+       "settings": {
+        "label": "Camera",
+        "icon": "screenshot",
+        "action": {
+         "type": "steps",
+         "steps": [
+          {
+           "t": "key",
+           "k": "v",
+           "m": 10
+          }
+         ]
+        }
+       },
+       "span": 1
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

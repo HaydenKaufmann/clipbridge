@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'button_action.dart';
 import 'layout_check.dart';
 import 'layout_edits.dart';
+import '../home/home_edits.dart';
+import '../home/home_model.dart';
 import 'model.dart';
 import 'module_registry.dart';
 
@@ -71,28 +73,24 @@ ImportResult parseImport(String text) {
     final imported = ImportedPage(safe(PageSpec.fromJson(page.cast())).withFreshIds());
     return ImportResult(imported, reset);
   }
-  if (map['pages'] is! List || (map['pages']! as List).isEmpty) {
-    throw const FormatException('That isn\'t a ClipBridge layout: it has no pages.');
+  if (map['home'] is! Map && (map['pages'] is! List || (map['pages']! as List).isEmpty)) {
+    throw const FormatException('That isn\'t a ClipBridge layout: it has no home screen or pages.');
   }
-  final layout = _freshLayout(Layout.fromJson(map));
+  final layout = _fromOlderApp(Layout.fromJson(map));
   final imported = ImportedLayout(layout.copyWith(pages: [for (final p in layout.pages) safe(p)]));
   return ImportResult(imported, reset);
 }
 
-/// The layout with fresh page, section and block ids, keeping buttons that
-/// open a page pointed at the same page.
-Layout _freshLayout(Layout l) {
-  final fresh = [for (final p in l.pages) p.withFreshIds()];
-  final ids = {for (final (i, p) in l.pages.indexed) p.id: fresh[i].id};
-  return l.copyWith(
-    pages: [
-      for (final p in fresh)
-        _mapActions(
-          p,
-          (a) => a is OpenPage && ids.containsKey(a.pageId) ? OpenPage(ids[a.pageId]!) : a,
-        ),
-    ],
-  );
+/// Ids only need to be unique within a layout, and an import becomes a
+/// layout of its own, so they're kept: tiles and app pages still match. A
+/// layout from before the home screen gets one with an icon per page.
+Layout _fromOlderApp(Layout l) {
+  if (!l.legacy) return l;
+  var home = HomeSpec.empty;
+  for (final p in l.pages) {
+    home = home.addIcon(p.id);
+  }
+  return l.copyWith(home: home);
 }
 
 PageSpec _mapActions(PageSpec page, ButtonAction? Function(ButtonAction) change) {

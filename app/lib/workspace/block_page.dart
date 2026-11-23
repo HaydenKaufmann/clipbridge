@@ -124,7 +124,9 @@ class BlockPage extends ConsumerWidget {
           const SizedBox(height: 12),
         // Offscreen field that receives the phone keyboard's input.
         if (usesKeyboard && active && editing == null) const LiveKeyboardCapture(),
-        if (body.any((s) => s is FillSection)) ...[
+        // In edit mode the page scrolls (every section gets a bar), so fill
+        // sections take a fixed height there instead of the leftover.
+        if (editing == null && body.any((s) => s is FillSection)) ...[
           ...sections(body, last: docked.isEmpty),
           ?addSection,
         ] else
@@ -191,8 +193,8 @@ class _SectionView extends ConsumerWidget {
     // In edit mode each section gets a bar naming it, with its menu.
     final bar = _SectionBar(section: section, onTap: () => editing.onSection(section));
     if (section is FillSection) {
-      return Expanded(
-        flex: (section as FillSection).flex,
+      return SizedBox(
+        height: 120.0 + 40 * (section as FillSection).flex.clamp(1, 4),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

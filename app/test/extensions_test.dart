@@ -1,0 +1,367 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:clipbridge/ble/known_dongle.dart';
+import 'package:clipbridge/home/apps.dart';
+import 'package:clipbridge/home/home_model.dart';
+import 'package:clipbridge/home/home_screen.dart';
+import 'package:clipbridge/state/dongle_controller.dart';
+import 'package:clipbridge/state/layout_controller.dart';
+import 'package:clipbridge/store/extension_manifest.dart';
+import 'package:clipbridge/store/extension_store.dart';
+import 'package:clipbridge/store/store_screen.dart';
+import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/widgets/walkthrough.dart';
+import 'package:clipbridge/workspace/model.dart';
+
+import 'support/layouts.dart';
+import 'support/memory_layouts.dart';
+
+class _NoDongle extends DongleController {
+  @override
+  DongleState build() => const DongleState();
+
+  @override
+  Future<List<NearbyDongle>> scanNearby({Duration duration = Duration.zero}) async => [];
+}
+
+final _catalogueJson = File('assets/store/catalogue.json').readAsStringSync();
+final _catalogue = Catalogue.parse(_catalogueJson);
+
+Map<String, Object?> _manifest({
+  String id = 'demo',
+  String version = '1.0.0',
+  Map<String, Object?>? extra,
+}) => {
+  'id': id,
+  'name': 'Demo',
+  'version': version,
+  'author': 'Me',
+  'summary': 'A demo',
+  'page': {
+    'title': 'DEMO',
+    'sections': [
+      {
+        'id': 'g',
+        'type': 'grid',
+        'blocks': [
+          {
+            'id': 'b',
+            'module': 'action_button',
+            'settings': {
+              'label': 'Hi',
+              'action': {
+                'type': 'steps',
+                'steps': [
+                  {'t': 'text', 'v': 'hi'},
+                ],
+              },
+            },
+          },
+        ],
+      },
+    ],
+  },
+  ...?extra,
+};
+
+void main() {
+  group('manifest', () {
+    test('its page always has the extension\'s id', () {
+      final m = ExtensionManifest.fromJson(_manifest());
+      expect(m.page.id, 'demo');
+    });
+
+    test('a bad id or a missing page is refused', () {
+      expect(() => ExtensionManifest.fromJson(_manifest(id: 'Bad Id!')), throwsFormatException);
+      expect(
+        () => ExtensionManifest.fromJson({..._manifest(), 'page': null}),
+        throwsFormatException,
+      );
+    });
+
+    test('permissions include what its blocks do, even if not declared', () {
+      final m = ExtensionManifest.fromJson(
+        _manifest(
+          extra: {
+            'permissions': ['mouse'],
+            'widgets': [
+              {
+                'id': 'w',
+                'name': 'W',
+                'sizes': ['2x1', '1x1', '9x9'],
+                'blocks': [
+                  {'id': 'k', 'module': 'key_bar'},
+                ],
+              },
+            ],
+            'script': 'cb.type("x")',
+          },
+        ),
+      );
+      expect(m.permissions, {
+        ExtensionPermission.mouse,
+        ExtensionPermission.typeText, // the button types "hi"
+        ExtensionPermission.pressKeys, // the widget's key bar
+        ExtensionPermission.runScript,
+      });
+      expect(m.widgets.single.sizes, [TileSize.wide2], reason: 'no icon size, no unknown sizes');
+    });
+
+    test('versions compare by number', () {
+      expect(compareVersions('1.2.0', '1.10.0'), lessThan(0));
+      expect(compareVersions('2.0', '2.0.0'), 0);
+      expect(compareVersions('3', '2.9.9'), greaterThan(0));
+    });
+
+    test('a catalogue skips entries it can\'t read and keeps the rest', () {
+      final cat = Catalogue.parse(
+        jsonEncode({
+          'extensions': [
+            _manifest(),
+            {'id': 'broken'},
+          ],
+        }),
+      );
+      expect(cat.extensions.map((e) => e.id), ['demo']);
+      expect(cat.skipped, ['broken']);
+    });
+
+    test('an extension becomes an app with its widgets', () {
+      final m = _catalogue.byId('media-presenter')!;
+      final app = extensionApp(m);
+      expect(app.kind, AppKind.extension);
+      expect(app.removable, isTrue);
+      expect(app.sizes, containsAll([TileSize.icon, TileSize.wide2, TileSize.wide4]));
+      expect(app.widgetsFor(TileSize.wide4).map((w) => w.id), ['slides', 'player']);
+    });
+  });
+
+  group('installing', () {
+    late MemoryLayoutRepository repo;
+
+    Future<ProviderContainer> container() async {
+      SharedPreferences.setMockInitialValues({});
+      repo = MemoryLayoutRepository();
+      await repo.insert(standardLayout(), makeDefault: true);
+      await repo.insert(classicLayout());
+      final c = ProviderContainer(
+        overrides: [
+          layoutRepositoryProvider.overrideWith((_) async => repo),
+          dongleProvider.overrideWith(_NoDongle.new),
+          catalogueSourceProvider.overrideWithValue(() async => _catalogueJson),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(appCatalogProvider, (_, _) {});
+      c.listen(storeUpdatesProvider, (_, _) {});
+      await c.read(layoutsProvider.future);
+      await c.read(installedExtensionsProvider.future);
+      await c.read(catalogueProvider.future);
+      return c;
+    }
+
+    test('puts its icon on every layout\'s home screen, and is kept', () async {
+      final c = await container();
+      final m = _catalogue.byId('shortcut-deck')!;
+      await c.read(installedExtensionsProvider.notifier).install(m);
+      for (final (layout, _) in repo.layouts.values) {
+        expect(layout.home.hasIcon('shortcut-deck'), isTrue, reason: layout.name);
+      }
+      expect(c.read(appCatalogProvider)['shortcut-deck']?.name, 'Shortcut Deck');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(InstalledExtensions.prefsKey), contains('shortcut-deck'));
+    });
+
+    test('uninstalling takes its tiles and page changes off every layout', () async {
+      final c = await container();
+      final m = _catalogue.byId('calls')!;
+      final installed = c.read(installedExtensionsProvider.notifier);
+      await installed.install(m);
+      final id = repo.layouts.keys.first;
+      await c
+          .read(layoutsProvider.notifier)
+          .save(
+            id,
+            repo.layouts[id]!.$1.copyWith(
+              pages: [
+                ...repo.layouts[id]!.$1.pages,
+                m.page.copyWith(title: 'MINE'),
+              ],
+            ),
+          );
+
+      await installed.uninstall('calls');
+      for (final (layout, _) in repo.layouts.values) {
+        expect(layout.home.tiles.map((t) => t.app), isNot(contains('calls')));
+        expect(layout.page('calls'), isNull);
+      }
+      expect(c.read(appCatalogProvider)['calls'], isNull);
+    });
+
+    test('an older installed version shows as an update', () async {
+      final c = await container();
+      final newer = _catalogue.byId('media-presenter')!;
+      final older = ExtensionManifest.fromJson({...newer.toJson(), 'version': '1.0.0'});
+      await c.read(installedExtensionsProvider.notifier).install(older);
+      expect(c.read(storeUpdatesProvider).map((u) => u.$2.version), [newer.version]);
+
+      await c.read(installedExtensionsProvider.notifier).install(newer);
+      expect(c.read(storeUpdatesProvider), isEmpty);
+      expect(
+        repo.layouts.values.first.$1.home.tiles.where((t) => t.app == newer.id),
+        hasLength(1),
+        reason: 'an update doesn\'t add another icon',
+      );
+    });
+
+    test('layouts from before the home screen start afresh, keeping name and theme', () async {
+      SharedPreferences.setMockInitialValues({});
+      repo = MemoryLayoutRepository();
+      await repo.insert(
+        Layout.fromJson({
+          'format': 1,
+          'name': 'Old',
+          'theme': {'preset': 'amber'},
+          'pages': [
+            {'id': 'p', 'title': 'P', 'sections': <Object>[]},
+          ],
+        }),
+      );
+      final c = ProviderContainer(
+        overrides: [
+          layoutRepositoryProvider.overrideWith((_) async => repo),
+          firstLayoutProvider.overrideWithValue(() async => standardLayout()),
+          dongleProvider.overrideWith(_NoDongle.new),
+        ],
+      );
+      addTearDown(c.dispose);
+      final s = await c.read(layoutsProvider.future);
+      final l = s.layouts.single.layout;
+      expect(l.legacy, isFalse);
+      expect(l.name, 'Old');
+      expect(l.theme.preset, 'amber');
+      expect(l.home.hasIcon(AppIds.store), isTrue);
+      expect(l.pages, isEmpty);
+    });
+  });
+
+  group('screens', () {
+    late MemoryLayoutRepository repo;
+
+    Future<void> pump(WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      repo = MemoryLayoutRepository();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            layoutRepositoryProvider.overrideWith((_) async => repo),
+            firstLayoutProvider.overrideWithValue(() async => standardLayout()),
+            dongleProvider.overrideWith(_NoDongle.new),
+            catalogueSourceProvider.overrideWithValue(() async => _catalogueJson),
+          ],
+          child: MaterialApp(theme: CbTheme.light(), home: const HomeScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Layout saved(WidgetTester tester) => repo.layouts.values.single.$1;
+
+    /// The GET / OPEN button in extension [name]'s store row.
+    Finder button(String name) => find.descendant(
+      of: find.widgetWithText(InkWell, name),
+      matching: find.byType(FilledButton),
+    );
+
+    testWidgets('GET asks about permissions, then the icon is on the home screen', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Store'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('Shortcut Deck'));
+      await tester.pumpAndSettle();
+      expect(find.text('GET SHORTCUT DECK?'), findsOneWidget);
+      expect(find.text('Presses keys and shortcuts'), findsOneWidget);
+      await tester.tap(find.text('INSTALL'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: button('Shortcut Deck'), matching: find.text('OPEN')),
+        findsOneWidget,
+      );
+      expect(saved(tester).home.hasIcon('shortcut-deck'), isTrue);
+    });
+
+    testWidgets('"not now" installs nothing; search and categories filter', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Store'));
+      await tester.pumpAndSettle();
+      await tester.tap(button('Call Controls'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('not now'));
+      await tester.pumpAndSettle();
+      expect(saved(tester).home.hasIcon('calls'), isFalse);
+
+      await tester.enterText(find.byType(TextField), 'ducky');
+      await tester.pumpAndSettle();
+      expect(find.text('DuckyScript Runner'), findsOneWidget);
+      expect(find.text('Call Controls'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Productivity'));
+      await tester.pumpAndSettle();
+      expect(find.text('Call Controls'), findsOneWidget);
+      expect(find.text('Shortcut Deck'), findsNothing);
+    });
+
+    testWidgets('a tile\'s menu turns an icon into a widget, and back', (tester) async {
+      await pump(tester);
+      await tester.longPress(find.text('Settings').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Remove from Home'), findsNothing, reason: 'Settings always stays');
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('History').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('4 by 2'));
+      await tester.pumpAndSettle();
+      final grown = saved(tester).home.tiles.where((t) => t.app == 'history' && !t.isIcon);
+      expect(grown.map((t) => t.size), contains(TileSize.medium));
+      expect(saved(tester).home.pages, hasLength(2), reason: 'the bigger widget pushed tiles on');
+    });
+
+    testWidgets('remove from Home, then undo', (tester) async {
+      await pump(tester);
+      await tester.longPress(find.text('History').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from Home'));
+      await tester.pumpAndSettle();
+      expect(saved(tester).home.hasIcon('history'), isFalse);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(saved(tester).home.hasIcon('history'), isTrue);
+    });
+
+    testWidgets('wiggle mode shows remove badges except on Settings and Store', (tester) async {
+      await pump(tester);
+      final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+      c.read(homeEditingProvider.notifier).set(true);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.bySemanticsLabel('Remove History from Home'), findsWidgets);
+      expect(find.bySemanticsLabel('Remove Settings from Home'), findsNothing);
+      expect(find.bySemanticsLabel('Remove Store from Home'), findsNothing);
+      await tester.tap(find.text('DONE'));
+      await tester.pumpAndSettle();
+      expect(c.read(homeEditingProvider), isFalse);
+    });
+  });
+}

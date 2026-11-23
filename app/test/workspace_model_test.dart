@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:clipbridge/home/apps.dart';
+import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/library/macro_step.dart';
 import 'package:clipbridge/workspace/button_action.dart';
 import 'package:clipbridge/workspace/icons.dart';
@@ -17,36 +19,41 @@ Layout roundTrip(Layout l) => Layout.fromJson((jsonDecode(jsonEncode(l.toJson())
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('Classic template', () {
-    late Layout classic;
-    setUpAll(() async => classic = await LayoutTemplate.classic.load());
+  group('Standard template', () {
+    late Layout standard;
+    setUpAll(() async => standard = await LayoutTemplate.standard.load());
 
-    test('is today\'s three tabs, in order', () {
-      expect(classic.pages.map((p) => p.title), ['REMOTE', 'LIBRARY', 'CLIPBOARD']);
-      expect(classic.page('clipboard')!.headingText, 'CLIPBRIDGE');
-      expect(classic.page('remote')!.blocks.map((b) => b.module), [
-        'keyboard_toggle',
-        'help',
-        'connect_notice',
-        'key_bar',
-        'trackpad',
-        'mouse_buttons',
-      ]);
-      expect(classic.theme.preset, ThemeSpec.defaultPreset);
+    test('is the built-in apps and their widgets, on one page', () {
+      expect(standard.legacy, isFalse);
+      expect(standard.pages, isEmpty, reason: 'built-in apps bring their own pages');
+      expect(standard.home.pages, hasLength(1));
+      final apps = buildCatalog(layout: standard);
+      for (final t in standard.home.tiles) {
+        final app = apps[t.app];
+        expect(app, isNotNull, reason: t.app);
+        if (t.widget case final w?) {
+          expect(app!.widget(w)?.sizes, contains(t.size), reason: '${t.app} $w');
+        }
+      }
+      expect(HomeGrid.pack(standard.home.pages.single.tiles).overflow, isEmpty);
+      expect(standard.theme.preset, ThemeSpec.defaultPreset);
     });
 
-    test('uses only modules this version has, where they can go', () {
-      expect(checkLayout(classic, builtInModules), isEmpty);
-    });
-
-    test('page icons are in the catalogue', () {
-      for (final p in classic.pages) {
+    test('built-in app pages use only modules this version has', () {
+      final pages = [for (final a in builtInApps) ?a.page];
+      expect(checkLayout(Layout(name: 'b', pages: pages), builtInModules), isEmpty);
+      for (final p in pages) {
         expect(BlockIcons.all, contains(p.icon), reason: p.id);
       }
     });
 
     test('saves and loads unchanged', () {
-      expect(roundTrip(classic).toJson(), classic.toJson());
+      expect(roundTrip(standard).toJson(), standard.toJson());
+    });
+
+    test('a format 1 layout loads as legacy', () {
+      final old = Layout.fromJson({'format': 1, 'name': 'Old', 'pages': []});
+      expect(old.legacy, isTrue);
     });
   });
 

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../home/apps.dart';
+import '../../home/home_edits.dart';
 import '../../state/layout_controller.dart';
 import '../../state/navigation.dart';
 import '../../theme/cb_theme.dart';
@@ -325,7 +327,11 @@ Future<void> editPageSettings(
   Future<void> edit(Layout Function(Layout) change) => layouts.edit(layoutId, change);
   Future<void> editPage(PageSpec Function(PageSpec) change) =>
       edit((l) => l.updatePage(page.id, change));
-  final pageCount = ref.read(activeLayoutProvider).value?.layout.pages.length ?? 1;
+  // A built-in or store app's page can only go back to its default.
+  final ownApp = switch (ref.read(appCatalogProvider)[page.id]?.kind) {
+    null || AppKind.custom => true,
+    _ => false,
+  };
 
   await showModalBottomSheet<void>(
     context: context,
@@ -372,7 +378,7 @@ Future<void> editPageSettings(
                     ],
                   ),
                   const SizedBox(height: 12),
-                  const SectionLabel('Tab name'),
+                  const SectionLabel('App name'),
                   const SizedBox(height: 6),
                   TextField(
                     controller: title,
@@ -386,7 +392,7 @@ Future<void> editPageSettings(
                   const SizedBox(height: 6),
                   TextField(
                     controller: heading,
-                    decoration: const InputDecoration(hintText: 'same as the tab name'),
+                    decoration: const InputDecoration(hintText: 'same as the app name'),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -477,28 +483,6 @@ Future<void> editPageSettings(
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const SectionLabel('Place'),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.arrow_back, size: 16),
-                          label: const Text('move left'),
-                          onPressed: () => edit((l) => l.movePage(page.id, -1)),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.arrow_forward, size: 16),
-                          label: const Text('move right'),
-                          onPressed: () => edit((l) => l.movePage(page.id, 1)),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.ios_share),
@@ -511,26 +495,37 @@ Future<void> editPageSettings(
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.copy),
-                    title: const Text('Duplicate page'),
+                    title: const Text('Duplicate as a new app'),
+                    subtitle: const Text('its icon goes on your home screen'),
                     onTap: () async {
                       Navigator.pop(ctx);
-                      await edit((l) => l.duplicatePage(page.id));
+                      await edit((l) => l.duplicatePage(current));
                     },
                   ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    enabled: pageCount > 1,
-                    leading: Icon(Icons.delete_outline, color: pageCount > 1 ? scheme.error : null),
-                    title: Text(
-                      pageCount > 1 ? 'Delete page' : 'A layout needs at least one page',
-                      style: TextStyle(color: pageCount > 1 ? scheme.error : null),
+                  if (ownApp)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.delete_outline, color: scheme.error),
+                      title: Text('Delete this app', style: TextStyle(color: scheme.error)),
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        ref.read(editModeProvider.notifier).set(false);
+                        if (context.mounted) Navigator.of(context).maybePop();
+                        await edit((l) => l.removePage(page.id));
+                      },
+                    )
+                  else
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.restart_alt),
+                      title: const Text('Reset page'),
+                      subtitle: const Text('back to how the app came'),
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        ref.read(editModeProvider.notifier).set(false);
+                        await edit((l) => l.resetPage(page.id));
+                      },
                     ),
-                    onTap: () async {
-                      Navigator.pop(ctx);
-                      await edit((l) => l.removePage(page.id));
-                      ref.read(selectedPageProvider.notifier).select(null);
-                    },
-                  ),
                 ],
               ),
             ),
@@ -541,10 +536,11 @@ Future<void> editPageSettings(
   );
 }
 
-/// Adds a page after [current]: blank, a copy, from a template, or
-/// imported. Opens it.
-Future<void> addPage(BuildContext context, WidgetRef ref, int layoutId, PageSpec current) async {
-  final choice = await showModalBottomSheet<Future<void> Function()>(
+/// Makes a new app of the user's own in layout [layoutId]: a blank page, a
+/// copy of another app's page, or one pasted as text. Puts its icon on the
+/// home screen and returns its id, or null if nothing was made.
+Future<String?> newApp(BuildContext context, WidgetRef ref, int layoutId) async {
+  final choice = await showModalBottomSheet<Future<PageSpec?> Function()>(
     context: context,
     builder: (ctx) => SafeArea(
       child: Column(
@@ -552,48 +548,33 @@ Future<void> addPage(BuildContext context, WidgetRef ref, int layoutId, PageSpec
         children: [
           ListTile(
             leading: const Icon(Icons.add_box_outlined),
-            title: const Text('Blank page'),
-            onTap: () => Navigator.pop(ctx, () => _addPage(ref, layoutId, current, blankPage())),
+            title: const Text('Blank app'),
+            subtitle: const Text('add blocks to it yourself'),
+            onTap: () => Navigator.pop(ctx, () async => blankPage(title: 'MY APP')),
           ),
           ListTile(
             leading: const Icon(Icons.copy),
-            title: Text('Copy of ${current.title}'),
-            onTap: () => Navigator.pop(
-              ctx,
-              () => _addPage(
-                ref,
-                layoutId,
-                current,
-                current.withFreshIds(title: '${current.title} 2'),
-              ),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.dashboard_outlined),
-            title: const Text('From a template'),
-            onTap: () => Navigator.pop(ctx, () => addPageFrom(context, ref, layoutId, current)),
+            title: const Text('Start from an app'),
+            subtitle: const Text('a copy of another app\'s page'),
+            onTap: () => Navigator.pop(ctx, () => pickAppPage(context, ref)),
           ),
           ListTile(
             leading: const Icon(Icons.content_paste_go),
-            title: const Text('Paste a page'),
-            subtitle: const Text('copied as text from page settings'),
-            onTap: () => Navigator.pop(
-              ctx,
-              () => addPageFrom(context, ref, layoutId, current, source: ImportSource.clipboard),
-            ),
+            title: const Text('Paste an app'),
+            subtitle: const Text('a page copied as text'),
+            onTap: () =>
+                Navigator.pop(ctx, () => pickAppPage(context, ref, source: ImportSource.clipboard)),
           ),
         ],
       ),
     ),
   );
-  await choice?.call();
-}
-
-Future<void> _addPage(WidgetRef ref, int layoutId, PageSpec after, PageSpec page) async {
+  final page = await choice?.call();
+  if (page == null) return null;
   await ref
       .read(layoutsProvider.notifier)
-      .edit(layoutId, (l) => l.addPage(page, afterId: after.id));
-  ref.read(selectedPageProvider.notifier).select(page.id);
+      .edit(layoutId, (l) => l.addPage(page).copyWith(home: l.home.addIcon(page.id)));
+  return page.id;
 }
 
 class _Swatch extends StatelessWidget {
