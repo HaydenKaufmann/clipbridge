@@ -1,21 +1,45 @@
 import 'package:flutter/material.dart';
 
-/// The app's look: the launch splash's indigo palette (Material 3 from an
-/// indigo seed, light and dark), the pixel font for headings and labels, and a
-/// monospace face for everything else.
+import '../workspace/model.dart';
+import 'theme_presets.dart';
+
+/// The app's look, built from a layout's [ThemeSpec]: a colour scheme from a
+/// preset (or the user's own seed colour), the heading font (pixel or mono)
+/// for headings and labels, and a monospace face for everything else. The
+/// default spec gives the launch splash's indigo palette with pixel headings.
 class CbFonts {
   static const pixel = 'Silkscreen';
   static const mono = 'JetBrainsMono';
 }
 
 class CbTheme {
-  static const seed = Colors.indigo;
+  /// The default look (Pixel Indigo, pixel headings).
+  static ThemeData light() => build(const ThemeSpec(), Brightness.light);
+  static ThemeData dark() => build(const ThemeSpec(), Brightness.dark);
 
-  static ThemeData light() => _build(Brightness.light);
-  static ThemeData dark() => _build(Brightness.dark);
+  /// The preset [spec] names, or the user's seed colour if it has one.
+  static ThemePreset presetOf(ThemeSpec spec) => switch (spec.seed) {
+    final int seed => ThemePreset.custom(Color(seed)),
+    null => ThemePreset.byId(spec.preset),
+  };
 
-  static ThemeData _build(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+  /// Whether the app is drawn light, dark or as the phone is set. A preset
+  /// that only has one brightness always wins.
+  static ThemeMode modeOf(ThemeSpec spec) => switch (presetOf(spec).only) {
+    Brightness.light => ThemeMode.light,
+    Brightness.dark => ThemeMode.dark,
+    null => switch (spec.brightness) {
+      ThemeBrightness.system => ThemeMode.system,
+      ThemeBrightness.light => ThemeMode.light,
+      ThemeBrightness.dark => ThemeMode.dark,
+    },
+  };
+
+  /// The theme for [spec] when [brightness] is wanted. Give MaterialApp
+  /// both brightnesses and [modeOf] to pick between them.
+  static ThemeData build(ThemeSpec spec, Brightness brightness) {
+    final scheme = presetOf(spec).schemeFor(brightness);
+    final headings = CbHeadings.of(spec.headingFont);
     final base = ThemeData(colorScheme: scheme, useMaterial3: true);
     final text = base.textTheme.apply(
       fontFamily: CbFonts.mono,
@@ -25,6 +49,7 @@ class CbTheme {
     final shape6 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
 
     return base.copyWith(
+      extensions: [headings],
       scaffoldBackgroundColor: scheme.surface,
       textTheme: text,
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
@@ -41,7 +66,7 @@ class CbTheme {
         style: FilledButton.styleFrom(
           shape: shape6,
           minimumSize: const Size(64, 48),
-          textStyle: const TextStyle(fontFamily: CbFonts.pixel, fontSize: 15, letterSpacing: 1),
+          textStyle: headings.style(15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -114,12 +139,7 @@ class CbTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        titleTextStyle: TextStyle(
-          fontFamily: CbFonts.pixel,
-          fontSize: 16,
-          letterSpacing: 1,
-          color: scheme.onSurface,
-        ),
+        titleTextStyle: headings.style(16, scheme.onSurface),
         contentTextStyle: TextStyle(
           fontFamily: CbFonts.mono,
           fontSize: 13,
@@ -161,10 +181,46 @@ class CbColors {
       : const [];
 }
 
+/// The face used for headings, tab labels, badges and big buttons: the
+/// pixel font, or (for themes that want it plainer) bold mono.
+class CbHeadings extends ThemeExtension<CbHeadings> {
+  static const pixel = CbHeadings._(CbFonts.pixel, 1, null);
+  static const mono = CbHeadings._(CbFonts.mono, 0.5, FontWeight.w700);
+
+  final String family;
+  final double letterSpacing;
+  final FontWeight? weight;
+
+  const CbHeadings._(this.family, this.letterSpacing, this.weight);
+
+  static CbHeadings of(HeadingFont f) => switch (f) {
+    HeadingFont.pixel => pixel,
+    HeadingFont.mono => mono,
+  };
+
+  TextStyle style(double size, [Color? color]) => TextStyle(
+    fontFamily: family,
+    fontSize: size,
+    letterSpacing: letterSpacing,
+    fontWeight: weight,
+    color: color,
+  );
+
+  @override
+  CbHeadings copyWith() => this;
+
+  @override
+  CbHeadings lerp(CbHeadings? other, double t) => t < 0.5 || other == null ? this : other;
+}
+
 /// Text styles that aren't part of the Material text theme.
 class CbType {
-  static TextStyle pixel(double size, Color color) =>
-      TextStyle(fontFamily: CbFonts.pixel, fontSize: size, letterSpacing: 1, color: color);
+  /// The theme's heading face (see [CbHeadings]); pixel if the theme has none.
+  static TextStyle heading(BuildContext context, double size, [Color? color]) =>
+      (Theme.of(context).extension<CbHeadings>() ?? CbHeadings.pixel).style(size, color);
+
+  /// Always the pixel font, whatever the theme (the splash and logo).
+  static TextStyle pixel(double size, Color color) => CbHeadings.pixel.style(size, color);
 
   static TextStyle mono(double size, Color color, {FontWeight? weight}) =>
       TextStyle(fontFamily: CbFonts.mono, fontSize: size, color: color, fontWeight: weight);

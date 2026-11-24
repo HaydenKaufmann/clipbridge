@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,9 +12,11 @@ import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
 import '../widgets/version_mismatch.dart';
+import '../workspace/edit/layouts_screen.dart';
 
-/// What the app opens on: the dongles to pick from, then the connected one's
-/// status, pairing and recent activity. DONGLE in the tab bar comes back here.
+/// The Dongles app: the dongles to pick from, then the connected one's
+/// status, pairing and recent activity. The Dongles app, and the dongle bar
+/// at the top of the home screen, come here.
 class DonglesScreen extends ConsumerWidget {
   const DonglesScreen({super.key});
 
@@ -77,8 +81,12 @@ class DonglesScreen extends ConsumerWidget {
         'Tap a dongle to connect; a new one is paired first. Several? Pair each once and name them with ⋯. The app connects to one at a time.',
       ),
       (
-        Icons.desktop_mac_outlined,
-        'Once connected, the app opens on REMOTE. DONGLE in the tab bar brings you back here.',
+        Icons.home_outlined,
+        'Once connected, you\'re back on the home screen. The bar at its top shows the dongle in use; tap it to switch.',
+      ),
+      (
+        Icons.dashboard_customize_outlined,
+        'The layouts button (top right) holds your home screens and their themes. Each dongle can use its own: ⋯ beside it, then Layout.',
       ),
       (
         Icons.refresh,
@@ -91,6 +99,12 @@ class DonglesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(dongleProvider);
     final scheme = Theme.of(context).colorScheme;
+    // Once a paired dongle is ready, go back to the home screen.
+    ref.listen(dongleProvider.select((s) => s.canSend), (was, now) {
+      if (now && was == false && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        unawaited(Navigator.of(context).maybePop());
+      }
+    });
 
     return Scaffold(
       body: CellBackground(
@@ -102,7 +116,14 @@ class DonglesScreen extends ConsumerWidget {
               ScreenHeader(
                 title: 'CLIPBRIDGE',
                 showMark: true,
-                actions: [HelpButton(onPressed: () => _showHelp(context))],
+                actions: [
+                  SquareIconButton(
+                    tooltip: 'Layouts and themes',
+                    onPressed: () => openLayouts(context),
+                    child: const Icon(Icons.dashboard_customize_outlined),
+                  ),
+                  HelpButton(onPressed: () => _showHelp(context)),
+                ],
               ),
               Expanded(
                 child: ListView(

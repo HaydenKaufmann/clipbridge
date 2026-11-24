@@ -34,9 +34,9 @@ class _LibraryEditorState extends ConsumerState<LibraryEditor> {
   late int _categoryId = widget.initial.categoryId;
   late LibraryKind _kind = widget.initial.kind;
   late KeyStep? _shortcut = _firstKey(widget.initial.steps);
-  late List<_StepRow> _steps = [
+  late List<MacroStepRow> _steps = [
     for (final s in widget.initial.kind == LibraryKind.macro ? widget.initial.steps : <MacroStep>[])
-      _StepRow(s),
+      MacroStepRow(s),
   ];
   bool _saving = false;
 
@@ -61,8 +61,9 @@ class _LibraryEditorState extends ConsumerState<LibraryEditor> {
     setState(() {
       if (k == LibraryKind.macro && _steps.isEmpty) {
         _steps = [
-          if (_kind == LibraryKind.text && _text.text.isNotEmpty) _StepRow(TextStep(_text.text)),
-          if (_kind == LibraryKind.shortcut && _shortcut != null) _StepRow(_shortcut!),
+          if (_kind == LibraryKind.text && _text.text.isNotEmpty)
+            MacroStepRow(TextStep(_text.text)),
+          if (_kind == LibraryKind.shortcut && _shortcut != null) MacroStepRow(_shortcut!),
         ];
       } else if (_kind == LibraryKind.macro) {
         final steps = _currentSteps();
@@ -214,7 +215,7 @@ class _LibraryEditorState extends ConsumerState<LibraryEditor> {
                         value: _shortcut,
                         onChanged: (k) => setState(() => _shortcut = k),
                       ),
-                      LibraryKind.macro => _MacroEditor(
+                      LibraryKind.macro => MacroStepsEditor(
                         rows: _steps,
                         onChanged: () => setState(() {}),
                       ),
@@ -275,14 +276,15 @@ class _TextEditor extends StatelessWidget {
 }
 
 /// One editable macro step; text steps keep their own controller.
-class _StepRow {
+class MacroStepRow {
   static int _nextId = 0;
 
   final int id = _nextId++;
   MacroStep _step;
   final TextEditingController? text;
 
-  _StepRow(this._step) : text = _step is TextStep ? TextEditingController(text: _step.text) : null;
+  MacroStepRow(this._step)
+    : text = _step is TextStep ? TextEditingController(text: _step.text) : null;
 
   MacroStep get step => text != null ? TextStep(text!.text) : _step;
   set step(MacroStep s) => _step = s;
@@ -290,13 +292,16 @@ class _StepRow {
   void dispose() => text?.dispose();
 }
 
-class _MacroEditor extends StatelessWidget {
+/// Edits a list of macro steps in place: add keys, text and waits, drag to
+/// reorder, remove. Used by the library editor and the tool button settings.
+/// The caller owns [rows] (and disposes them) and rebuilds on [onChanged].
+class MacroStepsEditor extends StatelessWidget {
   static const _waits = [100, 250, 500, 1000, 2000, 3000, 5000];
 
-  final List<_StepRow> rows;
+  final List<MacroStepRow> rows;
   final VoidCallback onChanged;
 
-  const _MacroEditor({required this.rows, required this.onChanged});
+  const MacroStepsEditor({super.key, required this.rows, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -305,7 +310,7 @@ class _MacroEditor extends StatelessWidget {
     Future<void> addKey() async {
       final k = await pickKey(context);
       if (k != null) {
-        rows.add(_StepRow(k));
+        rows.add(MacroStepRow(k));
         onChanged();
       }
     }
@@ -364,7 +369,10 @@ class _MacroEditor extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Text('${i + 1}', style: CbType.pixel(11, scheme.onSurfaceVariant)),
+                        Text(
+                          '${i + 1}',
+                          style: CbType.heading(context, 11, scheme.onSurfaceVariant),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(child: _stepEditor(context, r)),
                         IconButton(
@@ -395,7 +403,7 @@ class _MacroEditor extends StatelessWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () {
-                  rows.add(_StepRow(const TextStep('')));
+                  rows.add(MacroStepRow(const TextStep('')));
                   onChanged();
                 },
                 icon: const Icon(Icons.text_fields, size: 16),
@@ -406,7 +414,7 @@ class _MacroEditor extends StatelessWidget {
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: () {
-                  rows.add(_StepRow(const WaitStep(Duration(milliseconds: 500))));
+                  rows.add(MacroStepRow(const WaitStep(Duration(milliseconds: 500))));
                   onChanged();
                 },
                 icon: const Icon(Icons.hourglass_empty, size: 16),
@@ -419,7 +427,7 @@ class _MacroEditor extends StatelessWidget {
     );
   }
 
-  Widget _stepEditor(BuildContext context, _StepRow r) {
+  Widget _stepEditor(BuildContext context, MacroStepRow r) {
     final scheme = Theme.of(context).colorScheme;
     return switch (r.step) {
       TextStep() => TextField(
@@ -527,7 +535,7 @@ Future<Category?> showCategorySheet(
               children: [
                 Text(
                   existing == null ? 'NEW CATEGORY' : 'EDIT CATEGORY',
-                  style: CbType.pixel(16, scheme.onSurface),
+                  style: CbType.heading(context, 16, scheme.onSurface),
                 ),
                 const SizedBox(height: 14),
                 TextField(

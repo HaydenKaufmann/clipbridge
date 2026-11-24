@@ -51,7 +51,7 @@ StatusSummary statusSummary(DongleState s) => switch (s) {
   _ => StatusSummary('READY · ENCRYPTED', '${s.name} → types on computer', StatusTone.ready),
 };
 
-/// The tappable status strip at the top of the Clipboard tab.
+/// The tappable status strip a page can show (the Dongle status block).
 class StatusCard extends ConsumerWidget {
   final VoidCallback onOpenDetails;
 

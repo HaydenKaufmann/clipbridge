@@ -74,7 +74,7 @@ class VersionMismatchScreen extends StatelessWidget {
                       child: Text(
                         title,
                         textAlign: TextAlign.center,
-                        style: CbType.pixel(18, scheme.onSurface),
+                        style: CbType.heading(context, 18, scheme.onSurface),
                       ),
                     ),
                     const SizedBox(height: 14),

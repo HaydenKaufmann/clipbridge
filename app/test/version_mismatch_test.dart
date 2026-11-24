@@ -14,9 +14,10 @@ import 'package:clipbridge/screens/app_root.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
-import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
+
+import 'support/layouts.dart';
 
 const _workMac = KnownDongle(id: 'AA:01', name: 'Work Mac', publicKey: 'AAAA', firmware: 'v0.2.0');
 const _stranger = NearbyDongle(id: 'BB:02', advertisedName: 'ClipBridge-1A2B', rssi: -50);
@@ -93,12 +94,16 @@ Future<ProviderContainer> _pump(WidgetTester tester, _FakeDongle dongle) async {
         dongleProvider.overrideWith(() => dongle),
         historyProvider.overrideWith(_EmptyHistory.new),
         libraryProvider.overrideWith(_EmptyLibrary.new),
+        activeLayout(),
       ],
       child: MaterialApp(theme: CbTheme.light(), home: const AppRoot()),
     ),
   );
   await tester.pumpAndSettle();
-  return ProviderScope.containerOf(tester.element(find.byType(AppRoot)));
+  // The dongle list is the Dongles app.
+  await tester.tap(find.text('Dongles').last);
+  await tester.pumpAndSettle();
+  return ProviderScope.containerOf(tester.element(find.byType(AppRoot, skipOffstage: false)));
 }
 
 void main() {
@@ -112,7 +117,7 @@ void main() {
       nearby: [_stranger],
       versions: {'BB:02': DongleVersion.legacy},
     );
-    final c = await _pump(tester, dongle);
+    await _pump(tester, dongle);
 
     await tester.tap(find.text('ClipBridge-1A2B'));
     await tester.pumpAndSettle();
@@ -125,7 +130,7 @@ void main() {
     await tester.tap(find.text('BACK TO DONGLES'));
     await tester.pumpAndSettle();
     expect(dongle.picked, ['BB:02', 'AA:01'], reason: 'back to the dongle that was in use');
-    expect(c.read(shellOpenProvider), isTrue); // it's paired, so on to REMOTE
+    expect(find.text('YOUR DONGLES'), findsNothing, reason: 'it\'s paired, so back home');
   });
 
   testWidgets('a dongle that needs a newer app says to update the app', (tester) async {
@@ -133,14 +138,13 @@ void main() {
       initial: const DongleState(known: [_workMac]),
       versions: {'AA:01': _future},
     );
-    final c = await _pump(tester, dongle);
+    await _pump(tester, dongle);
 
     await tester.tap(find.text('Work Mac'));
     await tester.pumpAndSettle();
 
     expect(find.text('UPDATE THE APP'), findsOneWidget);
     expect(find.text('v9.0.0'), findsOneWidget);
-    expect(c.read(shellOpenProvider), isFalse, reason: 'no tabs for a dongle it can\'t use');
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();

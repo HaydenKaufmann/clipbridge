@@ -1,0 +1,167 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../state/dongle_controller.dart';
+import '../../theme/cb_theme.dart';
+import '../../widgets/cb_widgets.dart';
+import 'block_feedback.dart';
+import 'clipboard_actions.dart';
+
+/// Runs a clipboard action and shows what came of it.
+Future<void> _report(BuildContext context, Future<String?> action) async {
+  final message = await action;
+  if (message != null && context.mounted) showBlockNotice(context, message);
+}
+
+/// The big glowing SEND CLIPBOARD button; shows the transfer's progress.
+class SendClipboardButton extends ConsumerWidget {
+  const SendClipboardButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final busy = ref.watch(clipboardActionsProvider);
+    final progress = ref.watch(dongleProvider.select((s) => s.progress));
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Sends whatever your phone last copied',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: busy ? null : CbColors.glow(scheme, blur: 18),
+        ),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(54),
+            textStyle: CbType.heading(context, 16),
+          ),
+          onPressed: busy
+              ? null
+              : () => _report(context, ref.read(clipboardActionsProvider.notifier).sendClipboard()),
+          icon: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.content_paste_go),
+          label: Text(
+            progress != null && progress < 1
+                ? 'SENDING ${(progress * 100).round()}%'
+                : 'SEND CLIPBOARD',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A thin bar showing a transfer to the dongle; nothing when there isn't one.
+class TransferProgressBar extends ConsumerWidget {
+  const TransferProgressBar({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(dongleProvider.select((s) => s.progress));
+    if (progress == null) return const SizedBox.shrink();
+    return LinearProgressIndicator(
+      value: progress > 0 ? progress : null,
+      minHeight: 3,
+      backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+    );
+  }
+}
+
+/// Square button: copies the computer's clipboard onto this phone.
+class FetchClipboardButton extends ConsumerWidget {
+  final double size;
+
+  const FetchClipboardButton({super.key, this.size = 54});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final busy = ref.watch(clipboardActionsProvider);
+    return SizedBox.square(
+      dimension: size,
+      child: SquareIconButton(
+        tooltip: 'Get your computer\'s clipboard',
+        onPressed: busy
+            ? null
+            : () =>
+                  _report(context, ref.read(clipboardActionsProvider.notifier).fetchFromComputer()),
+        child: const Icon(Icons.download_outlined),
+      ),
+    );
+  }
+}
+
+/// Square button: type something in a sheet and send it.
+class ComposeButton extends ConsumerWidget {
+  final double size;
+
+  const ComposeButton({super.key, this.size = 54});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final busy = ref.watch(clipboardActionsProvider);
+    return SizedBox.square(
+      dimension: size,
+      child: SquareIconButton(
+        tooltip: 'Type something to send',
+        onPressed: busy ? null : () => composeAndSend(context, ref),
+        child: const Icon(Icons.edit_outlined),
+      ),
+    );
+  }
+}
+
+/// Opens the "type something to send" sheet and sends what's typed.
+Future<void> composeAndSend(BuildContext context, WidgetRef ref) async {
+  final controller = TextEditingController();
+  final text = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionLabel('Type something to send'),
+          const SizedBox(height: 8),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            minLines: 3,
+            maxLines: 8,
+            decoration: const InputDecoration(hintText: 'it goes straight to your computer'),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('SEND'),
+          ),
+        ],
+      ),
+    ),
+  );
+  controller.dispose();
+  if (text != null && context.mounted) {
+    await _report(context, ref.read(clipboardActionsProvider.notifier).send(text));
+  }
+}
+
+/// SEND CLIPBOARD with the get and compose buttons beside it, as on the clipboard screen.
+class ClipboardActionRow extends StatelessWidget {
+  const ClipboardActionRow({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    children: [
+      Expanded(child: SendClipboardButton()),
+      SizedBox(width: 10),
+      FetchClipboardButton(),
+      SizedBox(width: 10),
+      ComposeButton(),
+    ],
+  );
+}
