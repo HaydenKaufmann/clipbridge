@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../home/home_edits.dart';
+import '../scripts/script_runner.dart';
 import '../state/layout_controller.dart';
 import '../workspace/model.dart';
 import 'catalogue_signing.dart';
@@ -122,21 +123,26 @@ class CatalogueController extends AsyncNotifier<CatalogueState> {
       final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
       null => null,
     };
-    CatalogueState? shown;
+    // Whichever is newer: the copy saved from the store, or the one that
+    // came with the app (an app update can bring a newer one).
+    final bundled = await _bundled(keys, checked);
+    _bundledSequence = bundled.$2;
+    var shown = bundled.$1;
     if (prefs.getString(envelopeKey) case final saved?) {
       try {
         final verified = await openCatalogue(saved, keys);
-        shown = CatalogueState(
-          catalogue: Catalogue.parse(verified.index),
-          origin: CatalogueOrigin.saved,
-          checkedAt: checked,
-        );
+        if (verified.sequence >= bundled.$2) {
+          shown = CatalogueState(
+            catalogue: Catalogue.parse(verified.index),
+            origin: CatalogueOrigin.saved,
+            checkedAt: checked,
+          );
+        }
       } on Object catch (e) {
         debugPrint('Dropped the saved catalogue: $e');
         await prefs.remove(envelopeKey);
       }
     }
-    shown ??= await _bundled(keys, checked);
     if (checked == null || DateTime.now().difference(checked) > staleAfter) {
       // After build returns, so the saved list shows first.
       unawaited(Future.microtask(refresh));
@@ -144,20 +150,30 @@ class CatalogueController extends AsyncNotifier<CatalogueState> {
     return shown;
   }
 
-  Future<CatalogueState> _bundled(Map<String, String> keys, DateTime? checked) async {
+  /// The bundled snapshot's sequence; nothing older is accepted from the
+  /// store either, even on a fresh install.
+  int _bundledSequence = 0;
+
+  Future<(CatalogueState, int)> _bundled(Map<String, String> keys, DateTime? checked) async {
     try {
       final verified = await openCatalogue(await ref.read(catalogueBundleProvider)(), keys);
-      return CatalogueState(
-        catalogue: Catalogue.parse(verified.index),
-        origin: CatalogueOrigin.bundled,
-        checkedAt: checked,
+      return (
+        CatalogueState(
+          catalogue: Catalogue.parse(verified.index),
+          origin: CatalogueOrigin.bundled,
+          checkedAt: checked,
+        ),
+        verified.sequence,
       );
     } on Object catch (e) {
-      return CatalogueState(
-        catalogue: const Catalogue([]),
-        origin: CatalogueOrigin.bundled,
-        checkedAt: checked,
-        problem: '$e',
+      return (
+        CatalogueState(
+          catalogue: const Catalogue([]),
+          origin: CatalogueOrigin.bundled,
+          checkedAt: checked,
+          problem: '$e',
+        ),
+        0,
       );
     }
   }
@@ -172,7 +188,8 @@ class CatalogueController extends AsyncNotifier<CatalogueState> {
       final envelope = await ref.read(catalogueFetchProvider)();
       final verified = await openCatalogue(envelope, ref.read(catalogueKeysProvider));
       final prefs = await SharedPreferences.getInstance();
-      final newest = prefs.getInt(sequenceKey) ?? 0;
+      final seen = prefs.getInt(sequenceKey) ?? 0;
+      final newest = seen > _bundledSequence ? seen : _bundledSequence;
       if (verified.sequence < newest) {
         throw const CatalogueError(
           'The store sent an older catalogue than one already seen, so it was ignored.',
@@ -247,6 +264,8 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
 
   /// Removes it, its tiles from every home screen and any changes made to its page.
   Future<void> uninstall(String id) async {
+    // Its cb.storage goes with it.
+    await (await SharedPreferences.getInstance()).remove(PrefsScriptStorage.keyFor(id));
     await _save([
       for (final e in await _current)
         if (e.id != id) e,

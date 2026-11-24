@@ -143,6 +143,33 @@ void main() {
       expect(s.problem, contains('older catalogue'));
     });
 
+    test('a newer bundled snapshot (after an app update) beats an older saved copy', () async {
+      final saved = await signWithTestKey(indexWith(sequence: 5));
+      online = () => throw StateError('should not fetch');
+      final c = await container(
+        prefs: {
+          CatalogueController.envelopeKey: saved,
+          CatalogueController.sequenceKey: 5,
+          CatalogueController.checkedKey: DateTime.now().millisecondsSinceEpoch,
+        },
+      );
+      expect((await settled(c)).origin, CatalogueOrigin.bundled);
+    });
+
+    test('even on a fresh install, nothing older than the bundled snapshot is accepted', () async {
+      final older = await signWithTestKey(indexWith(sequence: 9));
+      online = () => older;
+      final c = await container();
+      final s = await settled(c);
+      expect(s.origin, CatalogueOrigin.bundled);
+      expect(s.problem, contains('older catalogue'));
+      // The same sequence as the bundle is fine: it's what a release ships.
+      final same = await signWithTestKey(indexWith(sequence: 10));
+      online = () => same;
+      await c.read(catalogueProvider.notifier).refresh();
+      expect(c.read(catalogueProvider).value!.origin, CatalogueOrigin.online);
+    });
+
     test('a tampered download is refused; a tampered saved copy is dropped', () async {
       final good = await signWithTestKey(indexWith(sequence: 60));
       online = () => tamper(good);

@@ -8,6 +8,8 @@ import '../../home/app_screen.dart';
 import '../../home/apps.dart';
 import '../../library/library_item.dart';
 import '../../state/library_controller.dart';
+import '../../scripts/script_runner.dart';
+import '../../store/extension_store.dart';
 import '../../theme/cb_theme.dart';
 import '../../widgets/cb_widgets.dart';
 import '../button_action.dart';
@@ -183,6 +185,23 @@ class ActionButtonBlock extends ConsumerWidget {
           icon: icon(BlockIcons.all.containsKey(app.icon) ? app.icon : 'link'),
           run: (context, ref) => openApp(context, pageId),
         );
+      case RunScript(:final call, :final args):
+        final installed = ref.watch(installedExtensionsProvider).value;
+        final ext = installed?.where((e) => e.id == block.page.id).firstOrNull;
+        if (installed == null) return _Resolved(label: label('…'), icon: icon('code'));
+        if (ext?.script == null) {
+          return _Resolved(
+            label: label('Script'),
+            icon: icon('code'),
+            problem: 'This button runs an extension\'s script, so it only works on that extension\'s page.',
+          );
+        }
+        return _Resolved(
+          label: label(call),
+          icon: icon('bolt'),
+          run: (context, ref) =>
+              runExtensionScript(context, extension: ext!, call: call, args: args, key: _scriptKey),
+        );
       case UnknownAction():
         return _Resolved(
           label: label('Unsupported'),
@@ -191,6 +210,9 @@ class ActionButtonBlock extends ConsumerWidget {
         );
     }
   }
+
+  /// Which button started a running script.
+  String get _scriptKey => '${block.page.id}/${block.block.id}';
 
   static Future<void> _report(BuildContext context, Future<String?> action) async {
     final message = await action;
@@ -215,11 +237,21 @@ class ActionButtonBlock extends ConsumerWidget {
     final r = _resolve(ref, s);
     final usesClipboard =
         s.action is SendClipboard || s.action is FetchClipboard || s.action is Compose;
+    final running =
+        s.action is RunScript &&
+        ref.watch(activeScriptProvider.select((a) => a?.key == _scriptKey));
+    // A running script's button stays tappable: a tap stops it.
     final busy = usesClipboard && ref.watch(clipboardActionsProvider);
+    final spinning = busy || running;
     final scheme = Theme.of(context).colorScheme;
     final colors = roleColors(scheme, s.color);
     final dim = r.problem != null;
-    final tooltip = [r.label, if (r.locked != null) 'locked', ?r.problem].join(' · ');
+    final tooltip = [
+      r.label,
+      if (r.locked != null) 'locked',
+      if (running) 'running, tap to stop',
+      ?r.problem,
+    ].join(' · ');
     void onTap() => unawaited(_tap(context, ref, r));
 
     if (block.placement == Placement.header) {
@@ -244,7 +276,7 @@ class ActionButtonBlock extends ConsumerWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(6),
-            boxShadow: s.filled && !dim && !busy ? CbColors.glow(scheme) : null,
+            boxShadow: s.filled && !dim && !spinning ? CbColors.glow(scheme) : null,
           ),
           child: Material(
             color: bg,
@@ -258,7 +290,7 @@ class ActionButtonBlock extends ConsumerWidget {
               child: LayoutBuilder(
                 builder: (context, box) {
                   final iconOnly = box.maxWidth < 90 && !tall;
-                  final icon = busy
+                  final icon = spinning
                       ? SizedBox.square(
                           dimension: 18,
                           child: CircularProgressIndicator(strokeWidth: 2, color: fg),

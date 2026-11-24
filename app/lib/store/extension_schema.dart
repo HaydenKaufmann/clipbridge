@@ -79,7 +79,12 @@ Map<String, Object?> extensionSchema() {
         ),
         'page': {ref: r'#/$defs/page'},
         'widgets': listOf({ref: r'#/$defs/widget'}, max: 8),
-        'script': str(max: 20000, description: 'JavaScript; not run yet.'),
+        'script': str(
+          max: 65536,
+          description:
+              'JavaScript run in a sandbox when a "script" button is tapped; '
+              'see docs/extensions.md for the cb API.',
+        ),
       },
       required: ['id', 'name', 'version', 'author', 'summary', 'page'],
     ),
@@ -155,6 +160,21 @@ Map<String, Object?> extensionSchema() {
               },
               required: ['type'],
             ),
+          obj(
+            {
+              'type': {'const': 'script'},
+              'call': str(
+                pattern: r'^[A-Za-z_$][A-Za-z0-9_$]{0,39}$',
+                description: 'A function in the extension\'s script.',
+              ),
+              'args': {
+                'type': 'array',
+                'maxItems': 8,
+                'description': 'JSON values passed to the function.',
+              },
+            },
+            required: ['type', 'call'],
+          ),
           obj(
             {
               'type': {'const': 'open_page'},

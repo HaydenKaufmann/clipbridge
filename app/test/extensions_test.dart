@@ -285,6 +285,15 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
+      // Rows are built as they scroll into view.
+      await tester.scrollUntilVisible(
+        button('Shortcut Deck'),
+        200,
+        scrollable: find
+            .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(button('Shortcut Deck'));
       await tester.pumpAndSettle();
       expect(find.text('GET SHORTCUT DECK?'), findsOneWidget);

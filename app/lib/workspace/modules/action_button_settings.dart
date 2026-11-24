@@ -46,7 +46,7 @@ enum _Kind {
     FetchClipboard() => fetch,
     Compose() => compose,
     OpenPage() => page,
-    UnknownAction() || null => null,
+    RunScript() || UnknownAction() || null => null,
   };
 }
 

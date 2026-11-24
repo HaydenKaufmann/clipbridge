@@ -80,7 +80,7 @@ class ChangelogEntry {
 
 /// An extension, as published in the store's catalogue and kept once
 /// installed. Declarative: an app [page] and home [widgets] built from the
-/// app's blocks, plus (later) an optional sandboxed [script]. The format is
+/// app's blocks, plus an optional sandboxed [script] (`lib/scripts/`). The format is
 /// small and plain JSON on purpose, so people (and, later, an assistant in
 /// the app) can write one by hand. See `docs/extensions.md`.
 class ExtensionManifest {
@@ -182,8 +182,23 @@ class ExtensionManifest {
   Set<ExtensionPermission> get permissions => {
     ...declaredPermissions,
     for (final b in [...page.blocks, for (final w in widgets) ...w.blocks]) ..._blockPermissions(b),
-    if (script != null) ExtensionPermission.runScript,
+    if (script case final s?) ...scriptPermissions(s),
   };
+
+  /// What a script shows it does by the `cb` methods it mentions. The app
+  /// also checks every call as the script runs, against [permissions], so a
+  /// script that hides a call (`cb['ty' + 'pe']`) is refused rather than
+  /// let through.
+  static Set<ExtensionPermission> scriptPermissions(String script) {
+    bool uses(String method) => RegExp(r'\bcb\s*\.\s*' + method + r'\b').hasMatch(script);
+    return {
+      ExtensionPermission.runScript,
+      if (uses('type')) ExtensionPermission.typeText,
+      if (uses('keys')) ExtensionPermission.pressKeys,
+      if (uses('mouse')) ExtensionPermission.mouse,
+      if (uses('ducky')) ExtensionPermission.runDucky,
+    };
+  }
 
   static Iterable<ExtensionPermission> _blockPermissions(BlockSpec b) sync* {
     switch (b.module) {
