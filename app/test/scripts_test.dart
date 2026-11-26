@@ -1,3 +1,7 @@
+// Runs extension scripts in the JavaScript engine (see dart_test.yaml).
+@Tags(['js'])
+library;
+
 import 'dart:convert';
 import 'dart:typed_data';
 
