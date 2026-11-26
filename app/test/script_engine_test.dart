@@ -1,3 +1,7 @@
+// Runs extension scripts in the JavaScript engine (see dart_test.yaml).
+@Tags(['js'])
+library;
+
 import 'dart:async';
 
 import 'package:clipbridge/scripts/script_engine.dart';
