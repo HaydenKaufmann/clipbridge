@@ -19,9 +19,17 @@ dongle. It only sends when the paired phone asks. Images aren't sent to the phon
 
 ## Install
 
+From the phone: open **Computer Setup** (installed with the app) and tap **Install agent**.
+The dongle opens a terminal and types the one-line installer from the public
+[clipbridge-agent](https://github.com/HaydenKaufmann/clipbridge-agent) repository, which
+downloads the latest release, checks its SHA-256 and runs `clipbridge-agent install`.
+Releases get there from this repository's release workflow (`publish-agent`).
+
+From source:
+
 ```bash
 cargo install --path agent        # from the repository root; installs to ~/.cargo/bin
-clipbridge-agent install          # macOS: start now and at every login
+clipbridge-agent install          # start now and at every login
 ```
 
 ## Usage
@@ -30,8 +38,9 @@ clipbridge-agent install          # macOS: start now and at every login
 clipbridge-agent [command] [--verbose]
 
   run         Run in the foreground (default)
-  install     Start automatically at login (macOS)
-  uninstall   Stop starting at login (macOS)
+  install     Start now and at every login
+  uninstall   Stop, and don't start at login
+  version     Print the version
   --verbose   Also print the dongle's log output
 ```
 
@@ -47,9 +56,18 @@ Clipboard set: 1920×1280 image (536 KB image/jpeg)
 
 It never logs the content itself, only its size and type.
 
-`install` writes `~/Library/LaunchAgents/com.clipbridge.agent.plist` (RunAtLoad, KeepAlive)
-pointing at the current executable and logging to `~/Library/Logs/clipbridge-agent.log`.
-Install from `~/.cargo/bin`, not from a `target/` folder you might delete.
+`install` points at the current executable, so install from a stable place (`~/.cargo/bin`,
+or where the installer puts it), not from a `target/` folder you might delete. None of these
+need administrator rights:
+
+| | Starts at login with |
+|---|---|
+| macOS | `~/Library/LaunchAgents/com.clipbridge.agent.plist` (RunAtLoad, KeepAlive), logging to `~/Library/Logs/clipbridge-agent.log` |
+| Windows | the `ClipBridgeAgent` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`; built without a console window |
+| Linux | `~/.config/autostart/clipbridge-agent.desktop`, so it runs inside the desktop session and can reach the clipboard |
+
+Only one copy runs at a time (it holds `127.0.0.1:47191`); a second one says so and exits.
+It answers the app's ping (`#CB1 PING`) with its version and OS.
 
 ## How it works
 

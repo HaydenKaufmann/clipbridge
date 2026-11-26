@@ -13,6 +13,7 @@
  *   x-cb/name           -> renames the dongle (works without a computer)
  *   x-cb/ota            -> firmware update (works without a computer)
  *   x-cb/get            -> asks the agent for the computer's clipboard
+ *   x-cb/ping           -> asks the agent to answer (is it running, which version)
  *   x-cb/input          -> USB HID ops, always
  *   agent present       -> desktop agent (any content type)
  *   text/plain <= 8 KB  -> typed via USB HID
@@ -35,6 +36,8 @@ typedef struct {
     void (*set_name)(const char *name);
     /* Asks the agent for its clipboard. Returns false if no agent is present. */
     bool (*request_clipboard)(const uint8_t id[CB_REQ_ID_LEN]);
+    /* Asks the agent to answer a ping. Returns false if no agent is present. */
+    bool (*request_ping)(const uint8_t id[CB_REQ_ID_LEN]);
     /* One firmware update op (ota_core.h). Returns 0 or a CB_ATT_ERR_* code. */
     int (*ota)(const uint8_t *msg, size_t len);
 } router_outputs_t;

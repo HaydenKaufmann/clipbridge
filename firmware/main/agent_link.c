@@ -90,13 +90,14 @@ bool agent_link_send_clip(const char *mime, const uint8_t *data, size_t len)
     return true;
 }
 
-bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN])
+/* Sends "<verb> <request id hex>" and makes it the pending request. */
+static bool send_request(const char *verb, const uint8_t id[CB_REQ_ID_LEN])
 {
     if (!s_present) {
         return false;
     }
     char line[64];
-    int n = snprintf(line, sizeof(line), PREFIX "GET ");
+    int n = snprintf(line, sizeof(line), PREFIX "%s ", verb);
     for (int i = 0; i < CB_REQ_ID_LEN; i++) {
         n += snprintf(line + n, sizeof(line) - n, "%02x", id[i]);
     }
@@ -111,9 +112,13 @@ bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN])
     xSemaphoreTake(s_send_lock, portMAX_DELAY);
     write_line(line, n);
     xSemaphoreGive(s_send_lock);
-    ESP_LOGI(TAG, "asked the agent for its clipboard");
+    ESP_LOGI(TAG, "sent %s to the agent", verb);
     return true;
 }
+
+bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN]) { return send_request("GET", id); }
+
+bool agent_link_request_ping(const uint8_t id[CB_REQ_ID_LEN]) { return send_request("PING", id); }
 
 /* Takes the pending request if `id` (hex) is the one waiting. */
 static bool take_pending(const char *hex, uint8_t id[CB_REQ_ID_LEN])
@@ -185,6 +190,28 @@ static void handle_none(char *args)
     }
 }
 
+/* PONG <id> <identity> */
+static void handle_pong(char *args)
+{
+    char *save = NULL;
+    const char *id_hex = strtok_r(args, " ", &save);
+    const char *identity = strtok_r(NULL, "", &save);
+    uint8_t id[CB_REQ_ID_LEN];
+    if (!id_hex || !take_pending(id_hex, id)) {
+        ESP_LOGW(TAG, "ignored a pong nobody asked for");
+        return;
+    }
+    size_t len = identity ? strnlen(identity, 128) : 0;
+    uint8_t *data = malloc(len ? len : 1);
+    if (!data) {
+        s_on_reply(id, CB_ATT_ERR_TRANSFER_FAILED, NULL, NULL, 0);
+        return;
+    }
+    memcpy(data, identity ? identity : "", len);
+    ESP_LOGI(TAG, "agent answered the ping");
+    s_on_reply(id, 0, CB_MIME_PONG, data, len);
+}
+
 static void check_timeout(void)
 {
     uint8_t id[CB_REQ_ID_LEN];
@@ -226,6 +253,8 @@ static void handle_line(char *line)
         handle_clipboard(cmd + 10);
     } else if (strncmp(cmd, "NONE ", 5) == 0) {
         handle_none(cmd + 5);
+    } else if (strncmp(cmd, "PONG ", 5) == 0) {
+        handle_pong(cmd + 5);
     }
 }
 

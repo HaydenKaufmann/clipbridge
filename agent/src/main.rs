@@ -4,10 +4,15 @@
 //! dongle from typing (HID) to clipboard mode. Stop the agent and the dongle
 //! goes back to typing within 5 s.
 
-mod launchd;
+// No console window when started at login on Windows; a terminal still gets
+// output through `attach_console`.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod autostart;
 mod protocol;
 
 use std::io::{self, BufRead, BufReader, Write};
+use std::net::TcpListener;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,18 +27,25 @@ const CLIPBRIDGE_PID: u16 = 0x4005;
 const HELLO_INTERVAL: Duration = Duration::from_secs(2);
 const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 
+/// Held while an agent runs, so a second copy (an installer run twice, a
+/// login item plus a terminal) exits instead of fighting over the port.
+const INSTANCE_LOCK: &str = "127.0.0.1:47191";
+
 const USAGE: &str = "\
 Usage: clipbridge-agent [command] [--verbose]
 
 Commands:
   run         Run in the foreground (default)
-  install     Start automatically at login (macOS)
-  uninstall   Stop starting at login (macOS)
+  install     Start now and at every login
+  uninstall   Stop, and don't start at login
+  version     Print the version
 
 Options:
   --verbose   Also print the dongle's log output";
 
 fn main() -> Result<()> {
+    #[cfg(windows)]
+    attach_console();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let verbose = args.iter().any(|a| a == "--verbose" || a == "-v");
     let command = args
@@ -43,13 +55,31 @@ fn main() -> Result<()> {
 
     match command {
         None | Some("run") => run(verbose),
-        Some("install") => launchd::install(),
-        Some("uninstall") => launchd::uninstall(),
+        Some("install") => autostart::install(),
+        Some("uninstall") => autostart::uninstall(),
+        Some("version") => {
+            println!("{}", protocol::identity());
+            Ok(())
+        }
         Some("help") => {
             println!("{USAGE}");
             Ok(())
         }
         Some(other) => bail!("unknown command '{other}'\n\n{USAGE}"),
+    }
+}
+
+/// Prints to the terminal the agent was started from, if any (it's built
+/// without a console of its own on Windows).
+#[cfg(windows)]
+fn attach_console() {
+    unsafe extern "system" {
+        fn AttachConsole(process_id: u32) -> i32;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    // SAFETY: a plain Win32 call with no pointers; failing (no parent console) is fine.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
     }
 }
 
@@ -68,6 +98,10 @@ fn find_port() -> Option<String> {
 }
 
 fn run(verbose: bool) -> Result<()> {
+    let Ok(_lock) = TcpListener::bind(INSTANCE_LOCK) else {
+        println!("The ClipBridge agent is already running.");
+        return Ok(());
+    };
     let mut clipboard = Clipboard::new().context("can't access the clipboard")?;
     println!("ClipBridge agent {} started", env!("CARGO_PKG_VERSION"));
 
@@ -161,6 +195,10 @@ fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<
                     ),
                 }
                 send_paced(&mut port, &reply)?;
+            }
+            DeviceLine::Ping(id) => {
+                // Only the paired phone can ask: the dongle checked its encryption first.
+                send(&mut port, &protocol::pong(id))?;
             }
             DeviceLine::Malformed(l) => println!("Ignoring malformed line from dongle: {l}"),
             DeviceLine::Log(l) => {

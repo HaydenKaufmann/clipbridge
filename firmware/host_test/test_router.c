@@ -31,6 +31,8 @@ static struct {
     int name_calls;
     uint8_t get_id[CB_REQ_ID_LEN];
     int get_calls;
+    uint8_t ping_id[CB_REQ_ID_LEN];
+    int ping_calls;
     uint8_t ota_msg[8];
     size_t ota_len;
     int ota_calls;
@@ -95,6 +97,16 @@ static bool fake_request(const uint8_t id[CB_REQ_ID_LEN])
     return true;
 }
 
+static bool fake_ping(const uint8_t id[CB_REQ_ID_LEN])
+{
+    if (!f.agent_present) {
+        return false;
+    }
+    f.ping_calls++;
+    memcpy(f.ping_id, id, CB_REQ_ID_LEN);
+    return true;
+}
+
 static int fake_ota(const uint8_t *msg, size_t len)
 {
     f.ota_calls++;
@@ -112,6 +124,7 @@ static const router_outputs_t out = {
     .hid_mouse = fake_mouse,
     .set_name = fake_set_name,
     .request_clipboard = fake_request,
+    .request_ping = fake_ping,
     .ota = fake_ota,
 };
 
@@ -421,6 +434,25 @@ static void test_get_needs_an_eight_byte_id(void)
     TEST_ASSERT_EQUAL_INT(0, f.get_calls);
 }
 
+static void test_ping_asks_the_agent_and_nothing_else(void)
+{
+    f.agent_present = true;
+    const uint8_t id[CB_REQ_ID_LEN] = { 9, 8, 7, 6, 5, 4, 3, 2 };
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_PING, id, sizeof(id), NULL));
+    TEST_ASSERT_EQUAL_INT(1, f.ping_calls);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(id, f.ping_id, CB_REQ_ID_LEN);
+    TEST_ASSERT_EQUAL_INT(0, f.get_calls + f.agent_calls + f.type_calls);
+}
+
+static void test_ping_needs_the_agent_and_an_eight_byte_id(void)
+{
+    const uint8_t id[CB_REQ_ID_LEN + 1] = { 0 };
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_NEEDS_AGENT, deliver(CB_MIME_PING, id, CB_REQ_ID_LEN, NULL));
+    f.agent_present = true;
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_PING, id, 9, NULL));
+    TEST_ASSERT_EQUAL_INT(0, f.ping_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -450,5 +482,7 @@ int main(void)
     RUN_TEST(test_get_asks_the_agent_with_the_request_id);
     RUN_TEST(test_get_needs_the_agent);
     RUN_TEST(test_get_needs_an_eight_byte_id);
+    RUN_TEST(test_ping_asks_the_agent_and_nothing_else);
+    RUN_TEST(test_ping_needs_the_agent_and_an_eight_byte_id);
     return UNITY_END();
 }

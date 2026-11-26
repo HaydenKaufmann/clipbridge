@@ -103,7 +103,14 @@ typedef enum {
  * The reply is one dongle -> app message (nonce prefix 2) whose plaintext is
  * [request id][mime length][mime][data].
  */
-#define CB_MIME_GET        "x-cb/get"
+#define CB_MIME_GET "x-cb/get"
+/*
+ * CB_MIME_PING checks the agent is there: same request id payload and reply path as
+ * CB_MIME_GET. The reply's content type is CB_MIME_PONG and its data the agent's
+ * identity, e.g. "clipbridge-agent/0.2.0 macos/aarch64".
+ */
+#define CB_MIME_PING       "x-cb/ping"
+#define CB_MIME_PONG       "x-cb/pong"
 #define CB_REQ_ID_LEN      8
 #define CB_REPLY_MAX       (64 * 1024) /* clipboard bytes the dongle relays */
 #define CB_READ_PART       0xD0
