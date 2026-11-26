@@ -62,7 +62,9 @@ void main() {
     expect(tester.widget<TextButton>(send).onPressed, isNotNull);
   });
 
-  testWidgets('an extension card that passes the checks installs with a warning', (tester) async {
+  testWidgets('an extension card that passes the checks installs with a warning', tags: 'js', (
+    tester,
+  ) async {
     final manifest = {
       'id': 'ai.hello',
       'name': 'Hello',
@@ -110,7 +112,7 @@ void main() {
     expect(find.text('Types text'), findsOneWidget);
   });
 
-  testWidgets('an extension card with problems lists them', (tester) async {
+  testWidgets('an extension card with problems lists them', tags: 'js', (tester) async {
     await show(
       tester,
       ArtifactCard(artifact: artifact(ArtifactKind.extension, '{"id": "x"'), chatId: 1),
