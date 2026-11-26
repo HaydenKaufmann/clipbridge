@@ -10,6 +10,7 @@ import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/store/extension_manifest.dart';
 import 'package:clipbridge/store/extension_store.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/block_page.dart';
 import 'package:clipbridge/workspace/button_action.dart';
@@ -285,6 +286,8 @@ void main() {
     Future<void> pump(WidgetTester tester, ExtensionManifest m, {bool ready = true}) async {
       SharedPreferences.setMockInitialValues({
         Walkthrough.seenKey: true,
+        WelcomeController.seenKey: true,
+        HintsSeen.prefsKey: Hints.all,
         InstalledExtensions.prefsKey: jsonEncode([m.toJson()]),
       });
       dongle = _Dongle(ready: ready);

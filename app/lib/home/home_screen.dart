@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/layout_controller.dart';
 import '../state/library_controller.dart';
 import '../store/extension_store.dart';
+import '../welcome/first_time_hint.dart';
+import '../welcome/welcome.dart';
 import '../store/store_screen.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
@@ -493,6 +495,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                 right: 0,
                 bottom: keyboardHeight,
                 child: _TypingBar(keyboardUp: keyboardHeight > 0),
+              ),
+            if (editing)
+              const HintOverlay(
+                id: Hints.editHome,
+                title: 'EDITING THE HOME SCREEN',
+                text:
+                    'Drag tiles to move them, even to another page. Tap − to take one off, and + '
+                    'at the top to add apps and widgets. Tap DONE when you\'re finished.',
               ),
           ],
         ),

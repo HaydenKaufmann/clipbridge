@@ -8,7 +8,10 @@ import '../state/layout_controller.dart';
 import '../store/extension_store.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
+import '../welcome/welcome.dart';
+import '../welcome/welcome_screen.dart';
 import '../widgets/walkthrough.dart';
+import '../screens/app_root.dart' show runWelcomeAction;
 import '../workspace/edit/layouts_screen.dart';
 import '../workspace/edit/theme_picker.dart';
 import 'app_screen.dart';
@@ -98,6 +101,13 @@ class SettingsScreen extends ConsumerWidget {
                     installed == 0 ? 'nothing installed yet' : '$installed installed',
                     () => openApp(context, AppIds.store),
                   ),
+                  label('Help'),
+                  item(
+                    Icons.waving_hand_outlined,
+                    'Welcome tour',
+                    'what ClipBridge does, the agent, and where your data goes',
+                    () => replayWelcome(context, ref),
+                  ),
                   label('Clipboard'),
                   item(Icons.school_outlined, 'Replay the walkthrough', null, () {
                     ref.read(walkthroughProvider.notifier).start();
@@ -140,4 +150,17 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Shows the welcome again, and its one-off hints; then does what was chosen.
+Future<void> replayWelcome(BuildContext context, WidgetRef ref) async {
+  await ref.read(hintsSeenProvider.notifier).reset();
+  if (!context.mounted) return;
+  final action = await Navigator.of(context).push<WelcomeAction>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (ctx) => WelcomeScreen(onDone: (a) => Navigator.pop(ctx, a)),
+    ),
+  );
+  if (action != null && context.mounted) await runWelcomeAction(context, ref, action);
 }

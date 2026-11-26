@@ -15,6 +15,7 @@ import 'package:clipbridge/store/extension_manifest.dart';
 import 'package:clipbridge/store/extension_store.dart';
 import 'package:clipbridge/store/store_screen.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 
@@ -254,7 +255,11 @@ void main() {
     late MemoryLayoutRepository repo;
 
     Future<void> pump(WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+      SharedPreferences.setMockInitialValues({
+        Walkthrough.seenKey: true,
+        WelcomeController.seenKey: true,
+        HintsSeen.prefsKey: Hints.all,
+      });
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);

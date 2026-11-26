@@ -12,6 +12,8 @@ import '../workspace/edit/theme_picker.dart';
 import '../workspace/layout_edits.dart';
 import '../workspace/model.dart';
 import '../workspace/modules/remote_session.dart';
+import '../welcome/first_time_hint.dart';
+import '../welcome/welcome.dart';
 import 'apps.dart';
 import 'home_header.dart';
 
@@ -117,6 +119,26 @@ class AppRoute extends PageRoute<void> {
   }
 }
 
+/// The one-off hint an app shows the first time it opens, if it has one.
+(String, String)? _hintFor(String appId) => switch (appId) {
+  Hints.chat => (
+    'BUILD BY ASKING',
+    'Describe a tool, like "buttons for Zoom", and the AI makes it as an extension you can '
+        'install. It uses your own key; each chat shows what it has cost.',
+  ),
+  Hints.store => (
+    'EXTENSIONS',
+    'Extensions add apps and widgets to your home screen. Each shows what it can do on your '
+        'computer before you install it, and the list is signed, so the app knows it\'s genuine.',
+  ),
+  Hints.computerSetup => (
+    'INSTALL THE AGENT',
+    'With the computer in front of you, tap Install: the dongle opens a terminal and types the '
+        'installer. The status turns green when the agent runs; tap it to test it.',
+  ),
+  _ => null,
+};
+
 /// An app, full screen: its page (or, for system apps, its own screen), the
 /// dongle header on top and the home bar below.
 class AppScreen extends ConsumerWidget {
@@ -150,7 +172,15 @@ class AppScreen extends ConsumerWidget {
               child: MediaQuery.removePadding(
                 context: context,
                 removeBottom: !keyboardUp,
-                child: Builder(builder: screen),
+                child: switch (_hintFor(current.id)) {
+                  (final title, final text) => FirstTimeHint(
+                    id: current.id,
+                    title: title,
+                    text: text,
+                    child: Builder(builder: screen),
+                  ),
+                  null => Builder(builder: screen),
+                },
               ),
             ),
             if (!keyboardUp) HomePill(onHome: home),
@@ -205,6 +235,9 @@ class AppScreen extends ConsumerWidget {
                       page: page,
                       editing: editing && saved ? pageEditing(context, ref, stored.id, page) : null,
                     ),
+                    if (!editing)
+                      if (_hintFor(current.id) case (final title, final text))
+                        HintOverlay(id: current.id, title: title, text: text),
                     // The walkthrough points at SEND CLIPBOARD and the history.
                     if (!editing && page.blocks.any((b) => b.module == 'send_clipboard'))
                       const WalkthroughCard(),

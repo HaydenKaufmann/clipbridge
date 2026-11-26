@@ -9,6 +9,7 @@ import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 import 'package:clipbridge/workspace/module_registry.dart';
@@ -34,7 +35,13 @@ class _EmptyLibrary extends LibraryController {
 /// Every module's builder draws without throwing, in every place it can go,
 /// with its default settings and with no dongle connected.
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      Walkthrough.seenKey: true,
+      WelcomeController.seenKey: true,
+      HintsSeen.prefsKey: Hints.all,
+    }),
+  );
 
   for (final m in builtInModules.all) {
     for (final where in m.placements) {

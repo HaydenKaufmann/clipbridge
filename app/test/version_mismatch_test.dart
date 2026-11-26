@@ -15,6 +15,7 @@ import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 
 import 'support/layouts.dart';
@@ -107,7 +108,13 @@ Future<ProviderContainer> _pump(WidgetTester tester, _FakeDongle dongle) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      Walkthrough.seenKey: true,
+      WelcomeController.seenKey: true,
+      HintsSeen.prefsKey: Hints.all,
+    }),
+  );
 
   testWidgets('a new dongle with old firmware asks for a firmware update instead of pairing', (
     tester,

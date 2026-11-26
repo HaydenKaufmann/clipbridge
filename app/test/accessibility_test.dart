@@ -25,6 +25,7 @@ import 'package:clipbridge/state/theme_controller.dart';
 import 'package:clipbridge/store/extension_store.dart';
 import 'package:clipbridge/store/store_screen.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 
@@ -87,6 +88,8 @@ Future<ProviderContainer> pump(
 }) async {
   SharedPreferences.setMockInitialValues({
     Walkthrough.seenKey: true,
+    WelcomeController.seenKey: true,
+    HintsSeen.prefsKey: Hints.all,
     if (installAll)
       InstalledExtensions.prefsKey: jsonEncode((jsonDecode(bundledIndex) as Map)['extensions']),
   });

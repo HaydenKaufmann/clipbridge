@@ -13,6 +13,7 @@ import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 import 'package:clipbridge/workspace/modules/action_button.dart';
@@ -47,7 +48,11 @@ late MemoryLayoutRepository repo;
 /// The real home screen on the real layout controller, with layouts in
 /// memory, starting from [first] (the Classic fixture by default).
 Future<ProviderContainer> pump(WidgetTester tester, {Layout? first}) async {
-  SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+  SharedPreferences.setMockInitialValues({
+    Walkthrough.seenKey: true,
+    WelcomeController.seenKey: true,
+    HintsSeen.prefsKey: Hints.all,
+  });
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);

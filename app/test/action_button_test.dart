@@ -10,6 +10,7 @@ import 'package:clipbridge/library/macro_step.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/block_page.dart';
 import 'package:clipbridge/workspace/button_action.dart';
@@ -87,7 +88,11 @@ Future<ProviderContainer> pump(
   bool allowFaceId = true,
   Layout? layout,
 }) async {
-  SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+  SharedPreferences.setMockInitialValues({
+    Walkthrough.seenKey: true,
+    WelcomeController.seenKey: true,
+    HintsSeen.prefsKey: Hints.all,
+  });
   _library = _Library();
   _auth = _Auth(allowFaceId);
   final page = PageSpec(
