@@ -357,23 +357,31 @@ class InstallButton extends ConsumerWidget {
   }
 }
 
-/// Asks the user to accept what [m] can do, then installs it.
-Future<void> install(BuildContext context, WidgetRef ref, ExtensionManifest m) async {
+/// Asks the user to accept what [m] can do, then installs it. [warning] is
+/// shown above the permissions, for extensions that aren't from the Store.
+Future<bool> install(
+  BuildContext context,
+  WidgetRef ref,
+  ExtensionManifest m, {
+  String? warning,
+}) async {
   final ok = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (ctx) => _PermissionsSheet(manifest: m),
+    builder: (ctx) => _PermissionsSheet(manifest: m, warning: warning),
   );
-  if (ok != true) return;
+  if (ok != true) return false;
   await ref.read(installedExtensionsProvider.notifier).install(m);
   if (context.mounted) showBlockNotice(context, '${m.name} is on your home screen');
+  return true;
 }
 
 class _PermissionsSheet extends StatelessWidget {
   final ExtensionManifest manifest;
+  final String? warning;
 
-  const _PermissionsSheet({required this.manifest});
+  const _PermissionsSheet({required this.manifest, this.warning});
 
   @override
   Widget build(BuildContext context) {
@@ -398,6 +406,17 @@ class _PermissionsSheet extends StatelessWidget {
                 ),
               ],
             ),
+            if (warning case final w?) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  border: Border.all(color: scheme.tertiary),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(w, style: CbType.mono(12, scheme.onSurface)),
+              ),
+            ],
             const SizedBox(height: 14),
             Text(
               perms.isEmpty

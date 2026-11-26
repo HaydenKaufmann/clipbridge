@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ai/chat_screen.dart';
 import '../screens/dongles_screen.dart';
 import '../state/layout_controller.dart';
 import '../store/extension_manifest.dart';
@@ -119,6 +120,7 @@ abstract final class AppIds {
   static const dongles = 'dongles';
   static const settings = 'settings';
   static const store = 'store';
+  static const chat = 'chat';
 }
 
 /// Every app the active layout can show: system and built-in apps,
@@ -352,6 +354,13 @@ final builtInApps = <AppSpec>[
         build: (_, t) => RecentClipsTile(size: t.size),
       ),
     ],
+  ),
+  AppSpec(
+    id: AppIds.chat,
+    name: 'Chat',
+    icon: 'chat',
+    kind: AppKind.system,
+    screen: (_) => const ChatsScreen(),
   ),
   AppSpec(
     id: AppIds.dongles,

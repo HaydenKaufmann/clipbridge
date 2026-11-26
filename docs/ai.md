@@ -1,6 +1,6 @@
 # AI chat — design spec
 
-Status: **draft for review**. Nothing here is built yet.
+Status: **stage 1 built** (Chat, keys, extension and snippet artifacts: `app/lib/ai/`). Stages 2–4 are not.
 
 ClipBridge gets a **Chat** app. You talk to an AI model of your choice. The AI can:
 
@@ -105,7 +105,8 @@ abstract interface class ChatProvider {
 
   Send `thinking: {type: "adaptive", display: "summarized"}` so a short "thinking…" summary can
   show while the model works.
-- Tools are client tools with JSON schemas, `strict: true` and `eager_input_streaming: true`.
+- Tools are client tools with JSON schemas and `eager_input_streaming: true`. Artifact content is a
+  string (the manifest's JSON), not a nested schema, so it streams as text; it isn't `strict`.
   Large inputs, such as a whole extension, then stream in, and the artifact card can fill in
   live. Every streamed tool input is checked against its schema before anything runs.
 - `tool_choice` stays `auto`. The current models reject forced tool choice.

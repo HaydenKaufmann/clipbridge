@@ -223,12 +223,17 @@ void main() {
     await old.insert('clips', {'text': 'keep me', 'created_at': 1, 'last_used_at': 1});
     await old.execute('DROP TABLE layouts');
     await old.execute('DROP TABLE dongle_layouts');
+    for (final t in ['chats', 'chat_messages', 'artifacts']) {
+      await old.execute('DROP TABLE $t');
+    }
     await old.setVersion(3);
     await old.close();
 
     final db4 = await AppDatabase.open(factory: databaseFactoryFfi, path: path);
-    expect(await db4.getVersion(), 4);
+    expect(await db4.getVersion(), AppDatabase.version);
     expect(await db4.query('layouts'), isEmpty);
+    expect(await db4.query('chats'), isEmpty);
+    expect(await db4.query('artifacts'), isEmpty);
     expect(await db4.query('dongle_layouts'), isEmpty);
     expect((await db4.query('clips')).single['text'], 'keep me');
     await db4.close();

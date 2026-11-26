@@ -29,6 +29,7 @@ import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 
 import 'support/catalogue.dart';
+import 'support/chat.dart';
 import 'support/layouts.dart';
 import 'support/memory_layouts.dart';
 
@@ -105,6 +106,7 @@ Future<ProviderContainer> pump(
         layoutRepositoryProvider.overrideWith((_) async => repo),
         templatesFromDisk(),
         ...offlineStore(),
+        ...offlineChat(),
       ],
       child: Consumer(
         builder: (_, ref, _) {
