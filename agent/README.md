@@ -19,7 +19,7 @@ dongle. It only sends when the paired phone asks. Images aren't sent to the phon
 
 ## Install
 
-From the phone: open **Computer Setup** (installed with the app) and tap **Install agent**.
+From the phone: open **Computer Setup** (installed with the app) and tap **Install**.
 The dongle opens a terminal and types the one-line installer from the public
 [clipbridge-agent](https://github.com/HaydenKaufmann/clipbridge-agent) repository, which
 downloads the latest release, checks its SHA-256 and runs `clipbridge-agent install`.
