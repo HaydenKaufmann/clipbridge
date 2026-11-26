@@ -167,6 +167,8 @@ Every method returns a promise, so use `await`. A call the app refuses
 | `cb.choose(prompt, choices)` | A list of up to 50 choices; resolves to the chosen one or `null`. | |
 | `cb.confirm(prompt)` | Continue / Cancel; resolves to `true` or `false`. | |
 | `cb.notify(message)` | A short notice on the phone. | |
+| `cb.agent.status()` | `{connected, agent}`: whether a paired dongle is connected, and whether it reports the desktop agent running. | |
+| `cb.agent.ping()` | Asks the agent to answer: `{ms, version, os, identity}`. Rejects when it isn't running or doesn't answer. Needs firmware with `x-cb/ping`. | |
 | `console.log(...)` | Debug output (in the app's log). | |
 
 Prompts are headed "<extension> asks", so a script can't pass its question

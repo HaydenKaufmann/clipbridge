@@ -238,6 +238,10 @@ const _prelude = r'''
     choose: (prompt, choices) => call('choose', [str(prompt), Array.from(choices || [], str)]),
     confirm: (prompt) => call('confirm', [str(prompt)]),
     notify: (message) => call('notify', [str(message)]),
+    agent: Object.freeze({
+      status: () => call('agent.status', []),
+      ping: () => call('agent.ping', []),
+    }),
   });
   const log = (...a) => send('cb', JSON.stringify({ log: a.map(str).join(' ') }));
   Object.defineProperty(globalThis, 'cb', { value: cb, writable: false, configurable: false });

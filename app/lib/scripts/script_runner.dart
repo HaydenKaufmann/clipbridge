@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ble/clipbridge_device.dart';
 import '../state/dongle_controller.dart';
 import '../store/extension_manifest.dart';
 import '../theme/cb_theme.dart';
@@ -64,6 +65,48 @@ class PrefsScriptStorage implements ScriptStorage {
 
 final scriptStorageProvider = Provider<ScriptStorage>((_) => const PrefsScriptStorage());
 
+/// `cb.agent`, through the connected dongle.
+class DongleAgentProbe implements AgentProbe {
+  final ProviderContainer container;
+  const DongleAgentProbe(this.container);
+
+  @override
+  Map<String, Object?> status() {
+    final running = container.read(dongleProvider.notifier).agentRunning;
+    return {'connected': running != null, 'agent': running ?? false};
+  }
+
+  @override
+  Future<Map<String, Object?>> ping() async {
+    final dongle = container.read(dongleProvider.notifier);
+    if (dongle.agentRunning == null) throw const ScriptDenied('Not connected to a paired dongle.');
+    try {
+      final p = await dongle.pingAgent();
+      return {
+        'ms': p.roundTrip.inMilliseconds,
+        'version': p.version,
+        'os': p.os,
+        'identity': p.identity,
+      };
+    } on ClipBridgeWriteException catch (e) {
+      throw ScriptDenied(switch (e.code) {
+        ClipBridgeWriteException.needsAgent => 'The agent isn\'t running on the computer.',
+        ClipBridgeWriteException.usbNotConnected => 'The dongle isn\'t plugged into a computer.',
+        ClipBridgeWriteException.transferFailed =>
+          'The agent didn\'t answer. It may be an older version, or the dongle may need a '
+              'firmware update.',
+        _ => e.message,
+      });
+    } on StateError catch (e) {
+      throw ScriptDenied(
+        e.message == 'firmware too old'
+            ? 'The dongle needs a firmware update to check the agent.'
+            : 'Not connected to a paired dongle.',
+      );
+    }
+  }
+}
+
 /// Runs [call] in [extension]'s script, or stops it if the button [key]
 /// started is still running. Says how it went in a notice: a string the
 /// function returns, or what went wrong.
@@ -102,6 +145,7 @@ Future<void> runExtensionScript(
     },
     prompts: prompts,
     storage: container.read(scriptStorageProvider),
+    agent: DongleAgentProbe(container),
   );
   final run = ScriptRun.start(source: source, function: call, args: args, host: host);
   final scripts = container.read(activeScriptProvider.notifier)

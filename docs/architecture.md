@@ -275,7 +275,6 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **One dongle connected at a time** | A phone can pair with several dongles and switch between them, but stays connected to one. Dongles that aren't connected show when they were last seen, not whether they're in range. |
 | **Images aren't saved to history** | History stores text only. |
 | **iOS only tested** | Android permissions are declared but the app hasn't been run on Android. |
-| **Agent start-at-login is macOS-only** | The agent itself should run on Linux and Windows; launchd install is macOS. |
 | **No NVS encryption or secure boot** | Someone with the dongle in hand can read its keys over USB. See [security.md](security.md#physical-access-to-the-dongle). |
 | **No firmware updates over the air** | Reflash over USB with `flash.sh`. |
 | **Foreground only** | By design; the app connects when opened. |

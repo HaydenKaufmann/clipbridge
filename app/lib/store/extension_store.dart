@@ -288,3 +288,33 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
     }
   }
 }
+
+/// Store extensions every phone gets: installed once, on a new install or
+/// the first launch of a version that adds one. Uninstalling one is
+/// remembered; it isn't put back.
+const defaultExtensionIds = ['computer-setup'];
+
+/// Installs [defaultExtensionIds] not offered yet, from the verified
+/// catalogue. One the catalogue doesn't have yet is tried again next time.
+final defaultExtensionsProvider = FutureProvider<void>((ref) async {
+  const key = 'default_extensions_offered_v1';
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final offered = {...?prefs.getStringList(key)};
+    final pending = defaultExtensionIds.where((id) => !offered.contains(id)).toList();
+    if (pending.isEmpty) return;
+    final catalogue = (await ref.read(catalogueProvider.future)).catalogue;
+    final installed = await ref.read(installedExtensionsProvider.future);
+    for (final id in pending) {
+      final m = catalogue.byId(id);
+      if (m == null) continue;
+      if (!installed.any((e) => e.id == id)) {
+        await ref.read(installedExtensionsProvider.notifier).install(m);
+      }
+      offered.add(id);
+    }
+    await prefs.setStringList(key, offered.toList());
+  } on Object catch (e) {
+    debugPrint('Couldn\'t install the default extensions: $e');
+  }
+});

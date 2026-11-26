@@ -593,6 +593,26 @@ class DongleController extends Notifier<DongleState> {
     return clip;
   }
 
+  /// Checks the desktop agent answers, through the dongle: how long the
+  /// round trip took and what the agent says it is.
+  Future<AgentPing> pingAgent() async {
+    final cb = state.device;
+    if (cb == null || !state.paired) throw StateError('Not connected to a paired dongle.');
+    final watch = Stopwatch()..start();
+    final reply = await cb.pingAgent();
+    watch.stop();
+    if (reply.mime != 'x-cb/pong') throw const FormatException('not a pong');
+    final ping = AgentPing.parse(utf8.decode(reply.data, allowMalformed: true), watch.elapsed);
+    _log('The agent answered in ${watch.elapsedMilliseconds} ms (${ping.identity})');
+    return ping;
+  }
+
+  /// Whether the desktop agent is running on the computer, as the dongle
+  /// last reported; null when not connected to a paired dongle.
+  bool? get agentRunning => state.paired && state.connection == DongleConnection.connected
+      ? state.status?.clipboardMode ?? false
+      : null;
+
   /// Remote-control input (see remote/input_ops.dart). Fire-and-forget.
   Future<void> sendInput(Uint8List ops) async {
     final cb = state.device;
@@ -676,4 +696,22 @@ class DongleController extends Notifier<DongleState> {
     await state.device?.ping();
     _log('Ping sent');
   }
+}
+
+/// The desktop agent's answer to a ping.
+class AgentPing {
+  /// e.g. `clipbridge-agent/0.2.0 macos/aarch64`.
+  final String identity;
+  final Duration roundTrip;
+
+  const AgentPing(this.identity, this.roundTrip);
+
+  factory AgentPing.parse(String identity, Duration roundTrip) =>
+      AgentPing(identity.trim(), roundTrip);
+
+  /// The agent's version, e.g. `0.2.0`.
+  String? get version => RegExp(r'^[\w.-]+/(\S+)').firstMatch(identity)?.group(1);
+
+  /// The computer's OS as the agent reports it: macos, windows or linux.
+  String? get os => RegExp(r'\s(\w+)/').firstMatch(identity)?.group(1);
 }

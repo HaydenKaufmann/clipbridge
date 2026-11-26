@@ -316,8 +316,8 @@ clipbridge-agent shell disable
 
 The agent already starts at login through launchd on macOS. This adds:
 
-- **Windows:** a per-user scheduled task at logon.
-- **Linux:** a `systemd --user` unit.
+- **Windows:** the per-user `Run` key (done with Computer Setup; a scheduled task needs admin).
+- **Linux:** an XDG autostart entry (done; a `systemd --user` unit often can't reach the clipboard).
 
 Both are set up with `clipbridge-agent install`.
 

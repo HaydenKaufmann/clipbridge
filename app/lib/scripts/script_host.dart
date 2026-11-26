@@ -17,6 +17,17 @@ abstract interface class ScriptPrompts {
   void notify(String extension, String message);
 }
 
+/// What `cb.agent` reports about the desktop agent.
+abstract interface class AgentProbe {
+  /// `{connected, agent}`: whether a paired dongle is connected, and whether
+  /// it reports the agent running.
+  Map<String, Object?> status();
+
+  /// Asks the agent to answer: `{ms, version, os, identity}`. Throws a
+  /// message for the script when it can't.
+  Future<Map<String, Object?>> ping();
+}
+
 /// An extension's own small key-value store on the phone.
 abstract interface class ScriptStorage {
   Future<Map<String, Object?>> load(String extensionId);
@@ -43,6 +54,7 @@ class ExtensionScriptHost implements ScriptHost {
   final ScriptPrompts prompts;
   final ScriptStorage storage;
   final Future<void> Function(Duration) pause;
+  final AgentProbe? agent;
 
   Map<String, Object?>? _values;
 
@@ -51,6 +63,7 @@ class ExtensionScriptHost implements ScriptHost {
     required this.sendInput,
     required this.prompts,
     required this.storage,
+    this.agent,
     Future<void> Function(Duration)? pause,
   }) : pause = pause ?? Future<void>.delayed;
 
@@ -152,6 +165,12 @@ class ExtensionScriptHost implements ScriptHost {
         ]);
       case 'confirm':
         return prompts.confirm(extension.name, _text(args, 0, 'cb.confirm', max: maxPrompt));
+      case 'agent.status':
+        return agent?.status() ?? const {'connected': false, 'agent': false};
+      case 'agent.ping':
+        final probe = agent;
+        if (probe == null) throw const ScriptDenied('Not connected to a paired dongle.');
+        return probe.ping();
       case 'notify':
         prompts.notify(extension.name, _text(args, 0, 'cb.notify', max: maxPrompt));
         return null;

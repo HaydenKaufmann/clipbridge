@@ -234,6 +234,11 @@ void main() {
     unawaited(openApp(homeContext(tester), AppIds.store));
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'store');
+    await tester.scrollUntilVisible(
+      find.text('Media & Presenter'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Media & Presenter'));
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'extension page');

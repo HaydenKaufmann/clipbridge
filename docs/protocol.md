@@ -227,6 +227,14 @@ Clipboard Read notifications:
 | `[0xD1][offset u32][bytes]` | the last part |
 | `[0xDE][request id 8][error]` | no reply (`0x8C` empty, `0x8A` too big, `0x8B` the agent didn't answer in 3 s); not encrypted |
 
+**Checking the agent.** `x-cb/ping` works the same way: the phone sends a random 8-byte
+request id, the dongle sends `#CB1 PING` to the agent, and the agent's `PONG` comes back
+as an encrypted reply whose content type is `x-cb/pong` and whose data is the agent's
+identity, e.g. `clipbridge-agent/0.2.0 macos/aarch64`. Without an agent the write fails
+with `0x88`; no answer in 3 s gives `0x8B`. It shares the one pending request with
+`x-cb/get`. Firmware from before this treats `x-cb/ping` as clipboard content for the agent,
+so the phone gets no reply and times out.
+
 The phone checks that the request id inside the decrypted reply is the one it sent, so an
 old reply can't be passed off as a new one. The dongle → app counter is reserved in flash
 *before* it's used (blocks of 100) and never goes back to 0, not even when the same phone
@@ -281,7 +289,7 @@ dongle stores the image's security version and refuses lower ones from then on.
 
 ## Routing
 
-After decryption, `x-cb/name`, `x-cb/get` and `x-cb/ota` are handled as above and
+After decryption, `x-cb/name`, `x-cb/get`, `x-cb/ping` and `x-cb/ota` are handled as above and
 `x-cb/input` goes to USB HID.
 Everything else goes to the desktop agent if one is present.
 Without an agent it types `text/plain` up to 8 KB and rejects anything else (`0x88`/`0x89`).
@@ -303,6 +311,8 @@ Agent lines start with `#CB1 ` and end with `\n`; the agent ignores every other 
 | dongle → agent | `#CB1 GET <request id hex>` | the phone wants this computer's clipboard |
 | agent → dongle | `#CB1 CLIPBOARD <request id hex> text/plain <base64>` | the clipboard's text, up to 64 KB |
 | agent → dongle | `#CB1 NONE <request id hex> <reason>` | nothing to send: `empty`, `image` (not sent yet), `too-large` |
+| dongle → agent | `#CB1 PING <request id hex>` | the phone is checking the agent is there |
+| agent → dongle | `#CB1 PONG <request id hex> <agent>/<version> <os>/<arch>` | the answer |
 
 CLIP lines can be megabytes long; the dongle streams them while holding the stdout lock,
 so log output never lands inside one. The agent writes CLIPBOARD lines in 4 KB pieces with

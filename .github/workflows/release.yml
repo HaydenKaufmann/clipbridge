@@ -67,10 +67,12 @@ jobs:
     strategy:
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: macos-latest, target: x86_64-apple-darwin }
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          # asset: the plain binary's name in the public clipbridge-agent releases,
+          # which the one-line installers download.
+          - { os: macos-latest, target: aarch64-apple-darwin, asset: clipbridge-agent-macos-aarch64 }
+          - { os: macos-latest, target: x86_64-apple-darwin, asset: clipbridge-agent-macos-x86_64 }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, asset: clipbridge-agent-linux-x86_64 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, asset: clipbridge-agent-windows-x86_64.exe }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -88,15 +90,51 @@ jobs:
         run: |
           name=clipbridge-agent-${GITHUB_REF_NAME}-${{ matrix.target }}
           dir=agent/target/${{ matrix.target }}/release
+          mkdir -p plain
           if [ "${{ runner.os }}" = "Windows" ]; then
             7z a "$name.zip" "./$dir/clipbridge-agent.exe"
+            cp "$dir/clipbridge-agent.exe" "plain/${{ matrix.asset }}"
           else
             tar -czf "$name.tar.gz" -C "$dir" clipbridge-agent
+            cp "$dir/clipbridge-agent" "plain/${{ matrix.asset }}"
           fi
       - uses: actions/upload-artifact@v7
         with:
           name: agent-${{ matrix.target }}
           path: clipbridge-agent-*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agent-plain-${{ matrix.target }}
+          path: plain/*
+
+  # The installers the phone types (public repo HaydenKaufmann/clipbridge-agent)
+  # download from that repo's latest release, so the plain binaries and their
+  # checksums are published there too. Needs the secret AGENT_PUBLISH_TOKEN: a
+  # fine-grained token with Contents: read and write on clipbridge-agent only.
+  publish-agent:
+    needs: [agent]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: agent-plain-*
+          merge-multiple: true
+          path: plain
+      - name: Release on clipbridge-agent
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::AGENT_PUBLISH_TOKEN isn't set; the agent wasn't published for the installers"
+            exit 0
+          fi
+          cd plain
+          sha256sum clipbridge-agent-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo HaydenKaufmann/clipbridge-agent \
+            --title "ClipBridge agent $GITHUB_REF_NAME" \
+            --notes "Install it from the ClipBridge app (Computer Setup), or see the README." \
+            clipbridge-agent-* SHA256SUMS
 
   publish:
     needs: [firmware, agent]
@@ -111,4 +149,5 @@ jobs:
           files: |
             clipbridge-firmware-*.zip
             clipbridge-*.cbfw
-            clipbridge-agent-*
+            clipbridge-agent-*.zip
+            clipbridge-agent-*.tar.gz

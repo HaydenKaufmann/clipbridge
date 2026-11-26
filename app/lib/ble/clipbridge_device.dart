@@ -444,7 +444,18 @@ class ClipBridgeDevice {
 
   /// Asks for the computer's clipboard (needs the desktop agent). Throws
   /// [ClipBridgeWriteException] if the dongle can't provide it.
-  Future<ComputerClipboard> fetchClipboard({Duration timeout = const Duration(seconds: 10)}) async {
+  Future<ComputerClipboard> fetchClipboard({Duration timeout = const Duration(seconds: 10)}) =>
+      _ask('x-cb/get', timeout);
+
+  /// Asks the desktop agent to answer (firmware with `x-cb/ping`); the reply's
+  /// content type is `x-cb/pong` and its data the agent's identity. Throws
+  /// [ClipBridgeWriteException] if there's no agent or no answer.
+  Future<ComputerClipboard> pingAgent({Duration timeout = const Duration(seconds: 5)}) =>
+      _ask('x-cb/ping', timeout);
+
+  /// Sends a request [mime] with a fresh request id and waits for the
+  /// dongle's encrypted reply on Clipboard Read.
+  Future<ComputerClipboard> _ask(String mime, Duration timeout) async {
     final read = _clipboardRead;
     final key = _sessionKey;
     if (read == null) throw StateError('firmware too old');
@@ -466,7 +477,7 @@ class ClipBridgeDevice {
     });
     try {
       // Listening first: the reply can start before the write's response arrives.
-      await _serial(() => _sendPayload('x-cb/get', requestId, null));
+      await _serial(() => _sendPayload(mime, requestId, null));
       final msg = await done.future.timeout(
         timeout,
         onTimeout: () =>

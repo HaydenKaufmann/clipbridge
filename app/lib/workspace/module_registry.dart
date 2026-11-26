@@ -13,6 +13,7 @@ import '../widgets/status_card.dart';
 import '../widgets/walkthrough.dart';
 import 'model.dart';
 import 'modules/action_button.dart';
+import 'modules/agent_status.dart';
 import 'modules/action_button_settings.dart';
 import 'modules/block_settings_editors.dart';
 import 'modules/clipboard_buttons.dart';
@@ -224,6 +225,17 @@ final builtInModules = ModuleRegistry([
     placements: const {Placement.fill},
     usesLiveKeyboard: true,
     build: (_, _) => const KeyboardPad(),
+  ),
+  ModuleSpec(
+    id: 'agent_status',
+    name: 'Agent status',
+    description: 'Whether the desktop agent is running on the computer; tap it to test it.',
+    icon: Icons.lan_outlined,
+    group: ModuleGroup.page,
+    placements: const {Placement.grid},
+    spans: const [4, 2],
+    height: BlockHeight.cell,
+    build: (_, _) => const AgentStatus(),
   ),
   ModuleSpec(
     id: 'connect_notice',
