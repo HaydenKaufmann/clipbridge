@@ -3,14 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'crypto/fresh_install.dart';
 import 'screens/app_root.dart';
 import 'state/theme_controller.dart';
 import 'splash/splash_gate.dart';
 import 'theme/cb_theme.dart';
 import 'widgets/incoming_text_banner.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   _registerFontLicenses();
+  try {
+    await clearKeychainIfFreshInstall();
+  } on Object catch (e) {
+    debugPrint('Couldn\'t check for a fresh install: $e');
+  }
   runApp(const ProviderScope(child: ClipBridgeApp()));
 }
 
