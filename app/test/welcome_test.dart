@@ -1,3 +1,6 @@
+import 'package:clipbridge/ai/ai_settings.dart';
+import 'package:clipbridge/ble/clipbridge_device.dart';
+import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/workspace/model.dart' show ThemeSpec;
 import 'package:clipbridge/welcome/first_time_hint.dart';
@@ -19,6 +22,8 @@ Future<void> show(
   Widget child, {
   Brightness brightness = Brightness.light,
   bool reduceMotion = false,
+  DongleState dongle = const DongleState(),
+  Set<AiService> keys = const {},
 }) async {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
@@ -31,6 +36,10 @@ Future<void> show(
   }
   await tester.pumpWidget(
     ProviderScope(
+      overrides: [
+        dongleProvider.overrideWith(() => _Dongle(dongle)),
+        savedKeysProvider.overrideWith((_) async => keys),
+      ],
       child: MaterialApp(theme: CbTheme.build(const ThemeSpec(), brightness), home: child),
     ),
   );
@@ -51,8 +60,8 @@ void main() {
   for (final brightness in Brightness.values) {
     testWidgets('every welcome page meets the guidelines (${brightness.name})', (tester) async {
       final handle = tester.ensureSemantics();
-      WelcomeAction? chosen;
-      await show(tester, WelcomeScreen(onDone: (a) => chosen = a), brightness: brightness);
+      var done = false;
+      await show(tester, WelcomeScreen(onDone: () => done = true), brightness: brightness);
       for (var page = 1; page <= 6; page++) {
         await checkGuidelines(tester, 'welcome page $page');
         if (page < 6) {
@@ -60,15 +69,16 @@ void main() {
           await frames(tester);
         }
       }
-      await tester.tap(find.text('TRY CHAT'));
-      expect(chosen, WelcomeAction.chat);
+      expect(find.text('SET UP'), findsOneWidget);
+      await tester.tap(find.text('DONE'));
+      expect(done, isTrue);
       handle.dispose();
     });
   }
 
-  testWidgets('back goes back, skip goes home, swiping turns pages', (tester) async {
-    WelcomeAction? chosen;
-    await show(tester, WelcomeScreen(onDone: (a) => chosen = a));
+  testWidgets('back goes back, even from the last page; skip finishes', (tester) async {
+    var done = false;
+    await show(tester, WelcomeScreen(onDone: () => done = true));
     await tester.tap(find.text('SHOW ME'));
     await frames(tester);
     expect(find.text('HOW IT WORKS'), findsOneWidget);
@@ -78,12 +88,84 @@ void main() {
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await frames(tester);
     expect(find.text('HOW IT WORKS'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.text('NEXT'));
+      await frames(tester);
+    }
+    expect(find.text('SET UP'), findsOneWidget);
+    expect(find.text('SKIP'), findsNothing);
+    await tester.tap(find.text('BACK'));
+    await frames(tester);
+    expect(find.text('YOUR DATA'), findsOneWidget);
     await tester.tap(find.text('SKIP'));
-    expect(chosen, WelcomeAction.home);
+    expect(done, isTrue);
+  });
+
+  group('setup checklist', () {
+    Future<void> toSetup(
+      WidgetTester tester, {
+      DongleState dongle = const DongleState(),
+      Set<AiService> keys = const {},
+    }) async {
+      await show(
+        tester,
+        WelcomeScreen(onDone: () {}),
+        dongle: dongle,
+        keys: keys,
+      );
+      await tester.tap(find.text('SHOW ME'));
+      await frames(tester);
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.text('NEXT'));
+        await frames(tester);
+      }
+      expect(find.text('SET UP'), findsOneWidget);
+    }
+
+    const connected = DongleState(connection: DongleConnection.connected, paired: true);
+
+    testWidgets('on a first launch it\'s looking for the dongle; the agent waits', (tester) async {
+      await toSetup(tester);
+      expect(find.textContaining('Looking for your dongle'), findsOneWidget);
+      expect(find.text('Pair a dongle first.'), findsOneWidget);
+      expect(find.textContaining('Add your Claude or OpenRouter key'), findsOneWidget);
+    });
+
+    testWidgets('with Bluetooth off it says so', (tester) async {
+      await toSetup(tester, dongle: const DongleState(connection: DongleConnection.bluetoothOff));
+      expect(find.textContaining('Bluetooth is off'), findsOneWidget);
+    });
+
+    testWidgets('a dongle found but not paired asks to pair', (tester) async {
+      await toSetup(tester, dongle: const DongleState(connection: DongleConnection.connected));
+      expect(find.textContaining('Tap to pair it'), findsOneWidget);
+    });
+
+    testWidgets('paired, agent running and a key saved are all ticked', (tester) async {
+      await toSetup(
+        tester,
+        dongle: connected.copyWith(status: DeviceStatus(1, true, 1, 0)),
+        keys: {AiService.claude},
+      );
+      expect(find.textContaining('Paired with'), findsOneWidget);
+      expect(find.text('The agent is running on your computer.'), findsOneWidget);
+      expect(find.textContaining('Your key is saved'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(3));
+    });
+
+    testWidgets('a step opens over the welcome, and back returns to the checklist', (tester) async {
+      await toSetup(tester);
+      await tester.tap(find.text('SET UP AI'));
+      await frames(tester);
+      expect(find.text('AI SETTINGS'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await frames(tester);
+      expect(find.text('SET UP'), findsOneWidget);
+    });
   });
 
   testWidgets('with Reduce Motion the pages are still and complete', (tester) async {
-    await show(tester, WelcomeScreen(onDone: (_) {}), reduceMotion: true);
+    await show(tester, WelcomeScreen(onDone: () {}), reduceMotion: true);
     await tester.tap(find.text('SHOW ME'));
     await tester.pump();
     expect(find.text('HOW IT WORKS'), findsOneWidget);
@@ -131,4 +213,12 @@ void main() {
       handle.dispose();
     });
   });
+}
+
+class _Dongle extends DongleController {
+  final DongleState initial;
+  _Dongle(this.initial);
+
+  @override
+  DongleState build() => initial;
 }

@@ -3,9 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// What the user chose at the end of the welcome.
-enum WelcomeAction { pair, agent, chat, home }
-
 /// Whether the welcome has been seen. Everyone sees it once, existing users
 /// included; Settings can replay it.
 class WelcomeController extends AsyncNotifier<bool> {

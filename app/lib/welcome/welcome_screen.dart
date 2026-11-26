@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../ai/ai_settings.dart';
+import '../ai/ai_settings_screen.dart';
+import '../home/app_screen.dart';
+import '../home/apps.dart';
+import '../state/dongle_controller.dart';
+import '../store/extension_store.dart';
+import '../widgets/pairing_flow.dart';
 
 import '../home/pixel_icons.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
-import 'welcome.dart';
 import 'welcome_art.dart';
 
 /// The welcome: what ClipBridge is, what it does, what the agent is for,
-/// where your data lives and goes, then where to start. Calls [onDone] with
-/// the choice (or [WelcomeAction.home] when skipped).
+/// where your data lives and goes, then a setup checklist. Each step opens
+/// over the welcome and comes back to it; [onDone] runs when the user is
+/// finished (or skips).
 class WelcomeScreen extends StatefulWidget {
-  final void Function(WelcomeAction action) onDone;
+  final VoidCallback onDone;
   const WelcomeScreen({super.key, required this.onDone});
 
   @override
@@ -61,7 +70,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ),
                     if (!last)
                       TextButton(
-                        onPressed: () => widget.onDone(WelcomeAction.home),
+                        onPressed: widget.onDone,
                         style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
                         child: const Text('SKIP'),
                       ),
@@ -78,33 +87,38 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     const _AppsPage(),
                     const _AgentPage(),
                     const _DataPage(),
-                    _StartPage(onDone: widget.onDone),
+                    const _StartPage(),
                   ],
                 ),
               ),
-              if (!last)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                  child: Row(
-                    children: [
-                      if (_page > 0)
-                        OutlinedButton(
-                          onPressed: () => _go(_page - 1),
-                          style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
-                          child: const Text('BACK'),
-                        ),
-                      const Spacer(),
-                      FilledButton(
-                        onPressed: () => _go(_page + 1),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(120, 48),
-                          foregroundColor: scheme.onPrimary,
-                        ),
-                        child: Text(_page == 0 ? 'SHOW ME' : 'NEXT'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Row(
+                  children: [
+                    if (_page > 0)
+                      OutlinedButton(
+                        onPressed: () => _go(_page - 1),
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
+                        child: const Text('BACK'),
                       ),
-                    ],
-                  ),
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: last ? widget.onDone : () => _go(_page + 1),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(120, 48),
+                        foregroundColor: scheme.onPrimary,
+                      ),
+                      child: Text(
+                        last
+                            ? 'DONE'
+                            : _page == 0
+                            ? 'SHOW ME'
+                            : 'NEXT',
+                      ),
+                    ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),
@@ -398,100 +412,193 @@ class _DataPage extends StatelessWidget {
   }
 }
 
-class _StartPage extends StatelessWidget {
-  final void Function(WelcomeAction) onDone;
-  const _StartPage({required this.onDone});
+/// The setup checklist: pair, the agent, AI. Each step shows where it
+/// stands, live, and opens over the welcome; going back returns here.
+class _StartPage extends ConsumerWidget {
+  const _StartPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final dongle = ref.watch(dongleProvider);
+    final agentRunning = ref.read(dongleProvider.notifier).agentRunning;
+    final hasKey = ref.watch(savedKeysProvider).value?.isNotEmpty ?? false;
+
+    // Pairing: from "nothing found yet" on a first launch to paired.
+    final _StepState pair = switch (dongle) {
+      DongleState(connection: DongleConnection.bluetoothOff) => const _StepState(
+        'Bluetooth is off. Turn it on in Control Center to find your dongle.',
+        _Status.blocked,
+      ),
+      DongleState(canSend: true) => _StepState('Paired with ${dongle.name}.', _Status.done),
+      DongleState(connection: DongleConnection.connected) => _StepState(
+        'Found ${dongle.name}. Tap to pair it: it types a code on your computer to check.',
+        _Status.todo,
+      ),
+      DongleState(connection: DongleConnection.connecting) => const _StepState(
+        'Connecting to your dongle…',
+        _Status.working,
+      ),
+      DongleState(known: final known) when known.isNotEmpty => _StepState(
+        'Paired with ${dongle.name}, but it isn\'t in range. Plug it into your computer.',
+        _Status.done,
+      ),
+      _ => const _StepState(
+        'Looking for your dongle… Plug it into your computer and it shows up here. '
+        'Tap for help finding it.',
+        _Status.working,
+      ),
+    };
+    final agent = switch (agentRunning) {
+      true => const _StepState('The agent is running on your computer.', _Status.done),
+      false => const _StepState(
+        'Optional. Puts what you send straight onto the computer\'s clipboard. Opens '
+        'Computer Setup.',
+        _Status.todo,
+      ),
+      null => const _StepState('Pair a dongle first.', _Status.blocked),
+    };
+    final ai = hasKey
+        ? const _StepState('Your key is saved. Tap to open Chat.', _Status.done)
+        : const _StepState(
+            'Optional. Add your Claude or OpenRouter key to build tools by describing them.',
+            _Status.todo,
+          );
+
+    Future<void> openPair() async {
+      if (dongle.connection == DongleConnection.connected && !dongle.paired) {
+        await runPairingFlow(context, ref);
+      } else {
+        await openApp(context, AppIds.dongles);
+      }
+    }
+
+    Future<void> openAgent() async {
+      final installed = await ref.read(installedExtensionsProvider.future);
+      if (!context.mounted) return;
+      await openApp(
+        context,
+        installed.any((e) => e.id == 'computer-setup') ? 'computer-setup' : AppIds.store,
+      );
+    }
+
+    Future<void> openAi() async {
+      if (hasKey) return openApp(context, AppIds.chat);
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const AiSettingsScreen()));
+    }
+
+    return _Page(
+      heading: 'SET UP',
+      lead:
+          'Do these now or later; each opens here and comes back. Tap DONE for your home '
+          'screen. You can see this tour again from Settings.',
+      children: [
+        StaggerIn(
+          children: [
+            _Step(
+              number: 1,
+              title: 'PAIR YOUR DONGLE',
+              state: pair,
+              icon: PixelIcon('dongle', size: 26, color: scheme.secondary),
+              onTap: pair.status == _Status.blocked ? null : openPair,
+            ),
+            _Step(
+              number: 2,
+              title: 'SET UP THE AGENT',
+              state: agent,
+              icon: Icon(Icons.download_outlined, color: scheme.secondary),
+              onTap: agent.status == _Status.blocked ? null : openAgent,
+            ),
+            _Step(
+              number: 3,
+              title: 'SET UP AI',
+              state: ai,
+              icon: PixelIcon('chat', size: 26, color: scheme.primary),
+              onTap: openAi,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+enum _Status { todo, working, done, blocked }
+
+class _StepState {
+  final String text;
+  final _Status status;
+  const _StepState(this.text, this.status);
+}
+
+/// One checklist step: a number (or a tick when done), its title and where
+/// it stands.
+class _Step extends StatelessWidget {
+  final int number;
+  final String title;
+  final _StepState state;
+  final Widget icon;
+  final VoidCallback? onTap;
+
+  const _Step({
+    required this.number,
+    required this.title,
+    required this.state,
+    required this.icon,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget option(
-      WelcomeAction a,
-      Widget icon,
-      String title,
-      String text, {
-      bool primary = false,
-    }) => Padding(
+    final done = state.status == _Status.done;
+    final badge = switch (state.status) {
+      _Status.done => Icon(Icons.check_circle, color: scheme.primary, size: 22),
+      _Status.working => const SizedBox.square(
+        dimension: 18,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+      _ => Text('$number', style: CbType.heading(context, 15, scheme.onSurfaceVariant)),
+    };
+    return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: primary ? scheme.primaryContainer : CbColors.card(scheme),
+        color: CbColors.card(scheme),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: primary ? scheme.primary : scheme.outlineVariant),
+          side: BorderSide(color: done ? scheme.primary : scheme.outlineVariant),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => onDone(a),
+          onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Row(
               children: [
+                SizedBox(width: 26, child: Center(child: badge)),
+                const SizedBox(width: 10),
                 SizedBox(width: 30, child: icon),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        style: CbType.heading(
-                          context,
-                          14,
-                          primary ? scheme.onPrimaryContainer : scheme.onSurface,
-                        ),
-                      ),
+                      Text(title, style: CbType.heading(context, 14, scheme.onSurface)),
                       const SizedBox(height: 3),
                       Text(
-                        text,
-                        style: CbType.mono(
-                          12,
-                          primary ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
-                        ),
+                        state.text,
+                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.35),
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                if (onTap != null) Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
               ],
             ),
           ),
         ),
       ),
-    );
-    return _Page(
-      heading: 'WHERE TO START',
-      lead: 'You can see this again any time from Settings.',
-      children: [
-        StaggerIn(
-          children: [
-            option(
-              WelcomeAction.pair,
-              PixelIcon('dongle', size: 26, color: scheme.onPrimaryContainer),
-              'PAIR A DONGLE',
-              'Plug it into your computer, then pair once.',
-              primary: true,
-            ),
-            option(
-              WelcomeAction.agent,
-              Icon(Icons.download_outlined, color: scheme.secondary),
-              'SET UP THE AGENT',
-              'Open Computer Setup (after pairing).',
-            ),
-            option(
-              WelcomeAction.chat,
-              PixelIcon('chat', size: 26, color: scheme.primary),
-              'TRY CHAT',
-              'Build a tool by describing it.',
-            ),
-            option(
-              WelcomeAction.home,
-              Icon(Icons.home_outlined, color: scheme.onSurfaceVariant),
-              'JUST GO HOME',
-              'Look around first.',
-            ),
-          ],
-        ),
-      ],
     );
   }
 }

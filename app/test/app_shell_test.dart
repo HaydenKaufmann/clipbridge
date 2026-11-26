@@ -209,9 +209,9 @@ void main() {
     }
     await tester.tap(find.text('NEXT'));
     await _settle(tester);
-    expect(find.text('WHERE TO START'), findsOneWidget);
-    await tester.tap(find.text('JUST GO HOME'));
-    await tester.pumpAndSettle();
+    expect(find.text('SET UP'), findsOneWidget);
+    await tester.tap(find.text('DONE'));
+    await _settle(tester);
     expect(find.text('WELCOME TO CLIPBRIDGE'), findsNothing);
     expect((await SharedPreferences.getInstance()).getBool(WelcomeController.seenKey), isTrue);
 

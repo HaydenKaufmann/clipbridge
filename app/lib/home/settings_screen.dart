@@ -11,7 +11,6 @@ import '../widgets/cb_widgets.dart';
 import '../welcome/welcome.dart';
 import '../welcome/welcome_screen.dart';
 import '../widgets/walkthrough.dart';
-import '../screens/app_root.dart' show runWelcomeAction;
 import '../workspace/edit/layouts_screen.dart';
 import '../workspace/edit/theme_picker.dart';
 import 'app_screen.dart';
@@ -152,15 +151,14 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// Shows the welcome again, and its one-off hints; then does what was chosen.
+/// Shows the welcome again, and its one-off hints.
 Future<void> replayWelcome(BuildContext context, WidgetRef ref) async {
   await ref.read(hintsSeenProvider.notifier).reset();
   if (!context.mounted) return;
-  final action = await Navigator.of(context).push<WelcomeAction>(
+  await Navigator.of(context).push<void>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (ctx) => WelcomeScreen(onDone: (a) => Navigator.pop(ctx, a)),
+      builder: (ctx) => WelcomeScreen(onDone: () => Navigator.pop(ctx)),
     ),
   );
-  if (action != null && context.mounted) await runWelcomeAction(context, ref, action);
 }
