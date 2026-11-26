@@ -134,7 +134,7 @@ class ScriptRun {
         case {'done': final String value}:
           _finish(jsonDecode(value));
         case {'error': final String error}:
-          _fail(error);
+          _fail(error, workerEnding: true);
       }
     });
     try {
@@ -154,20 +154,25 @@ class ScriptRun {
   void _finish(Object? value) {
     if (finished) return;
     _result.complete(value);
-    _close();
+    _close(workerEnding: true);
   }
 
-  void _fail(String message) {
+  /// [workerEnding]: the worker reported the failure itself and is shutting
+  /// its engine down, so it's left to exit.
+  void _fail(String message, {bool workerEnding = false}) {
     if (finished) return;
     _result.completeError(ScriptFailure(message));
-    _close();
+    _close(workerEnding: workerEnding);
   }
 
-  void _close() {
+  void _close({bool workerEnding = false}) {
     _busy?.cancel();
     _fromWorker.close();
-    // A stuck engine keeps its thread until the app quits, but nothing waits on it.
-    _isolate?.kill(priority: Isolate.immediate);
+    // Killing an isolate while it's inside the engine can crash the whole
+    // process, so a worker that has finished disposes of its engine and
+    // exits by itself. Only a stopped or stuck one is killed; a stuck engine
+    // keeps its thread until the app quits, but nothing waits on it.
+    if (!workerEnding) _isolate?.kill(priority: Isolate.immediate);
   }
 }
 
@@ -253,15 +258,25 @@ const _prelude = r'''
 void _worker(SendPort out) {
   final inbox = ReceivePort();
   final rt = getJavascriptRuntime(xhr: false);
+  var ending = false;
+
+  /// Disposes of the engine and ends the isolate, once nothing of it is on
+  /// the stack (never from inside one of its callbacks).
+  void end() {
+    inbox.close();
+    rt.dispose();
+    Isolate.exit();
+  }
 
   void drain() {
     // QuickJS runs promise jobs here; JavaScriptCore already has.
-    for (var i = 0; i < 100000 && rt.executePendingJob() > 0; i++) {}
+    for (var i = 0; i < 100000 && !ending && rt.executePendingJob() > 0; i++) {}
+    if (ending) end();
   }
 
   void fail(String message) {
     out.send({'error': message});
-    inbox.close();
+    ending = true;
   }
 
   rt.onMessage('cb', (Object? message) {
@@ -270,7 +285,7 @@ void _worker(SendPort out) {
         out.send({'call': id, 'op': op, 'args': args});
       case {'done': final String value}:
         out.send({'done': value});
-        inbox.close();
+        ending = true;
       case {'error': final String error}:
         fail(error);
       case {'log': final String line}:
@@ -280,7 +295,10 @@ void _worker(SendPort out) {
   });
 
   final prelude = rt.evaluate(_prelude);
-  if (prelude.isError) return fail('The script engine couldn\'t start: ${prelude.stringResult}');
+  if (prelude.isError) {
+    fail('The script engine couldn\'t start: ${prelude.stringResult}');
+    return end();
+  }
 
   inbox.listen((message) {
     switch (message) {
@@ -290,12 +308,18 @@ void _worker(SendPort out) {
         'args': final String args,
       }:
         final loaded = rt.evaluate(source);
-        if (loaded.isError) return fail('The script has an error: ${loaded.stringResult}');
+        if (loaded.isError) {
+          fail('The script has an error: ${loaded.stringResult}');
+          return end();
+        }
         // [function] was checked to be a plain identifier.
         final started = rt.evaluate(
           '__cbHost.start((typeof $function === "function") ? $function : undefined, $args)',
         );
-        if (started.isError) return fail('The script has an error: ${started.stringResult}');
+        if (started.isError) {
+          fail('The script has an error: ${started.stringResult}');
+          return end();
+        }
         drain();
       case {'settle': final int id, 'ok': final bool ok, 'value': final String value}:
         rt.evaluate('__cbHost.settle($id, $ok, $value)');

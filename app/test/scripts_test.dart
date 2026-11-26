@@ -433,8 +433,9 @@ class _Dongle extends DongleController {
   _Dongle({this.ready = true});
 
   @override
-  DongleState build() =>
-      ready ? const DongleState(connection: DongleConnection.connected, paired: true) : const DongleState();
+  DongleState build() => ready
+      ? const DongleState(connection: DongleConnection.connected, paired: true)
+      : const DongleState();
 
   @override
   Future<void> sendInput(Uint8List ops) async => sent.add(ops);
