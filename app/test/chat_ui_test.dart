@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clipbridge/ai/chat_repository.dart';
+import 'package:clipbridge/ai/chat_messages.dart';
 import 'package:clipbridge/ai/chat_screen.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
