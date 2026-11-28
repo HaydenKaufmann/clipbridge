@@ -105,7 +105,11 @@ void main() {
       final ids = [for (final e in catalogue.extensions) e.id];
       expect(ids.toSet().length, ids.length);
       final builtIn = {for (final a in builtInApps) a.id};
-      expect(ids.where(builtIn.contains), isEmpty, reason: 'no clash with built-in apps');
+      expect(
+        ids.where((id) => builtIn.contains(id) && !builtInExtensionIds.contains(id)),
+        isEmpty,
+        reason: 'no clash with built-in apps, except extensions that became one',
+      );
     });
 
     for (final e in catalogue.extensions) {

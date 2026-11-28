@@ -140,7 +140,8 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     final cat = state.catalogue;
     final shown = [
       for (final e in cat.extensions)
-        if ((_category == null || e.category == _category) &&
+        if (!builtInExtensionIds.contains(e.id) &&
+            (_category == null || e.category == _category) &&
             (_query.isEmpty ||
                 '${e.name} ${e.summary} ${e.author} ${e.category.label}'.toLowerCase().contains(
                   _query,

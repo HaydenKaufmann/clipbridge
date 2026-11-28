@@ -322,22 +322,32 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
-      await tester.tap(button('Library & Macros'));
+      expect(find.text('Library & Macros'), findsNothing, reason: 'built in now');
+      await tester.tap(button('DuckyScript Runner'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('not now'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('library'), isFalse);
+      expect(saved(tester).home.hasIcon('ducky'), isFalse);
 
       await tester.enterText(find.byType(TextField), 'ducky');
       await tester.pumpAndSettle();
       expect(find.text('DuckyScript Runner'), findsOneWidget);
-      expect(find.text('Library & Macros'), findsNothing);
+      expect(find.text('Computer Setup'), findsNothing);
 
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Productivity'));
+      // The category chips scroll sideways; Utilities is off to the right.
+      final chips = find.byWidgetPredicate(
+        (w) => w is ListView && w.scrollDirection == Axis.horizontal,
+      );
+      final row = tester.state<ScrollableState>(
+        find.descendant(of: chips, matching: find.byType(Scrollable)),
+      );
+      row.position.jumpTo(row.position.maxScrollExtent);
       await tester.pumpAndSettle();
-      expect(find.text('Library & Macros'), findsOneWidget);
+      await tester.tap(find.text('Utilities'));
+      await tester.pumpAndSettle();
+      expect(find.text('Computer Setup'), findsOneWidget);
       expect(find.text('DuckyScript Runner'), findsNothing);
     });
 

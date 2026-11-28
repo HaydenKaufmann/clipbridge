@@ -17,7 +17,7 @@ enum AppKind {
   /// Comes with the app and can't be removed: Dongles, Settings, Store.
   system,
 
-  /// Comes with the app: Remote, Clipboard.
+  /// Comes with the app: Remote, Clipboard, Library.
   builtIn,
 
   /// Installed from the store.
@@ -123,6 +123,10 @@ abstract final class AppIds {
   static const settings = 'settings';
   static const store = 'store';
   static const chat = 'chat';
+
+  /// Built in since it was the store's Library & Macros extension, under
+  /// the same id so its icon, widget and any saved page carry over.
+  static const library = 'library';
 }
 
 /// Every app the active layout can show: system and built-in apps,
@@ -186,6 +190,37 @@ AppSpec extensionApp(ExtensionManifest m) => AppSpec(
 );
 
 PageSpec _page(Map<String, Object?> json) => PageSpec.fromJson(json);
+
+final _libraryPage = _page({
+  'id': AppIds.library,
+  'title': 'LIBRARY',
+  'icon': 'library',
+  'background': 'grid',
+  'actions': [
+    {'id': 'lib-new', 'module': 'library_new'},
+    {
+      'id': 'lib-help',
+      'module': 'help',
+      'settings': {'topic': 'library'},
+    },
+  ],
+  'sections': [
+    {
+      'id': 'lib-top',
+      'type': 'grid',
+      'blocks': [
+        {'id': 'lib-search', 'module': 'library_search'},
+        {'id': 'lib-chips', 'module': 'library_chips'},
+      ],
+    },
+    {
+      'id': 'lib-items',
+      'type': 'fill',
+      'flex': 1,
+      'block': {'id': 'lib-list', 'module': 'library_list'},
+    },
+  ],
+});
 
 final builtInApps = <AppSpec>[
   AppSpec(
@@ -325,6 +360,28 @@ final builtInApps = <AppSpec>[
         description: 'Your latest clips; tap one to send it again.',
         sizes: const [TileSize.small, TileSize.medium, TileSize.large],
         build: (_, t) => RecentClipsTile(size: t.size),
+      ),
+    ],
+  ),
+  AppSpec(
+    id: AppIds.library,
+    name: 'Library',
+    icon: 'bookmark',
+    kind: AppKind.builtIn,
+    page: _libraryPage,
+    widgets: [
+      AppWidgetSpec(
+        id: 'items',
+        name: 'Library',
+        description: 'Your saved snippets, shortcuts and macros; tap to send.',
+        sizes: const [TileSize.medium, TileSize.large],
+        build: (_, t) => BlocksTile(
+          blocks: [
+            BlockSpec.fromJson(const {'id': 'w-lib', 'module': 'library_list'}),
+          ],
+          page: t.page ?? _libraryPage,
+          size: t.size,
+        ),
       ),
     ],
   ),

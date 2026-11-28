@@ -310,9 +310,9 @@ class _AppsPage extends StatelessWidget {
               text: 'A trackpad, mouse buttons and a live keyboard, also as home screen widgets.',
             ),
             _Row(
-              icon: icon('history'),
-              title: 'History and Library',
-              text: 'Everything you send, plus saved text, shortcuts and multi-step macros.',
+              icon: icon('bookmark'),
+              title: 'Library',
+              text: 'Saved text, shortcuts and multi-step macros, one tap from your computer.',
             ),
             _Row(
               icon: icon('store', scheme.tertiary),

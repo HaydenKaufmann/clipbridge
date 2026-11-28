@@ -1,6 +1,6 @@
 # Extensions and the Store
 
-The app ships with Remote and Clipboard (which holds the history). Everything else
+The app ships with Remote, Clipboard (which holds the history) and Library. Everything else
 comes from the **Store** as an *extension*: an app with its own page and,
 optionally, home screen widgets.
 

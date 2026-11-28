@@ -42,6 +42,10 @@
             "app": "clipboard"
           },
           {
+            "id": "t-library",
+            "app": "library"
+          },
+          {
             "id": "t-store",
             "app": "store"
           },
@@ -61,6 +65,7 @@
   "seenApps": [
     "keys_mouse",
     "clipboard",
+    "library",
     "dongles",
     "store",
     "settings"

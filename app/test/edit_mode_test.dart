@@ -105,7 +105,7 @@ Finder sheetScrollable() =>
 void main() {
   testWidgets('an icon\'s menu edits that app\'s page; DONE leaves edit mode', (tester) async {
     final c = await pump(tester);
-    await enterEditMode(tester, 'LIBRARY');
+    await enterEditMode(tester, 'Library');
     expect(c.read(editModeProvider), isTrue);
     expect(find.bySemanticsLabel('Editing library'), findsOneWidget);
     expect(find.bySemanticsLabel('Edit Library'), findsOneWidget);
@@ -197,7 +197,7 @@ void main() {
 
   testWidgets('renames your own app, duplicates it, and deletes it', (tester) async {
     await pump(tester);
-    await enterEditMode(tester, 'LIBRARY');
+    await enterEditMode(tester, 'REMOTE');
 
     await tester.tap(find.byTooltip('App settings'));
     await tester.pumpAndSettle();
@@ -209,7 +209,7 @@ void main() {
     // Closing the sheet (here by tapping above it) saves what was typed.
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
-    expect(savedTitles(), ['REMOTE', 'SNIPPETS', 'CLIPBOARD']);
+    expect(savedTitles(), ['SNIPPETS', 'LIBRARY', 'CLIPBOARD']);
     expect(find.text('SNIPPETS'), findsWidgets, reason: 'the header follows');
 
     await tester.tap(find.byTooltip('App settings'));
@@ -221,8 +221,8 @@ void main() {
     );
     await tester.tap(find.text('Duplicate as a new app'));
     await tester.pumpAndSettle();
-    expect(savedTitles(), ['REMOTE', 'SNIPPETS', 'SNIPPETS 2', 'CLIPBOARD']);
-    final copy = saved.pages[2].id;
+    expect(savedTitles(), ['SNIPPETS', 'SNIPPETS 2', 'LIBRARY', 'CLIPBOARD']);
+    final copy = saved.pages[1].id;
     expect(saved.home.hasIcon(copy), isTrue);
 
     await tester.tap(find.byTooltip('App settings'));
@@ -234,8 +234,8 @@ void main() {
     );
     await tester.tap(find.text('Delete this app'));
     await tester.pumpAndSettle();
-    expect(savedTitles(), ['REMOTE', 'SNIPPETS 2', 'CLIPBOARD']);
-    expect(saved.home.tiles.map((t) => t.app), isNot(contains('library')));
+    expect(savedTitles(), ['SNIPPETS 2', 'LIBRARY', 'CLIPBOARD']);
+    expect(saved.home.tiles.map((t) => t.app), isNot(contains('remote')));
     expect(find.text('SNIPPETS 2'), findsOneWidget, reason: 'back home, with the copy\'s icon');
   });
 

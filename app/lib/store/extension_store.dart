@@ -13,6 +13,11 @@ import '../workspace/model.dart';
 import 'catalogue_signing.dart';
 import 'extension_manifest.dart';
 
+/// Extensions that are now built into the app under the same id. The store
+/// doesn't offer them, and an old install of one is dropped: the built-in
+/// app takes over its icon, widget and saved page.
+const builtInExtensionIds = {'library'};
+
 /// The store's list of extensions.
 class Catalogue {
   final List<ExtensionManifest> extensions;
@@ -237,7 +242,8 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
     final out = <ExtensionManifest>[];
     for (final e in jsonDecode(raw) as List) {
       try {
-        out.add(ExtensionManifest.fromJson((e as Map).cast()));
+        final m = ExtensionManifest.fromJson((e as Map).cast());
+        if (!builtInExtensionIds.contains(m.id)) out.add(m);
       } on Object catch (err) {
         debugPrint('Dropped an unreadable installed extension: $err');
       }

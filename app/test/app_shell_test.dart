@@ -120,7 +120,7 @@ void main() {
   testWidgets('opens on the home screen: the dongle bar, then app icons', (tester) async {
     await _pump(tester);
     expect(find.text('NO DONGLE'), findsOneWidget);
-    for (final name in ['REMOTE', 'LIBRARY', 'Clipboard', 'Store', 'Settings', 'Dongles']) {
+    for (final name in ['REMOTE', 'Library', 'Clipboard', 'Store', 'Settings', 'Dongles']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
     expect(find.bySemanticsLabel('Page 1 of 1'), findsOneWidget);
@@ -268,7 +268,7 @@ void main() {
     expect(find.text('Connect to a paired dongle to use the trackpad.'), findsOneWidget);
     await _goHome(tester);
 
-    await _openApp(tester, 'LIBRARY');
+    await _openApp(tester, 'Library');
     expect(find.textContaining('Save text, shortcuts and macros'), findsOneWidget);
     await _goHome(tester);
 
