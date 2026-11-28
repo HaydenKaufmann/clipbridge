@@ -14,7 +14,6 @@ import '../widgets/cb_widgets.dart';
 import '../workspace/edit/page_editor.dart';
 import '../workspace/layout_edits.dart';
 import '../workspace/layout_repository.dart';
-import '../workspace/model.dart';
 import '../workspace/modules/block_feedback.dart';
 import '../workspace/modules/key_bar.dart';
 import '../workspace/modules/live_keyboard.dart';
@@ -27,6 +26,7 @@ import 'home_edits.dart';
 import 'home_header.dart';
 import 'home_grid.dart';
 import 'home_model.dart';
+import 'system_page.dart';
 import 'tile_menu.dart';
 
 /// Whether the home screen is in wiggle mode: tiles can be dragged,
@@ -352,31 +352,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     unawaited(openApp(context, app.id, from: from));
   }
 
-  /// The fixed page before the first one: the system apps, always there, in
-  /// the home screen's own grid. Tap to open; nothing to hold, drag or edit.
-  Widget _systemPage(TileGeometry geo, AppCatalog apps, Layout layout) => TileGrid(
-    key: const ValueKey('system-page'),
-    tiles: [
-      for (final id in systemPageApps)
-        if (apps[id] != null) HomeTile(id: 'system-$id', app: id),
-    ],
-    geo: geo,
-    apps: apps,
-    layout: layout,
-    editing: false,
-    wiggle: _wiggle,
-    hiddenId: null,
-    onOpen: (app, from) {
-      unawaited(HapticFeedback.selectionClick());
-      unawaited(openApp(context, app.id, from: from));
-    },
-    onPressStart: (_, _, _) {},
-    onPressMove: (_, _, _) {},
-    onPressEnd: (_) {},
-    onMenu: (_) {},
-    onRemove: (_) {},
-  );
-
   // Build -----------------------------------------------------------------
 
   @override
@@ -514,7 +489,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                             if (i > 0) _page = i - 1;
                                           }),
                                           itemBuilder: (context, i) => i == 0
-                                              ? _systemPage(geo, apps, stored.layout)
+                                              ? SystemPage(
+                                                  key: const ValueKey('system-page'),
+                                                  geo: geo,
+                                                  apps: apps,
+                                                )
                                               : TileGrid(
                                                   key: ValueKey(home.pages[i - 1].id),
                                                   tiles: home.pages[i - 1].tiles,

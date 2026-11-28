@@ -122,7 +122,7 @@ class AppSpec {
 
 /// The apps on the fixed page before the first home page, in order: always
 /// there, and only there.
-const systemPageApps = [AppIds.store, AppIds.settings, AppIds.dongles, ...defaultExtensionIds];
+const systemPageApps = [AppIds.store, ...defaultExtensionIds, AppIds.dongles, AppIds.settings];
 
 abstract final class AppIds {
   static const keysMouse = 'keys_mouse';
