@@ -247,6 +247,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             _save(stored.id, (h) => h.resizeTile(tile.id, size, widget: widget)),
         onRemove: app.removable ? () => _remove(tile, stored) : null,
         onDeleteApp: switch (app.kind) {
+          // Computer Setup comes with the app: it can leave Home, not the phone.
+          AppKind.extension when defaultExtensionIds.contains(app.id) => null,
           AppKind.extension => () => _uninstall(app),
           AppKind.custom => () => _deleteCustom(app, stored),
           _ => null,

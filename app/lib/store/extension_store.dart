@@ -296,8 +296,9 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
 }
 
 /// Store extensions every phone gets: installed once, on a new install or
-/// the first launch of a version that adds one. Uninstalling one is
-/// remembered; it isn't put back.
+/// the first launch of a version that adds one. They come with the app, so
+/// they can't be uninstalled (only taken off Home) and the Store doesn't
+/// list them; their updates still show there.
 const defaultExtensionIds = ['computer-setup'];
 
 /// Installs [defaultExtensionIds] not offered yet, from the verified

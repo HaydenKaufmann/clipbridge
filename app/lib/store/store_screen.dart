@@ -140,7 +140,9 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     final cat = state.catalogue;
     final shown = [
       for (final e in cat.extensions)
+        // Built-in, or installed with the app: not offered (updates still show).
         if (!builtInExtensionIds.contains(e.id) &&
+            !defaultExtensionIds.contains(e.id) &&
             (_category == null || e.category == _category) &&
             (_query.isEmpty ||
                 '${e.name} ${e.summary} ${e.author} ${e.category.label}'.toLowerCase().contains(

@@ -10,12 +10,10 @@ import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
 import '../welcome/welcome.dart';
 import '../welcome/welcome_screen.dart';
-import '../widgets/walkthrough.dart';
 import '../workspace/edit/layouts_screen.dart';
 import '../workspace/edit/theme_picker.dart';
 import 'app_screen.dart';
 import 'apps.dart';
-import 'home_screen.dart';
 
 /// The Settings app: the home screen and its theme, layouts, extensions,
 /// history, and the licences.
@@ -73,15 +71,6 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   label('Home screen'),
                   item(
-                    Icons.dashboard_customize_outlined,
-                    'Edit Home Screen',
-                    'move, resize, add and remove apps',
-                    () {
-                      ref.read(homeEditingProvider.notifier).set(true);
-                      unawaited(Navigator.of(context).maybePop());
-                    },
-                  ),
-                  item(
                     Icons.palette_outlined,
                     'Theme',
                     'colours, light or dark, heading font',
@@ -108,10 +97,6 @@ class SettingsScreen extends ConsumerWidget {
                     () => replayWelcome(context, ref),
                   ),
                   label('Clipboard'),
-                  item(Icons.school_outlined, 'Replay the walkthrough', null, () {
-                    ref.read(walkthroughProvider.notifier).start();
-                    unawaited(openApp(context, AppIds.clipboard));
-                  }),
                   item(
                     Icons.delete_sweep_outlined,
                     'Clear history',
