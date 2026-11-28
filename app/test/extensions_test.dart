@@ -325,6 +325,7 @@ void main() {
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
       expect(find.text('Library & Macros'), findsNothing, reason: 'built in now');
+      expect(find.text('Computer Setup'), findsNothing, reason: 'it comes with the app');
       await tester.tap(button('DuckyScript Runner'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('not now'));
@@ -334,7 +335,6 @@ void main() {
       await tester.enterText(find.byType(TextField), 'ducky');
       await tester.pumpAndSettle();
       expect(find.text('DuckyScript Runner'), findsOneWidget);
-      expect(find.text('Computer Setup'), findsNothing);
 
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
@@ -349,8 +349,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Utilities'));
       await tester.pumpAndSettle();
-      expect(find.text('Computer Setup'), findsOneWidget);
-      expect(find.text('DuckyScript Runner'), findsNothing);
+      expect(find.text('DuckyScript Runner'), findsNothing, reason: 'a developer tool');
     });
 
     testWidgets('a tile\'s menu turns an icon into a widget, and back', (tester) async {
