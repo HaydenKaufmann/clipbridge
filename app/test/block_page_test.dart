@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:clipbridge/ai/chat_widget.dart';
 import 'package:clipbridge/ble/clipbridge_device.dart';
 import 'package:clipbridge/history/clip_entry.dart';
 import 'package:clipbridge/home/app_screen.dart';
@@ -316,6 +317,52 @@ void main() {
         expect(pad.bottom, lessThanOrEqualTo(keys.top), reason: 'the trackpad sits above the keys');
       },
     );
+
+    Layout onePage(List<HomeTile> tiles) => standardLayout().copyWith(
+      home: HomeSpec(
+        pages: [HomePage(id: 'p', tiles: tiles)],
+      ),
+    );
+
+    testWidgets('typing from a trackpad low on the page slides it up into view', (tester) async {
+      final layout = onePage(const [
+        HomeTile(id: 'c', app: 'clipboard', widget: 'actions', size: TileSize.medium),
+        HomeTile(id: 't', app: 'keys_mouse', widget: 'trackpad', size: TileSize.large),
+      ]);
+      await pump(tester, const HomeScreen(), layout: layout, connected: true);
+      final home = tester.getRect(find.byType(Trackpad));
+      await tester.tap(find.bySemanticsLabel('Keyboard: type live on your computer'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      final pad = tester.getRect(find.byType(Trackpad).last);
+      final keys = tester.getRect(find.byType(KeyBar));
+      expect(pad.bottom, lessThanOrEqualTo(keys.top), reason: 'above the keys');
+      expect(pad.top, lessThan(home.top), reason: 'it moved up rather than being squashed');
+      expect(pad.height, greaterThan(150), reason: 'still a usable trackpad');
+    });
+
+    testWidgets('a text field at the top of home doesn\'t get pushed off by the keyboard', (
+      tester,
+    ) async {
+      final layout = onePage(const [
+        HomeTile(id: 'a', app: 'chat', widget: 'prompt', size: TileSize.wide4),
+      ]);
+      await pump(tester, const HomeScreen(), layout: layout);
+      final field = find.descendant(
+        of: find.byType(ChatPromptTile),
+        matching: find.byType(TextField),
+      );
+      final before = tester.getRect(field);
+      tester
+          .state<EditableTextState>(find.descendant(of: field, matching: find.byType(EditableText)))
+          .requestKeyboard();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.pump();
+      expect(tester.getRect(field), before, reason: 'it already clears the keys');
+    });
 
     testWidgets('without a dongle the keyboard button opens Dongles', (tester) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout());

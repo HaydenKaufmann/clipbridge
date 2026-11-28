@@ -57,6 +57,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// Roughly the page dots' height, which the keyboard covers first.
   static const _dotsHeight = 24.0;
 
+  /// How far the grid is slid up for a focused text field, as last built.
+  double _lift = 0;
+
+  /// How far to slide the grid up so the focused text field (the Ask AI
+  /// box, wherever it is) clears the keyboard: as far as it needs, no more.
+  double _liftFor(double keyboardHeight) {
+    final box = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return 0;
+    // Where its bottom would be unshifted, against the top of the keys.
+    final bottom = box.localToGlobal(Offset(0, box.size.height)).dy + _lift;
+    final keysTop = MediaQuery.sizeOf(context).height - keyboardHeight;
+    return (bottom + _dotsHeight - keysTop).clamp(0.0, double.infinity);
+  }
+
   /// The grid's geometry as last laid out, for the typing view to match.
   TileGeometry? _geo;
 
@@ -401,12 +415,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _padShown = padWhileTyping;
     // A text field on home (the Chat widget, on the bottom row) has the
     // keyboard: slide the grid up just enough to keep that row above it.
-    final lift = !typing && !padWhileTyping && keyboardHeight > 0
-        ? (keyboardHeight - MediaQuery.paddingOf(context).bottom - _dotsHeight).clamp(
-            0.0,
-            double.infinity,
-          )
-        : 0.0;
+    final lift = !inFront || typing || padWhileTyping || keyboardHeight == 0
+        ? 0.0
+        : _liftFor(keyboardHeight);
+    _lift = lift;
 
     return PopScope(
       canPop: !editing,
@@ -435,7 +447,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
             children: [
               Positioned.fill(
                 child: CellBackground(
+                  // Keep the bottom inset while the keyboard is up (iOS
+                  // reports it as 0 then), so the grid doesn't grow and
+                  // every tile shift a little.
                   child: SafeArea(
+                    maintainBottomViewPadding: true,
                     child: Column(
                       children: [
                         DongleHeader(
@@ -578,22 +594,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                             final geo = _geo;
                             final at = HomeGrid.pack(home.pages[page].tiles).of(pad.id);
                             if (geo == null || at == null) return const SizedBox.shrink();
-                            final r = geo.box(at.col, at.row, pad.size);
-                            final room = box.maxHeight - r.top - geo.gap;
-                            final height = room.clamp(0.0, r.height);
+                            // Its own tile's place and size, sliding up when
+                            // the keys reach it and shrinking only once it's
+                            // at the top.
+                            final tile = geo.box(at.col, at.row, pad.size);
+                            final height = tile.height.clamp(
+                              0.0,
+                              (box.maxHeight - geo.gap * 2).clamp(0.0, double.infinity),
+                            );
+                            final top = tile.top.clamp(
+                              geo.gap,
+                              (box.maxHeight - geo.gap - height).clamp(geo.gap, double.infinity),
+                            );
+                            final r = Rect.fromLTWH(tile.left, top, tile.width, height);
                             return Stack(
                               children: [
-                                Positioned(
-                                  left: r.left,
-                                  top: r.top,
-                                  width: r.width,
-                                  height: height,
+                                Positioned.fromRect(
+                                  rect: r,
                                   child: TileFrame(child: TrackpadTile(size: pad.size)),
                                 ),
                                 // Its label, as on home, riding the bottom edge.
                                 Positioned(
                                   left: r.left,
-                                  top: r.top + height + TileGeometry.labelGap,
+                                  top: r.bottom + TileGeometry.labelGap,
                                   width: r.width,
                                   height: TileGeometry.labelHeight,
                                   child: Text(
