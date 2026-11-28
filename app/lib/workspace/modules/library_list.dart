@@ -41,8 +41,9 @@ Future<void> runLibraryItem(
   try {
     await ref.read(libraryProvider.notifier).run(item);
     message = item.kind == LibraryKind.text ? 'Sent $name' : 'Played $name';
-  } on StateError {
-    message = 'Not connected to a paired dongle.';
+  } on StateError catch (e) {
+    // Not connected, or the dongle can't play this item (its message says which).
+    message = e.message;
   } on ClipBridgeWriteException catch (e) {
     message = e.message;
   } catch (e) {

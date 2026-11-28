@@ -325,6 +325,7 @@ Future<void> runExtensionScript(
     storage: container.read(scriptStorageProvider),
     agent: probe,
     commands: commands,
+    canSendMediaKeys: () => container.read(dongleProvider).canSendMediaKeys,
   );
   final run = ScriptRun.start(source: source, function: call, args: args, host: host);
   final scripts = container.read(activeScriptProvider.notifier)

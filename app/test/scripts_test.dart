@@ -210,6 +210,24 @@ void main() {
       await expectLater(h.call('ducky', ['ATTACKMODE HID']), denied('DuckyScript'));
     });
 
+    test('DuckyScript media keys need a dongle that understands them', () async {
+      final m = manifest(script: 'cb.ducky');
+      final old = ExtensionScriptHost(
+        extension: m,
+        sendInput: (ops) async => sent.add(ops),
+        prompts: _Prompts(),
+        storage: _Storage(),
+        canSendMediaKeys: () => false,
+      );
+      sent = [];
+      await expectLater(old.call('ducky', ['MEDIA_PLAYPAUSE']), denied('media keys'));
+      expect(sent, isEmpty, reason: 'nothing half-sent');
+
+      final h = host(m);
+      await h.call('ducky', ['MEDIA_PLAYPAUSE']);
+      expect(sent, hasLength(1));
+    });
+
     test('storage is per extension, persists and has a limit', () async {
       final h = host(manifest(script: ''));
       expect(await h.call('storage.get', ['k']), isNull);
