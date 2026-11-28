@@ -43,50 +43,61 @@ class DongleHeader extends ConsumerWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              // A button, not a caption: it's how you reach your dongles.
-              child: Semantics(
-                button: true,
-                label: '$name, $state. ${several ? 'Switch dongle' : 'Open dongles'}.',
-                excludeSemantics: true,
-                child: Material(
-                  color: CbColors.card(scheme),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: open,
-                    onLongPress: manage,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          StatusDot(color: tone, glow: summary.tone == StatusTone.ready, size: 8),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: CbType.heading(context, 12, scheme.onSurface),
+              // A button, not a caption: it's how you reach your dongles. A
+              // full 44 pt tall, since the Row would let it shrink to its text.
+              child: SizedBox(
+                height: 44,
+                child: Semantics(
+                  button: true,
+                  label: '$name, $state. ${several ? 'Switch dongle' : 'Open dongles'}.',
+                  excludeSemantics: true,
+                  child: Material(
+                    color: CbColors.card(scheme),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      side: BorderSide(color: scheme.outlineVariant),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: open,
+                      onLongPress: manage,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          children: [
+                            StatusDot(color: tone, glow: summary.tone == StatusTone.ready, size: 8),
+                            const SizedBox(width: 10),
+                            // Name and state share the room; the chevron stays at the edge.
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: CbType.heading(context, 12, scheme.onSurface),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      state,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: CbType.mono(11, tone),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              state,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: CbType.mono(11, tone),
+                            Icon(
+                              several ? Icons.unfold_more : Icons.chevron_right,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
                             ),
-                          ),
-                          Icon(
-                            several ? Icons.unfold_more : Icons.chevron_right,
-                            size: 18,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
