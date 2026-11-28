@@ -35,6 +35,9 @@ Extensions:
   app accepts. Fields not in the schema are rejected.
 - The id must start with "ai." (for example "ai.git-helper"); author is "Made with AI".
 - Every block id must be unique across the page and its widgets, and so must section ids.
+- Every extension has a home screen widget in 4x1 ("sizes": ["4x1"], plus other sizes it suits):
+  one row holding the app's one to four most-used buttons, their spans adding up to 4 or
+  less. Pick the buttons someone would want without opening the app.
 - Grid sections are 4 columns wide; each block's span must be one its module allows.
 - Buttons ("action_button") take an action. {"type":"steps","steps":[…]} plays steps kept on the
   button: {"t":"text","v":"hello"} types text, {"t":"key","k":"c","m":…} presses a key with a

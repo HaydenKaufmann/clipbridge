@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../home/home_model.dart' show TileSize;
 import '../scripts/script_engine.dart';
 import '../store/extension_manifest.dart';
 import '../workspace/button_action.dart';
@@ -134,6 +135,23 @@ Future<ExtensionCheck> checkExtension(String json) async {
       }
       if (!ids.add(b.id)) problems.add('widget ${w.id}/${b.id}: duplicate id');
     }
+    // A 4x1 widget is one row: its blocks must fit side by side in it.
+    if (w.sizes.contains(TileSize.wide4)) {
+      final span = w.blocks.fold(0, (sum, b) => sum + b.span);
+      if (span > GridSection.columns || w.blocks.any((b) => b.rows > 1)) {
+        problems.add(
+          'widget ${w.id}: a 4x1 widget is one row, so its blocks\' spans must add up to '
+          '4 or less, each one row tall.',
+        );
+      }
+    }
+  }
+  // Every AI-made app can sit on the home screen as a single row.
+  if (!m.widgets.any((w) => w.sizes.contains(TileSize.wide4))) {
+    problems.add(
+      'Add a 4x1 widget ("sizes": ["4x1"]) with the app\'s one to four most-used buttons, '
+      'so it fits on the home screen as one row.',
+    );
   }
 
   final calls = {

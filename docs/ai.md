@@ -171,12 +171,11 @@ A new home-screen app with the id `chat`, plus a widget.
 - The composer has a model picker, the Thinking control, a "Computer" toggle (whether the AI
   gets the terminal and file tools in this chat) and a folder chip (the chat's working folder).
 
-**Widget** (2×1, 4×1, 4×2)
+**Widget: Ask AI** (4×1, built)
 
-- Shows the last chat's newest line, or the last command's status (running, or "exit 0").
-- Tap it to open the chat.
-- The 4×2 size has a text field for asking quickly, which starts a new chat in the default
-  folder.
+- A prompt box on the home screen. What's typed starts a new chat with it and opens it.
+- Without an AI key, a tap opens AI setup. The standard home screen has it on page one.
+- Planned: a 4×2 size that also shows the last chat's newest line or command status.
 
 **Storage**
 
@@ -234,7 +233,9 @@ An installed AI-made app has a **Fix in chat** button in its header. It opens th
 made it (found from the artifact whose manifest has the app's id) with the composer ready:
 `The "<app>" app (artifact <id>) didn't work as expected: `. The prompt tells the AI to read
 that artifact, work out why and update it. The checks also reject button labels too long for
-their button (see `docs/extensions.md`), steering the AI to `info` and `note` blocks.
+their button (see `docs/extensions.md`), steering the AI to `info` and `note` blocks, and
+require a 4×1 widget: one row of the app's most-used buttons, so every AI-made app can sit on
+the home screen.
 
 ### Native and HTML screens
 

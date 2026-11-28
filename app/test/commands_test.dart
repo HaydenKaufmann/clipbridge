@@ -422,6 +422,20 @@ void main() {
       },
       'commands': commands,
       'script': ?script,
+      'widgets': [
+        {
+          'id': 'row',
+          'name': 'Row',
+          'sizes': ['4x1'],
+          'blocks': [
+            {
+              'id': 'w-note',
+              'module': 'note',
+              'settings': {'text': 'Hi'},
+            },
+          ],
+        },
+      ],
     };
 
     test('commands round-trip and ask for permission to run commands', () {

@@ -96,6 +96,29 @@ void main() {
           },
         ],
       },
+      'widgets': [
+        {
+          'id': 'row',
+          'name': 'Hello',
+          'sizes': ['4x1'],
+          'blocks': [
+            {
+              'id': 'w-b',
+              'module': 'action_button',
+              'span': 4,
+              'settings': {
+                'label': 'Hello',
+                'action': {
+                  'type': 'steps',
+                  'steps': [
+                    {'t': 'text', 'v': 'hello'},
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
     };
     await show(
       tester,
