@@ -276,7 +276,7 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **Images aren't saved to history** | History stores text only. |
 | **iOS only tested** | Android permissions are declared but the app hasn't been run on Android. |
 | **No NVS encryption or secure boot** | Someone with the dongle in hand can read its keys over USB. See [security.md](security.md#physical-access-to-the-dongle). |
-| **No firmware updates over the air** | Reflash over USB with `flash.sh`. |
+| **First update needs USB** | A dongle flashed before signed updates existed needs one USB flash with `flash.sh`; after that, updates come over Bluetooth. |
 | **Foreground only** | By design; the app connects when opened. |
 | **Layouts stay on the phone** | No sync; copy a layout as text to move or back it up. Library items aren't included. |
 | **Only the layout on screen can be edited** | Use a layout on a dongle to change its pages. Blocks move with earlier/later buttons, not drag and drop. |
