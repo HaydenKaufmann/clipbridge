@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+
 import '../ble/clipbridge_device.dart';
 import 'firmware_image.dart';
 
@@ -89,7 +91,11 @@ class FirmwareUpdater {
     _cancelled = true;
     try {
       await send(Uint8List.fromList([opAbort]));
-    } catch (_) {}
+    } on Object catch (e) {
+      // The update is stopping either way; the dongle drops a half-written
+      // image on its next boot. Log it so a stuck abort can be traced.
+      debugPrint('Firmware update: the abort didn\'t reach the dongle: $e');
+    }
   }
 
   static OtaReply _check(OtaReply r) {

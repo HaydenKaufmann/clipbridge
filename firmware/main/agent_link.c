@@ -90,15 +90,30 @@ bool agent_link_send_clip(const char *mime, const uint8_t *data, size_t len)
     return true;
 }
 
-bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN])
+/* Sends "<verb> <request id hex>[ <base64 body>]" and makes it the pending request. */
+static bool send_request_with(const char *verb, const uint8_t id[CB_REQ_ID_LEN],
+                              const uint8_t *body, size_t body_len)
 {
     if (!s_present) {
         return false;
     }
-    char line[64];
-    int n = snprintf(line, sizeof(line), PREFIX "GET ");
+    size_t cap = 64 + (body ? 4 * (body_len / 3 + 1) + 2 : 0);
+    char *line = malloc(cap);
+    if (!line) {
+        return false;
+    }
+    int n = snprintf(line, cap, PREFIX "%s ", verb);
     for (int i = 0; i < CB_REQ_ID_LEN; i++) {
-        n += snprintf(line + n, sizeof(line) - n, "%02x", id[i]);
+        n += snprintf(line + n, cap - n, "%02x", id[i]);
+    }
+    if (body) {
+        size_t olen = 0;
+        line[n++] = ' ';
+        if (mbedtls_base64_encode((unsigned char *)line + n, cap - n, &olen, body, body_len) != 0) {
+            free(line);
+            return false;
+        }
+        n += (int)olen;
     }
     line[n++] = '\n';
 
@@ -111,8 +126,23 @@ bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN])
     xSemaphoreTake(s_send_lock, portMAX_DELAY);
     write_line(line, n);
     xSemaphoreGive(s_send_lock);
-    ESP_LOGI(TAG, "asked the agent for its clipboard");
+    free(line);
+    ESP_LOGI(TAG, "sent %s to the agent", verb);
     return true;
+}
+
+static bool send_request(const char *verb, const uint8_t id[CB_REQ_ID_LEN])
+{
+    return send_request_with(verb, id, NULL, 0);
+}
+
+bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN]) { return send_request("GET", id); }
+
+bool agent_link_request_ping(const uint8_t id[CB_REQ_ID_LEN]) { return send_request("PING", id); }
+
+bool agent_link_request_run(const uint8_t id[CB_REQ_ID_LEN], const uint8_t *json, size_t len)
+{
+    return send_request_with("RUN", id, json, len);
 }
 
 /* Takes the pending request if `id` (hex) is the one waiting. */
@@ -138,6 +168,23 @@ static bool take_pending(const char *hex, uint8_t id[CB_REQ_ID_LEN])
     return match;
 }
 
+/* Decodes a reply's base64 data and passes it on as `mime`. */
+static void reply_with(const uint8_t id[CB_REQ_ID_LEN], const char *mime, const char *b64);
+
+/* RUNOUT <id> <base64 json> */
+static void handle_runout(char *args)
+{
+    char *save = NULL;
+    const char *id_hex = strtok_r(args, " ", &save);
+    const char *b64 = strtok_r(NULL, " ", &save);
+    uint8_t id[CB_REQ_ID_LEN];
+    if (!id_hex || !take_pending(id_hex, id)) {
+        ESP_LOGW(TAG, "ignored a run reply nobody asked for");
+        return;
+    }
+    reply_with(id, CB_MIME_RUNOUT, b64);
+}
+
 /* CLIPBOARD <id> <mime> <base64> */
 static void handle_clipboard(char *args)
 {
@@ -150,6 +197,11 @@ static void handle_clipboard(char *args)
         ESP_LOGW(TAG, "ignored a clipboard reply nobody asked for");
         return;
     }
+    reply_with(id, mime, b64);
+}
+
+static void reply_with(const uint8_t id[CB_REQ_ID_LEN], const char *mime, const char *b64)
+{
     if (strlen(mime) > CB_MIME_MAX) {
         s_on_reply(id, CB_ATT_ERR_BAD_FORMAT, NULL, NULL, 0);
         return;
@@ -168,7 +220,7 @@ static void handle_clipboard(char *args)
                    NULL, NULL, 0);
         return;
     }
-    ESP_LOGI(TAG, "agent sent its clipboard (%s, %u bytes)", mime, (unsigned)len);
+    ESP_LOGI(TAG, "agent replied (%s, %u bytes)", mime, (unsigned)len);
     s_on_reply(id, 0, mime, data, len);
 }
 
@@ -183,6 +235,28 @@ static void handle_none(char *args)
         ESP_LOGI(TAG, "agent has nothing to send (%s)", reason ? reason : "no reason");
         s_on_reply(id, CB_ATT_ERR_CLIP_EMPTY, NULL, NULL, 0);
     }
+}
+
+/* PONG <id> <identity> */
+static void handle_pong(char *args)
+{
+    char *save = NULL;
+    const char *id_hex = strtok_r(args, " ", &save);
+    const char *identity = strtok_r(NULL, "", &save);
+    uint8_t id[CB_REQ_ID_LEN];
+    if (!id_hex || !take_pending(id_hex, id)) {
+        ESP_LOGW(TAG, "ignored a pong nobody asked for");
+        return;
+    }
+    size_t len = identity ? strnlen(identity, 128) : 0;
+    uint8_t *data = malloc(len ? len : 1);
+    if (!data) {
+        s_on_reply(id, CB_ATT_ERR_TRANSFER_FAILED, NULL, NULL, 0);
+        return;
+    }
+    memcpy(data, identity ? identity : "", len);
+    ESP_LOGI(TAG, "agent answered the ping");
+    s_on_reply(id, 0, CB_MIME_PONG, data, len);
 }
 
 static void check_timeout(void)
@@ -226,6 +300,10 @@ static void handle_line(char *line)
         handle_clipboard(cmd + 10);
     } else if (strncmp(cmd, "NONE ", 5) == 0) {
         handle_none(cmd + 5);
+    } else if (strncmp(cmd, "PONG ", 5) == 0) {
+        handle_pong(cmd + 5);
+    } else if (strncmp(cmd, "RUNOUT ", 7) == 0) {
+        handle_runout(cmd + 7);
     }
 }
 

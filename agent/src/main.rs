@@ -4,10 +4,16 @@
 //! dongle from typing (HID) to clipboard mode. Stop the agent and the dongle
 //! goes back to typing within 5 s.
 
-mod launchd;
+// No console window when started at login on Windows; a terminal still gets
+// output through `attach_console`.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod autostart;
 mod protocol;
+mod shell;
 
 use std::io::{self, BufRead, BufReader, Write};
+use std::net::TcpListener;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -22,18 +28,31 @@ const CLIPBRIDGE_PID: u16 = 0x4005;
 const HELLO_INTERVAL: Duration = Duration::from_secs(2);
 const RETRY_INTERVAL: Duration = Duration::from_secs(1);
 
+/// Held while an agent runs, so a second copy (an installer run twice, a
+/// login item plus a terminal) exits instead of fighting over the port.
+const INSTANCE_LOCK: &str = "127.0.0.1:47191";
+
 const USAGE: &str = "\
 Usage: clipbridge-agent [command] [--verbose]
 
 Commands:
   run         Run in the foreground (default)
-  install     Start automatically at login (macOS)
-  uninstall   Stop starting at login (macOS)
+  install     Start now and at every login
+  uninstall   Stop, and don't start at login
+  shell enable [--folder PATH]...
+              Let your phone's apps run commands here (in PATH, or your home folder)
+  shell disable
+              Stop them
+  shell status
+              Show whether it's on, and where
+  version     Print the version
 
 Options:
   --verbose   Also print the dongle's log output";
 
 fn main() -> Result<()> {
+    #[cfg(windows)]
+    attach_console();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let verbose = args.iter().any(|a| a == "--verbose" || a == "-v");
     let command = args
@@ -43,13 +62,88 @@ fn main() -> Result<()> {
 
     match command {
         None | Some("run") => run(verbose),
-        Some("install") => launchd::install(),
-        Some("uninstall") => launchd::uninstall(),
+        Some("install") => autostart::install(),
+        Some("shell") => shell_command(&args),
+        Some("uninstall") => autostart::uninstall(),
+        Some("version") => {
+            println!("{}", protocol::identity());
+            Ok(())
+        }
         Some("help") => {
             println!("{USAGE}");
             Ok(())
         }
         Some(other) => bail!("unknown command '{other}'\n\n{USAGE}"),
+    }
+}
+
+/// `shell enable|disable|status`.
+fn shell_command(args: &[String]) -> Result<()> {
+    let mut config = shell::Config::load();
+    let words: Vec<&str> = args.iter().map(String::as_str).collect();
+    match words.get(1).copied() {
+        Some("enable") => {
+            let mut folders = Vec::new();
+            let mut rest = words[2..].iter();
+            while let Some(w) = rest.next() {
+                match *w {
+                    "--folder" => {
+                        let path = rest.next().context("--folder needs a path")?;
+                        let path = std::path::Path::new(path)
+                            .canonicalize()
+                            .with_context(|| format!("can't find {path}"))?;
+                        folders.push(path);
+                    }
+                    other => bail!("unknown option '{other}'"),
+                }
+            }
+            config.enabled = true;
+            if !folders.is_empty() {
+                config.folders = folders;
+            }
+            config.save()?;
+            println!(
+                "The shell is on: your phone's apps can run commands they listed when you installed them."
+            );
+        }
+        Some("disable") => {
+            config.enabled = false;
+            config.save()?;
+            println!("The shell is off.");
+            return Ok(());
+        }
+        Some("status") | None => {}
+        Some(other) => bail!("unknown shell command '{other}'\n\n{USAGE}"),
+    }
+    if config.enabled {
+        let folders = if config.folders.is_empty() {
+            "your home folder".to_string()
+        } else {
+            config
+                .folders
+                .iter()
+                .map(|f| f.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        println!("Shell: on. Commands may start in {folders}.");
+    } else {
+        println!("Shell: off. Turn it on with `clipbridge-agent shell enable`.");
+    }
+    Ok(())
+}
+
+/// Prints to the terminal the agent was started from, if any (it's built
+/// without a console of its own on Windows).
+#[cfg(windows)]
+fn attach_console() {
+    unsafe extern "system" {
+        fn AttachConsole(process_id: u32) -> i32;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    // SAFETY: a plain Win32 call with no pointers; failing (no parent console) is fine.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
     }
 }
 
@@ -68,6 +162,10 @@ fn find_port() -> Option<String> {
 }
 
 fn run(verbose: bool) -> Result<()> {
+    let Ok(_lock) = TcpListener::bind(INSTANCE_LOCK) else {
+        println!("The ClipBridge agent is already running.");
+        return Ok(());
+    };
     let mut clipboard = Clipboard::new().context("can't access the clipboard")?;
     println!("ClipBridge agent {} started", env!("CARGO_PKG_VERSION"));
 
@@ -105,6 +203,7 @@ fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<
     let mut last_hello: Option<Instant> = None;
     let mut ready_reported = false;
     let mut line = String::new();
+    let mut jobs = shell::Jobs::default();
 
     loop {
         if last_hello.is_none_or(|t| t.elapsed() >= HELLO_INTERVAL) {
@@ -161,6 +260,15 @@ fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<
                     ),
                 }
                 send_paced(&mut port, &reply)?;
+            }
+            DeviceLine::Ping(id) => {
+                // Only the paired phone can ask: the dongle checked its encryption first.
+                send(&mut port, &protocol::pong(id))?;
+            }
+            DeviceLine::Run { id, request } => {
+                // Settings are read each time, so `shell enable` works without a restart.
+                let reply = jobs.handle(&shell::Config::load(), &request);
+                send_paced(&mut port, &protocol::runout(id, &reply))?;
             }
             DeviceLine::Malformed(l) => println!("Ignoring malformed line from dongle: {l}"),
             DeviceLine::Log(l) => {

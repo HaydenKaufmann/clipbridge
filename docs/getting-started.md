@@ -181,9 +181,9 @@ its own.
 5. If the codes match: **short-press BOOT** once, then tap **Codes match**.
    If they don't match, tap **Don't match** — something may be interfering.
 
-The app moves on to the **Remote** tab. From now on it reconnects to this dongle by itself and
-opens straight on **Remote**; the status strip on the **Clipboard** tab says
-**Ready · types on computer**.
+The app moves on to its first page (**Remote**, in the layout it comes with). From now on it
+reconnects to this dongle by itself and opens straight there; the status strip on the
+**Clipboard** tab says **Ready · types on computer**.
 
 ## 5. Install the desktop agent (optional)
 
@@ -211,13 +211,16 @@ back to typing within 5 seconds.
 **Dongle list** (what the app opens on)
 
 - **Your dongles**: the ones this phone has paired with, with their names. Tap one to connect;
-  tap the one marked **In use** to go back into the app. **⋯** renames or forgets it.
+  tap the one marked **In use** to go back into the app. **⋯** renames it, picks its layout
+  (see [Make it yours](#make-it-yours)) or forgets it.
+- The **layouts** button at the top holds your layouts and their themes.
 - **Nearby**: new dongles in range. Tap one to connect and pair with it.
 - Below that: the connected dongle's status (computer plugged in, typing or clipboard mode),
   **Pair again** / **Forget**, recent activity with the full log, and **Clear history**.
 
-Once a paired dongle is connected the app opens on **Remote**. The tab bar along the bottom
-has four tabs:
+Once a paired dongle is connected the app opens on its first page. In the layout the app
+comes with (**Classic**) the tab bar along the bottom has four tabs; you can change all of
+them, see [Make it yours](#make-it-yours).
 
 **Remote**
 
@@ -243,6 +246,35 @@ order). Tap an item to send or play it; **⋯** edits it.
 
 **Dongle** goes back to the dongle list to switch dongles, pair another or see the log. The
 connection stays up until you pick a different dongle. On Android, Back does the same.
+
+### Make it yours
+
+The tabs are pages you can change, and the set of them is a **layout**.
+
+- **Edit a page**: hold its tab (or tap **edit this page** in its **?** help). Every block gets
+  an outline; tap one for its menu: settings, width and height, move earlier or later,
+  remove. Each section has a bar with its own menu (move, dock to the bottom, remove), and
+  **+** buttons add header buttons, blocks or whole sections. **DONE** when you're finished.
+- **Tool buttons** do one thing when tapped: run a library item, press keys and type text
+  (their own steps), send or get the clipboard, open the compose box, or switch page. A
+  button for a Face ID-locked library item asks for Face ID and doesn't show the item's
+  name unless you label it yourself.
+- **The bar above the tabs** while editing: **undo**, the **theme**, this page's
+  **settings** (name, header, background, accent colour, icon, move, duplicate, delete, copy
+  as text) and **add a page** (blank, a copy, from a template, or pasted).
+- **Layouts**: the layouts button on the dongle list. Make a new one from a template
+  (Classic, Clipboard only, Presenter, Developer, Trackpad), from blank, or by copying one;
+  rename, duplicate, make it the default, or delete it. Dongles without a layout of their
+  own use the default; pick one for a dongle from **⋯ → Layout** on the dongle list.
+- **Themes**: Pixel Indigo, Terminal, Amber, Paper, High Contrast, or your own colour; light,
+  dark or as the phone is; pixel or plain headings. Each layout has its own.
+- **Backing up and sharing**: **Copy as text** on a layout (or a page) puts it on the
+  clipboard; paste it into ClipBridge on another phone with **+ → Paste from the clipboard**,
+  or open a saved file. Before anything is imported you see what each of its buttons
+  presses and types. Buttons that ran library items come in needing setting up, since
+  library items stay on the phone they were saved on.
+
+Edits are saved as you make them. Undo goes back up to 50 steps until the app closes.
 
 **Send from other apps**
 

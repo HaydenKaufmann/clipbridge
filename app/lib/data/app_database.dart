@@ -6,13 +6,15 @@ import '../crypto/key_store.dart';
 import '../library/library_item.dart';
 import '../library/macro_step.dart';
 
-/// The app's one SQLite database: history and the library. On the phone it is
-/// encrypted with SQLCipher; see [openEncrypted].
+/// The app's one SQLite database: history, the library and the user's
+/// layouts. On the phone it is encrypted with SQLCipher; see [openEncrypted].
 ///
-/// Schema versions: 1 = history, 2 = adds the library, 3 = marks history from the computer.
+/// Schema versions: 1 = history, 2 = adds the library, 3 = marks history from
+/// the computer, 4 = adds layouts and which dongle uses which, 5 = adds AI
+/// chats and the artifacts they make.
 class AppDatabase {
   static const fileName = 'clipbridge.db';
-  static const version = 3;
+  static const version = 5;
 
   /// The unencrypted database from before encryption at rest; imported once, then deleted.
   static const legacyFileName = 'history.db';
@@ -55,6 +57,8 @@ class AppDatabase {
         onCreate: (db, _) async {
           await _createHistory(db);
           await _createLibrary(db);
+          await _createLayouts(db);
+          await _createChats(db);
         },
         onUpgrade: (db, from, _) async {
           if (from < 2) await _createLibrary(db);
@@ -63,6 +67,8 @@ class AppDatabase {
               'ALTER TABLE clips ADD COLUMN from_computer INTEGER NOT NULL DEFAULT 0',
             );
           }
+          if (from < 4) await _createLayouts(db);
+          if (from < 5) await _createChats(db);
         },
         password: password,
       ),
@@ -212,6 +218,73 @@ class AppDatabase {
             VALUES ('delete', old.id, old.search_text);
           INSERT INTO library_fts(rowid, search_text) VALUES (new.id, new.search_text);
         END''');
+    await batch.commit(noResult: true);
+  }
+
+  /// Layouts are created empty; the app adds the Classic one on first use
+  /// (it comes from an asset, which this layer doesn't load).
+  static Future<void> _createChats(Database db) async {
+    final batch = db.batch()
+      // One AI conversation. cost is its running total in dollars; cost_cap is
+      // where it next asks before going on.
+      ..execute('''
+        CREATE TABLE chats(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          title TEXT NOT NULL,
+          service TEXT NOT NULL,
+          model TEXT NOT NULL,
+          cost REAL NOT NULL DEFAULT 0,
+          cost_cap REAL NOT NULL,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )''')
+      // doc: a ChatMessage as JSON (lib/ai/chat_models.dart), in order by seq.
+      ..execute('''
+        CREATE TABLE chat_messages(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+          seq INTEGER NOT NULL,
+          doc TEXT NOT NULL
+        )''')
+      ..execute('CREATE INDEX chat_messages_order ON chat_messages(chat_id, seq)')
+      // Something the AI made (lib/ai/artifacts.dart). Kept when its chat is
+      // deleted; content is the current version, history the earlier ones (JSON list).
+      ..execute('''
+        CREATE TABLE artifacts(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          chat_id INTEGER,
+          kind TEXT NOT NULL,
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          version INTEGER NOT NULL DEFAULT 1,
+          history TEXT NOT NULL DEFAULT '[]',
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )''');
+    await batch.commit(noResult: true);
+  }
+
+  static Future<void> _createLayouts(Database db) async {
+    final batch = db.batch()
+      // doc: the layout as JSON (lib/workspace/model.dart), format: its version.
+      // name mirrors doc's name for listing. Exactly one row has is_default = 1
+      // once any exist; LayoutRepository keeps it that way.
+      ..execute('''
+        CREATE TABLE layouts(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          is_default INTEGER NOT NULL DEFAULT 0,
+          format INTEGER NOT NULL,
+          doc TEXT NOT NULL,
+          updated_at INTEGER NOT NULL
+        )''')
+      // Which layout a dongle (KnownDongle.id) uses; no row means the default.
+      // Rows for a deleted layout are removed with it, in LayoutRepository.
+      ..execute('''
+        CREATE TABLE dongle_layouts(
+          dongle_id TEXT PRIMARY KEY,
+          layout_id INTEGER NOT NULL REFERENCES layouts(id)
+        )''');
     await batch.commit(noResult: true);
   }
 }

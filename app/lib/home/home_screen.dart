@@ -1,0 +1,579 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../state/layout_controller.dart';
+import '../state/library_controller.dart';
+import '../store/extension_store.dart';
+import '../welcome/first_time_hint.dart';
+import '../welcome/welcome.dart';
+import '../theme/cb_theme.dart';
+import '../widgets/cb_widgets.dart';
+import '../workspace/edit/page_editor.dart';
+import '../workspace/layout_edits.dart';
+import '../workspace/layout_repository.dart';
+import '../workspace/modules/block_feedback.dart';
+import '../workspace/modules/key_bar.dart';
+import '../workspace/modules/live_keyboard.dart';
+import '../workspace/modules/remote_session.dart';
+import 'add_sheet.dart';
+import 'app_screen.dart';
+import 'apps.dart';
+import 'home_edits.dart';
+import 'home_header.dart';
+import 'home_grid.dart';
+import 'home_model.dart';
+import 'tile_menu.dart';
+
+/// Whether the home screen is in wiggle mode: tiles can be dragged,
+/// resized, removed and added.
+final homeEditingProvider = NotifierProvider<HomeEditing, bool>(HomeEditing.new);
+
+class HomeEditing extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool on) => state = on;
+}
+
+/// The app's first screen: the dongle header, then pages of app icons and
+/// widgets on a 4 × 6 grid, swiped between, like the iPhone's home screen.
+///
+/// Hold a tile for its menu, or hold and drag to move it (the others make
+/// room). Hold an empty spot for wiggle mode, where tiles drag at once and
+/// "+" adds apps and widgets.
+class HomeScreen extends ConsumerStatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
+  final _pages = PageController();
+  final _stackKey = GlobalKey();
+  int _page = 0;
+
+  late final _wiggle = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  );
+
+  late final _lifecycle = AppLifecycleListener(
+    // Sensitive library categories lock whenever the app is hidden.
+    onHide: () => ref.read(unlockedCategoriesProvider.notifier).lockAll(),
+  );
+
+  // A drag in progress: the tile, where the finger is, where on the tile it
+  // grabbed, and the home screen as it would be if dropped now.
+  String? _dragId;
+  Offset _finger = Offset.zero;
+  Offset _grab = Offset.zero;
+  Size _dragSize = Size.zero;
+  HomeSpec? _work;
+  Timer? _edgeTimer;
+  int _edgeDir = 0;
+
+  // A press that may become a drag, or (released in place) the tile's menu.
+  String? _pressed;
+  Offset _pressAt = Offset.zero;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle; // start listening
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _wiggle.dispose();
+    _pages.dispose();
+    _edgeTimer?.cancel();
+    super.dispose();
+  }
+
+  bool get _editing => ref.read(homeEditingProvider);
+
+  void _setEditing(bool on) {
+    if (on) ref.read(liveKeyboardProvider.notifier).set(false);
+    ref.read(homeEditingProvider.notifier).set(on);
+  }
+
+  Future<void> _save(int layoutId, HomeSpec Function(HomeSpec) change) =>
+      ref.read(layoutsProvider.notifier).edit(layoutId, (l) => l.copyWith(home: change(l.home)));
+
+  // Dragging ---------------------------------------------------------------
+
+  void _pressStart(HomeTile tile, LongPressStartDetails d, BuildContext tileContext) {
+    unawaited(HapticFeedback.mediumImpact());
+    _pressed = tile.id;
+    _pressAt = d.globalPosition;
+    if (_editing) _startDrag(tile, d.globalPosition, tileContext);
+  }
+
+  void _pressMove(HomeTile tile, LongPressMoveUpdateDetails d, BuildContext tileContext) {
+    if (_dragId == null) {
+      if ((d.globalPosition - _pressAt).distance < 10) return;
+      _setEditing(true);
+      _startDrag(tile, d.globalPosition, tileContext);
+    }
+    _dragTo(d.globalPosition);
+  }
+
+  void _pressEnd(HomeTile tile, StoredLayout stored) {
+    final pressed = _pressed;
+    _pressed = null;
+    if (_dragId != null) {
+      _drop(stored.id);
+    } else if (pressed == tile.id) {
+      unawaited(_tileMenu(tile, stored));
+    }
+  }
+
+  void _startDrag(HomeTile tile, Offset finger, BuildContext tileContext) {
+    final rect = globalRectOf(tileContext);
+    if (rect == null) return;
+    setState(() {
+      _dragId = tile.id;
+      _work = ref.read(activeLayoutProvider).value?.layout.home;
+      _grab = finger - rect.topLeft;
+      _dragSize = rect.size;
+      _finger = finger;
+    });
+  }
+
+  void _dragTo(Offset finger) {
+    final work = _work, id = _dragId;
+    if (work == null || id == null) return;
+    final stack = _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    if (stack == null) return;
+    final width = stack.size.width;
+    final local = stack.globalToLocal(finger);
+
+    // Near a side edge: after a moment, carry the tile to the next page.
+    final dir = local.dx < 28 ? -1 : (local.dx > width - 28 ? 1 : 0);
+    if (dir != _edgeDir) {
+      _edgeDir = dir;
+      _edgeTimer?.cancel();
+      if (dir != 0) _edgeTimer = Timer(const Duration(milliseconds: 650), () => _flip(dir));
+    }
+
+    final geo = TileGeometry(stack.size);
+    final topLeft = stack.globalToLocal(finger - _grab);
+    final (col, row) = geo.cellNear(topLeft);
+    final at = work.find(id);
+    var next = work;
+    if (at != null && at.$1 == _page) {
+      final tiles = work.pages[_page].tiles;
+      final moving = tiles[at.$2];
+      final order = HomeGrid.insertNear([...tiles]..removeAt(at.$2), moving, col, row);
+      if (order != null) next = work.withPageTiles(_page, order);
+    }
+    setState(() {
+      _finger = finger;
+      _work = next;
+    });
+  }
+
+  void _flip(int dir) {
+    final work = _work, id = _dragId;
+    if (work == null || id == null) return;
+    final to = _page + dir;
+    final at = work.find(id);
+    if (to < 0 || at == null) return;
+    // A new page past the last, unless the tile is already alone on its page.
+    if (to >= work.pages.length && work.pages[at.$1].tiles.length <= 1) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() {
+      _work = work.moveTileToPage(id, to);
+      _page = to;
+    });
+    unawaited(
+      _pages.animateToPage(to, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
+    );
+    // Keep flipping while the finger stays at the edge.
+    _edgeTimer = Timer(const Duration(milliseconds: 900), () {
+      if (_edgeDir == dir) _flip(dir);
+    });
+  }
+
+  void _drop(int layoutId) {
+    _edgeTimer?.cancel();
+    _edgeDir = 0;
+    final work = _work;
+    if (work != null) {
+      final done = work.normalized();
+      unawaited(_save(layoutId, (_) => done));
+      if (_page >= done.pages.length) _page = done.pages.length - 1;
+    }
+    setState(() {
+      _dragId = null;
+      _work = null;
+    });
+  }
+
+  // Menus -----------------------------------------------------------------
+
+  Future<void> _tileMenu(HomeTile tile, StoredLayout stored) async {
+    final app = ref.read(appCatalogProvider)[tile.app];
+    if (app == null) {
+      await _save(stored.id, (h) => h.removeTile(tile.id));
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => TileMenu(
+        app: app,
+        tile: tile,
+        editingHome: _editing,
+        onOpen: () => _open(app, null),
+        onEditPage: app.page == null ? null : () => unawaited(openApp(context, app.id, edit: true)),
+        onEditHome: () => _setEditing(true),
+        onResize: (size, widget) =>
+            _save(stored.id, (h) => h.resizeTile(tile.id, size, widget: widget)),
+        onRemove: app.removable ? () => _remove(tile, stored) : null,
+        onDeleteApp: switch (app.kind) {
+          AppKind.extension => () => _uninstall(app),
+          AppKind.custom => () => _deleteCustom(app, stored),
+          _ => null,
+        },
+      ),
+    );
+  }
+
+  Future<void> _remove(HomeTile tile, StoredLayout stored) async {
+    await _save(stored.id, (h) => h.removeTile(tile.id));
+    if (!mounted) return;
+    showBlockNotice(
+      context,
+      'Removed from Home',
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => ref.read(layoutsProvider.notifier).undo(stored.id),
+      ),
+    );
+  }
+
+  Future<bool> _confirm(String title, String body, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error,
+                foregroundColor: Theme.of(ctx).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(action),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _uninstall(AppSpec app) async {
+    if (!await _confirm(
+      'UNINSTALL ${app.name.toUpperCase()}?',
+      'Its icon and widgets leave every home screen, and changes you made to its page are lost. You can install it again from the Store.',
+      'UNINSTALL',
+    )) {
+      return;
+    }
+    await ref.read(installedExtensionsProvider.notifier).uninstall(app.id);
+  }
+
+  Future<void> _deleteCustom(AppSpec app, StoredLayout stored) async {
+    if (!await _confirm(
+      'DELETE ${app.name.toUpperCase()}?',
+      'Its page and its icon are deleted from this layout.',
+      'DELETE',
+    )) {
+      return;
+    }
+    await ref.read(layoutsProvider.notifier).edit(stored.id, (l) => l.removePage(app.id));
+  }
+
+  Future<void> _add(StoredLayout stored) async {
+    final added = await showModalBottomSheet<AddChoice>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => AddSheet(home: stored.layout.home),
+    );
+    if (added == null || !mounted) return;
+    switch (added) {
+      case AddTile(:final tile):
+        await _save(stored.id, (h) => h.addTile(tile, pageIndex: _page));
+      case NewApp():
+        final id = await newApp(context, ref, stored.id);
+        if (id != null && mounted) {
+          _setEditing(false);
+          await openApp(context, id, edit: true);
+        }
+    }
+  }
+
+  void _open(AppSpec app, Rect? from) {
+    if (_editing) return;
+    unawaited(HapticFeedback.selectionClick());
+    unawaited(openApp(context, app.id, from: from));
+  }
+
+  // Build -----------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = ref.watch(activeLayoutProvider);
+    final editing = ref.watch(homeEditingProvider);
+    final scheme = Theme.of(context).colorScheme;
+    if (editing && !_wiggle.isAnimating) {
+      unawaited(_wiggle.repeat(reverse: true));
+    } else if (!editing && _wiggle.isAnimating) {
+      _wiggle.stop();
+    }
+
+    return switch (layout) {
+      AsyncValue(value: final stored?) when !stored.unreadable => _home(stored, editing, scheme),
+      AsyncValue(value: final stored?) => _Broken(stored: stored),
+      AsyncError(:final error) => Material(
+        color: scheme.surface,
+        child: Center(child: Text('Couldn\'t load your home screen: $error')),
+      ),
+      _ => Material(
+        color: scheme.surface,
+        child: const Center(child: CircularProgressIndicator()),
+      ),
+    };
+  }
+
+  Widget _home(StoredLayout stored, bool editing, ColorScheme scheme) {
+    final home = _work ?? stored.layout.home;
+    final apps = ref.watch(appCatalogProvider);
+    final page = _page.clamp(0, home.pages.length - 1);
+    // The Keyboard widget types from here, so home holds a keyboard field
+    // while it's in front (an open app holds its own).
+    final inFront = ModalRoute.of(context)?.isCurrent ?? true;
+    final typing = inFront && ref.watch(liveKeyboardProvider);
+    final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+
+    return PopScope(
+      canPop: !editing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _setEditing(false);
+      },
+      // A Scaffold, so notices (like "Removed from Home · Undo") show.
+      child: Scaffold(
+        backgroundColor: scheme.surface,
+        // The keyboard covers the bottom of the grid rather than squashing it.
+        resizeToAvoidBottomInset: false,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: CellBackground(
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      DongleHeader(
+                        trailing: [
+                          if (editing) ...[
+                            IconButton(
+                              tooltip: 'Add an app or widget',
+                              onPressed: () => _add(stored),
+                              icon: const Icon(Icons.add),
+                            ),
+                            FilledButton(
+                              onPressed: () => _setEditing(false),
+                              child: const Text('DONE'),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final geo = TileGeometry(box.biggest);
+                            return Stack(
+                              key: _stackKey,
+                              children: [
+                                GestureDetector(
+                                  behavior: HitTestBehavior.translucent,
+                                  // Screen readers get there from a tile's menu instead.
+                                  excludeFromSemantics: true,
+                                  // Hold an empty spot for wiggle mode; tap one to leave it.
+                                  onLongPress: editing
+                                      ? null
+                                      : () {
+                                          unawaited(HapticFeedback.mediumImpact());
+                                          _setEditing(true);
+                                        },
+                                  onTap: editing ? () => _setEditing(false) : null,
+                                  child: PageView.builder(
+                                    controller: _pages,
+                                    physics: _dragId != null
+                                        ? const NeverScrollableScrollPhysics()
+                                        : const PageScrollPhysics(),
+                                    itemCount: home.pages.length,
+                                    onPageChanged: (i) => setState(() => _page = i),
+                                    itemBuilder: (context, i) => TileGrid(
+                                      key: ValueKey(home.pages[i].id),
+                                      tiles: home.pages[i].tiles,
+                                      geo: geo,
+                                      apps: apps,
+                                      layout: stored.layout,
+                                      editing: editing,
+                                      wiggle: _wiggle,
+                                      hiddenId: _dragId,
+                                      onOpen: _open,
+                                      onPressStart: _pressStart,
+                                      onPressMove: _pressMove,
+                                      onPressEnd: (t) => _pressEnd(t, stored),
+                                      onMenu: (t) => _tileMenu(t, stored),
+                                      onRemove: (t) => _remove(t, stored),
+                                    ),
+                                  ),
+                                ),
+                                if (_dragId case final id?)
+                                  if (home.find(id) case (final p, final t))
+                                    Builder(
+                                      builder: (context) {
+                                        final stack =
+                                            _stackKey.currentContext?.findRenderObject()
+                                                as RenderBox?;
+                                        final at =
+                                            stack?.globalToLocal(_finger - _grab) ?? Offset.zero;
+                                        final tile = home.pages[p].tiles[t];
+                                        return Positioned(
+                                          left: at.dx,
+                                          top: at.dy,
+                                          width: _dragSize.width,
+                                          height: _dragSize.height,
+                                          child: IgnorePointer(
+                                            child: Transform.scale(
+                                              scale: 1.08,
+                                              child: TileView(
+                                                tile: tile,
+                                                app: apps[tile.app],
+                                                layout: stored.layout,
+                                                geo: geo,
+                                                lifted: true,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      PageDots(count: home.pages.length, current: page),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (inFront) const Positioned(left: 0, top: 0, right: 0, child: LiveKeyboardCapture()),
+            if (typing)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: keyboardHeight,
+                child: _TypingBar(keyboardUp: keyboardHeight > 0),
+              ),
+            if (editing)
+              const HintOverlay(
+                id: Hints.editHome,
+                title: 'EDITING THE HOME SCREEN',
+                text:
+                    'Drag tiles to move them, even to another page. Tap − to take one off, and + '
+                    'at the top to add apps and widgets. Tap DONE when you\'re finished.',
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Above the keyboard while typing from the home screen: the key bar, for
+/// modifiers, esc, tab and the arrows, and a button to stop.
+class _TypingBar extends ConsumerWidget {
+  final bool keyboardUp;
+
+  const _TypingBar({required this.keyboardUp});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: CbColors.raised(scheme),
+      shape: Border(top: BorderSide(color: scheme.outlineVariant)),
+      child: SafeArea(
+        top: false,
+        bottom: !keyboardUp,
+        child: Row(
+          children: [
+            const Expanded(child: KeyBar(padding: EdgeInsets.fromLTRB(12, 8, 4, 8))),
+            IconButton(
+              tooltip: 'Hide keyboard',
+              onPressed: () => ref.read(liveKeyboardProvider.notifier).set(false),
+              icon: Icon(Icons.keyboard_hide_outlined, color: scheme.primary),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A layout that couldn't be read: say so, and offer to start it afresh.
+class _Broken extends ConsumerWidget {
+  final StoredLayout stored;
+
+  const _Broken({required this.stored});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Couldn\'t read the home screen "${stored.layout.name}".',
+                textAlign: TextAlign.center,
+                style: CbType.mono(14, scheme.onSurface),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () async {
+                  final fresh = await ref.read(firstLayoutProvider)();
+                  await ref
+                      .read(layoutsProvider.notifier)
+                      .save(stored.id, fresh.copyWith(name: stored.layout.name));
+                },
+                child: const Text('START AFRESH'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

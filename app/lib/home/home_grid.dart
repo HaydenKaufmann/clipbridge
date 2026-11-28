@@ -1,0 +1,465 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../store/store_screen.dart';
+import '../theme/cb_theme.dart';
+import '../workspace/model.dart';
+import '../workspace/role_colors.dart';
+import 'app_screen.dart';
+import 'apps.dart';
+import 'home_model.dart';
+import 'pixel_icons.dart';
+
+/// Cell sizes for a home page of [size]: four columns and six rows, with a
+/// tile's box inset in its cells so icons line up and there's room for
+/// labels under them.
+class TileGeometry {
+  static const side = 10.0;
+  static const top = 6.0;
+  static const labelGap = 4.0;
+  static const labelHeight = 14.0;
+
+  final Size size;
+  late final double cellW = (size.width - side * 2) / HomeGrid.columns;
+  late final double cellH = size.height / HomeGrid.rows;
+
+  /// The side of an icon.
+  late final double icon = math.min(
+    64.0,
+    math.min(cellW - 18, cellH - top - labelGap - labelHeight - 6),
+  );
+  late final double insetX = (cellW - icon) / 2;
+
+  TileGeometry(this.size);
+
+  /// The tile's box (icon or widget), without its label.
+  Rect box(int col, int row, TileSize s) => Rect.fromLTWH(
+    side + col * cellW + insetX,
+    row * cellH + top,
+    s.w * cellW - insetX * 2,
+    (s.h - 1) * cellH + icon,
+  );
+
+  /// The cell a tile whose box's top-left is at [p] would snap to.
+  (int, int) cellNear(Offset p) => (
+    ((p.dx - side - insetX) / cellW).round().clamp(0, HomeGrid.columns - 1),
+    ((p.dy - top) / cellH).round().clamp(0, HomeGrid.rows - 1),
+  );
+}
+
+class TileGrid extends StatelessWidget {
+  final List<HomeTile> tiles;
+  final TileGeometry geo;
+  final AppCatalog apps;
+  final Layout layout;
+  final bool editing;
+  final Animation<double> wiggle;
+  final String? hiddenId;
+  final void Function(AppSpec app, Rect? from) onOpen;
+  final void Function(HomeTile, LongPressStartDetails, BuildContext) onPressStart;
+  final void Function(HomeTile, LongPressMoveUpdateDetails, BuildContext) onPressMove;
+  final void Function(HomeTile) onPressEnd;
+  final void Function(HomeTile) onMenu;
+  final void Function(HomeTile) onRemove;
+
+  const TileGrid({
+    super.key,
+    required this.tiles,
+    required this.geo,
+    required this.apps,
+    required this.layout,
+    required this.editing,
+    required this.wiggle,
+    required this.hiddenId,
+    required this.onOpen,
+    required this.onPressStart,
+    required this.onPressMove,
+    required this.onPressEnd,
+    required this.onMenu,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final packed = HomeGrid.pack(tiles);
+    return Stack(
+      children: [
+        for (final (i, p) in packed.placed.indexed)
+          _positioned(context, i, p, geo.box(p.col, p.row, p.tile.size)),
+      ],
+    );
+  }
+
+  Widget _positioned(BuildContext context, int index, TilePlacement p, Rect box) {
+    final tile = p.tile;
+    final app = apps[tile.app];
+    final hidden = tile.id == hiddenId;
+    Widget view = Builder(
+      builder: (tileContext) => _TileGestures(
+        editing: editing,
+        onStart: (d) => onPressStart(tile, d, tileContext),
+        onMove: (d) => onPressMove(tile, d, tileContext),
+        onEnd: () => onPressEnd(tile),
+        child: TileView(
+          tile: tile,
+          app: app,
+          layout: layout,
+          geo: geo,
+          editing: editing,
+          onOpen: app == null ? null : () => onOpen(app, globalRectOf(tileContext)),
+          onMenu: () => onMenu(tile),
+        ),
+      ),
+    );
+    // Always wrapped the same way, so lifting a tile mid-gesture doesn't
+    // rebuild (and cancel) the gesture under the finger.
+    final wiggling = editing && !hidden;
+    final phase = (index.isEven ? 1.0 : -1.0) * (tile.isIcon ? 1 : 0.35);
+    view = AnimatedBuilder(
+      animation: wiggle,
+      child: view,
+      builder: (_, child) => Transform.rotate(
+        angle: wiggling ? (wiggle.value - 0.5) * 0.045 * phase : 0,
+        child: child,
+      ),
+    );
+    return AnimatedPositioned(
+      key: ValueKey(tile.id),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height + TileGeometry.labelGap + TileGeometry.labelHeight,
+      child: Opacity(
+        opacity: hidden ? 0 : 1,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(child: view),
+            if (editing && !hidden && (app?.removable ?? true))
+              Positioned(
+                left: -13,
+                top: -13,
+                child: _RemoveBadge(name: app?.name ?? 'tile', onTap: () => onRemove(tile)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hold to start a drag (at once in wiggle mode), move to drag, release to drop.
+class _TileGestures extends StatelessWidget {
+  final bool editing;
+  final void Function(LongPressStartDetails) onStart;
+  final void Function(LongPressMoveUpdateDetails) onMove;
+  final VoidCallback onEnd;
+  final Widget child;
+
+  const _TileGestures({
+    required this.editing,
+    required this.onStart,
+    required this.onMove,
+    required this.onEnd,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    void setUp(LongPressGestureRecognizer r) => r
+      ..onLongPressStart = onStart
+      ..onLongPressMoveUpdate = onMove
+      ..onLongPressEnd = (_) {
+        onEnd();
+      };
+    // Both recognizers stay for the tile's life, so going into wiggle mode
+    // mid-press doesn't cancel the press. Which one tracks a touch is
+    // decided when it starts: quick in wiggle mode, a proper hold otherwise.
+    return RawGestureDetector(
+      gestures: {
+        _Press: GestureRecognizerFactoryWithHandlers<_Press>(
+          () => _Press(duration: const Duration(milliseconds: 400)),
+          (r) => setUp(r..allowed = () => !editing),
+        ),
+        _QuickPress: GestureRecognizerFactoryWithHandlers<_QuickPress>(
+          _QuickPress.new,
+          (r) => setUp(r..allowed = () => editing),
+        ),
+      },
+      child: child,
+    );
+  }
+}
+
+/// A hold that only tracks touches that start while [allowed] says so.
+class _Press extends LongPressGestureRecognizer {
+  bool Function() allowed = () => true;
+
+  _Press({super.duration});
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) => allowed() && super.isPointerAllowed(event);
+}
+
+class _QuickPress extends _Press {
+  _QuickPress() : super(duration: const Duration(milliseconds: 120));
+}
+
+/// One tile: the icon or widget box, and the app's name under it.
+class TileView extends StatelessWidget {
+  final HomeTile tile;
+  final AppSpec? app;
+  final Layout layout;
+  final TileGeometry geo;
+  final bool editing;
+  final bool lifted;
+  final VoidCallback? onOpen;
+  final VoidCallback? onMenu;
+
+  const TileView({
+    super.key,
+    required this.tile,
+    required this.app,
+    required this.layout,
+    required this.geo,
+    this.editing = false,
+    this.lifted = false,
+    this.onOpen,
+    this.onMenu,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final app = this.app;
+    final name = app?.name ?? 'Missing app';
+    final widgetSpec = tile.widget == null ? null : app?.widget(tile.widget!);
+    final accent = roleColors(scheme, app?.accent ?? ThemeRole.neutral);
+
+    Widget box;
+    if (app == null || (tile.widget != null && widgetSpec == null)) {
+      box = _Frame(
+        child: Center(
+          child: Icon(Icons.help_outline, color: scheme.error, size: geo.icon * 0.4),
+        ),
+      );
+    } else if (widgetSpec == null) {
+      box = Semantics(
+        button: true,
+        label: name,
+        onLongPressHint: 'options',
+        excludeSemantics: true,
+        onTap: editing ? onMenu : onOpen,
+        onLongPress: onMenu,
+        child: GestureDetector(
+          onTap: editing ? onMenu : onOpen,
+          child: AppIcon(app: app, size: geo.icon, color: accent),
+        ),
+      );
+    } else {
+      Widget content = widgetSpec.build(
+        context,
+        TileContext(app: app, tile: tile, page: app.pageIn(layout)),
+      );
+      if (editing || lifted) {
+        content = IgnorePointer(child: content);
+      } else if (widgetSpec.capturesTouch) {
+        // Keep swipes on it from turning the page.
+        content = RawGestureDetector(
+          gestures: {
+            EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+              EagerGestureRecognizer.new,
+              (_) {},
+            ),
+          },
+          child: content,
+        );
+      }
+      box = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: editing ? onMenu : null,
+        child: _Frame(lifted: lifted, child: content),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: box),
+        const SizedBox(height: TileGeometry.labelGap),
+        SizedBox(
+          height: TileGeometry.labelHeight,
+          child: GestureDetector(
+            // The icon above is the button for screen readers.
+            excludeFromSemantics: true,
+            onTap: editing ? onMenu : onOpen,
+            child: ExcludeSemantics(
+              excluding: widgetSpec == null,
+              child: Text(
+                name,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: CbType.mono(10, scheme.onSurface, weight: FontWeight.w500),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Frame extends StatelessWidget {
+  final Widget child;
+  final bool lifted;
+
+  const _Frame({required this.child, this.lifted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: CbColors.card(scheme),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+        boxShadow: lifted ? CbColors.glow(scheme, blur: 20) : null,
+      ),
+      child: child,
+    );
+  }
+}
+
+class AppIcon extends StatelessWidget {
+  final AppSpec app;
+  final double size;
+  final RoleColors color;
+
+  const AppIcon({super.key, required this.app, required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.container,
+        borderRadius: BorderRadius.circular(size * 0.22),
+        border: Border.all(color: color.main, width: 1.5),
+      ),
+      alignment: Alignment.center,
+      child: PixelIcon(app.icon, size: size * 0.56, color: color.onContainer),
+    );
+    if (app.id != AppIds.store) return Center(child: icon);
+    // The Store's icon counts the updates waiting.
+    return Center(
+      child: Consumer(
+        builder: (context, ref, child) {
+          final n = ref.watch(storeUpdatesProvider).length;
+          if (n == 0) return child!;
+          final scheme = Theme.of(context).colorScheme;
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              child!,
+              Positioned(
+                right: -6,
+                top: -6,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.error,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    '$n',
+                    semanticsLabel: '$n updates',
+                    style: CbType.mono(11, scheme.onError, weight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+        child: icon,
+      ),
+    );
+  }
+}
+
+class _RemoveBadge extends StatelessWidget {
+  final String name;
+  final VoidCallback onTap;
+
+  const _RemoveBadge({required this.name, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: 'Remove $name from Home',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        // A 44 pt target, bigger than it looks.
+        child: Padding(
+          padding: const EdgeInsets.all(11),
+          child: Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(4),
+              border: Border.all(color: scheme.outline),
+            ),
+            child: Icon(Icons.remove, size: 16, color: scheme.onSurface),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class PageDots extends StatelessWidget {
+  final int count;
+  final int current;
+
+  const PageDots({super.key, required this.count, required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Page ${current + 1} of $count',
+      child: SizedBox(
+        height: 22,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < count; i++)
+              Container(
+                width: 7,
+                height: 7,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: i == current ? scheme.primary : scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -21,6 +21,10 @@ pub enum DeviceLine<'a> {
     },
     /// The phone wants this computer's clipboard; the id goes back in the reply.
     Get(&'a str),
+    /// The phone is checking the agent is there; answer with [`pong`].
+    Ping(&'a str),
+    /// A command request from the phone (JSON, docs/app-commands.md); answer with [`runout`].
+    Run { id: &'a str, request: Vec<u8> },
     /// A protocol line we couldn't make sense of.
     Malformed(&'a str),
     /// Anything else: the dongle's log output.
@@ -46,13 +50,48 @@ pub fn parse(line: &str) -> DeviceLine<'_> {
             }
         }
         Some("GET") => match parts.next() {
-            Some(id) if id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit()) => {
-                DeviceLine::Get(id)
-            }
+            Some(id) if is_request_id(id) => DeviceLine::Get(id),
+            _ => DeviceLine::Malformed(line),
+        },
+        Some("PING") => match parts.next() {
+            Some(id) if is_request_id(id) => DeviceLine::Ping(id),
+            _ => DeviceLine::Malformed(line),
+        },
+        Some("RUN") => match (parts.next(), parts.next()) {
+            (Some(id), Some(b64)) if is_request_id(id) => match STANDARD.decode(b64) {
+                Ok(request) => DeviceLine::Run { id, request },
+                Err(_) => DeviceLine::Malformed(line),
+            },
             _ => DeviceLine::Malformed(line),
         },
         _ => DeviceLine::Malformed(line),
     }
+}
+
+/// A request id from the phone: 8 bytes as hex.
+fn is_request_id(id: &str) -> bool {
+    id.len() == 16 && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// What the agent is, for the phone: `clipbridge-agent/0.2.0 macos/aarch64`.
+pub fn identity() -> String {
+    format!(
+        "{}/{} {}/{}",
+        env!("CARGO_PKG_NAME"),
+        env!("CARGO_PKG_VERSION"),
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    )
+}
+
+/// The answer to PING.
+pub fn pong(id: &str) -> String {
+    format!("{PREFIX}PONG {id} {}\n", identity())
+}
+
+/// The answer to RUN: the reply JSON.
+pub fn runout(id: &str, reply: &str) -> String {
+    format!("{PREFIX}RUNOUT {id} {}\n", STANDARD.encode(reply))
 }
 
 pub fn hello() -> String {
@@ -137,6 +176,42 @@ mod tests {
             DeviceLine::Malformed(_)
         ));
         assert!(matches!(parse("#CB1 GET"), DeviceLine::Malformed(_)));
+    }
+
+    #[test]
+    fn parses_and_answers_ping() {
+        assert_eq!(
+            parse("#CB1 PING 00112233aabbccdd\n"),
+            DeviceLine::Ping("00112233aabbccdd")
+        );
+        assert!(matches!(parse("#CB1 PING 12"), DeviceLine::Malformed(_)));
+        let reply = pong("00112233aabbccdd");
+        assert!(reply.starts_with("#CB1 PONG 00112233aabbccdd clipbridge-agent/"));
+        assert!(reply.ends_with('\n'));
+        assert_eq!(reply.trim_end().split(' ').count(), 5);
+    }
+
+    #[test]
+    fn parses_run_and_answers_it() {
+        assert_eq!(
+            parse("#CB1 RUN 00112233aabbccdd eyJvcCI6InN0YXR1cyJ9\n"),
+            DeviceLine::Run {
+                id: "00112233aabbccdd",
+                request: br#"{"op":"status"}"#.to_vec()
+            }
+        );
+        assert!(matches!(
+            parse("#CB1 RUN 00112233aabbccdd !!"),
+            DeviceLine::Malformed(_)
+        ));
+        assert!(matches!(
+            parse("#CB1 RUN 12 e30="),
+            DeviceLine::Malformed(_)
+        ));
+        assert_eq!(
+            runout("00112233aabbccdd", "{}"),
+            "#CB1 RUNOUT 00112233aabbccdd e30=\n"
+        );
     }
 
     #[test]

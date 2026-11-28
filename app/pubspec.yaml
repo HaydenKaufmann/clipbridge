@@ -45,6 +45,7 @@ dependencies:
   sqflite_sqlcipher: ^3.4.1
   local_auth: ^3.0.2
   file_selector: ^1.1.0
+  flutter_js: ^0.8.7
 
 dev_dependencies:
   flutter_test:
@@ -88,6 +89,10 @@ flutter:
     - assets/fonts/OFL-JetBrainsMono.txt
     # Signed dongle firmware (.cbfw) offered by "update firmware"; see the README there.
     - assets/firmware/
+    # Bundled home screens; see lib/workspace/templates.dart.
+    - assets/templates/
+    # The store's sample catalogue, until it comes from GitHub; see docs/extensions.md.
+    - assets/store/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

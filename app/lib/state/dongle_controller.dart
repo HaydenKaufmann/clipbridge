@@ -15,102 +15,10 @@ import '../crypto/key_store.dart';
 import '../firmware/firmware_image.dart';
 import '../firmware/firmware_updater.dart';
 import '../pairing/pairing_session.dart';
+export 'dongle_state.dart';
+import 'dongle_state.dart';
 
 final keyStoreProvider = Provider<KeyStore>((ref) => KeyStore());
-
-enum DongleConnection { bluetoothOff, searching, connecting, connected }
-
-class DongleState {
-  final DongleConnection connection;
-  final ClipBridgeDevice? device;
-  final DeviceStatus? status;
-  final PairingStatus? pairing;
-
-  /// The connected dongle's protocol and firmware; null until read.
-  final DongleVersion? version;
-  final bool checkingPairing;
-  final bool paired; // session key active: sends are encrypted to this dongle
-  final double? progress; // 0..1 while a send is in flight
-  final List<String> log;
-  final List<KnownDongle> known; // paired dongles, with the user's names
-  final String? targetId; // the dongle to connect to; null = any paired one
-
-  const DongleState({
-    this.connection = DongleConnection.searching,
-    this.device,
-    this.status,
-    this.pairing,
-    this.version,
-    this.checkingPairing = false,
-    this.paired = false,
-    this.progress,
-    this.log = const [],
-    this.known = const [],
-    this.targetId,
-  });
-
-  bool get canSend => connection == DongleConnection.connected && paired;
-
-  /// The connected dongle's firmware can be updated from the app (protocol 3 or later).
-  bool get canUpdateFirmware => version?.canUpdateOverBle ?? false;
-
-  /// The connected dongle can press media keys (protocol 4 or later).
-  bool get canSendMediaKeys => version?.canSendMediaKeys ?? false;
-
-  /// The connected dongle and this app can't work together: one of them needs updating.
-  VersionCheck? get mismatch => switch (version?.check) {
-    VersionCheck.ok || null => null,
-    final c => c,
-  };
-
-  /// The connected dongle, if it's one this phone has paired with.
-  KnownDongle? get current {
-    final id = device?.device.remoteId.str;
-    return id == null ? null : known.where((d) => d.id == id).firstOrNull;
-  }
-
-  /// The connected dongle's name: the user's, else what it advertises.
-  String get name {
-    if (current case final d?) return d.name;
-    final n = device?.device.platformName ?? '';
-    return n.isEmpty ? 'ClipBridge' : n;
-  }
-
-  /// What the app is looking for while not connected.
-  String get targetName {
-    final t = known.where((d) => d.id == targetId).firstOrNull;
-    return t?.name ?? (known.length == 1 ? known.single.name : 'your dongle');
-  }
-
-  DongleState copyWith({
-    DongleConnection? connection,
-    ClipBridgeDevice? device,
-    bool clearDevice = false,
-    DeviceStatus? status,
-    PairingStatus? pairing,
-    DongleVersion? version,
-    bool? checkingPairing,
-    bool? paired,
-    double? progress,
-    bool clearProgress = false,
-    List<String>? log,
-    List<KnownDongle>? known,
-    String? targetId,
-    bool clearTarget = false,
-  }) => DongleState(
-    connection: connection ?? this.connection,
-    device: clearDevice ? null : (device ?? this.device),
-    status: clearDevice ? null : (status ?? this.status),
-    pairing: clearDevice ? null : (pairing ?? this.pairing),
-    version: clearDevice ? null : (version ?? this.version),
-    checkingPairing: checkingPairing ?? this.checkingPairing,
-    paired: clearDevice ? false : (paired ?? this.paired),
-    progress: clearProgress ? null : (progress ?? this.progress),
-    log: log ?? this.log,
-    known: known ?? this.known,
-    targetId: clearTarget ? null : (targetId ?? this.targetId),
-  );
-}
 
 final dongleProvider = NotifierProvider<DongleController, DongleState>(DongleController.new);
 
@@ -598,6 +506,38 @@ class DongleController extends Notifier<DongleState> {
     );
     return clip;
   }
+
+  /// Checks the desktop agent answers, through the dongle: how long the
+  /// round trip took and what the agent says it is.
+  Future<AgentPing> pingAgent() async {
+    final cb = state.device;
+    if (cb == null || !state.paired) throw StateError('Not connected to a paired dongle.');
+    final watch = Stopwatch()..start();
+    final reply = await cb.pingAgent();
+    watch.stop();
+    if (reply.mime != 'x-cb/pong') throw const FormatException('not a pong');
+    final ping = AgentPing.parse(utf8.decode(reply.data, allowMalformed: true), watch.elapsed);
+    _log('The agent answered in ${watch.elapsedMilliseconds} ms (${ping.identity})');
+    return ping;
+  }
+
+  /// Sends a command request to the desktop agent and returns its JSON reply
+  /// (docs/app-commands.md).
+  Future<Map<String, Object?>> agentRun(Map<String, Object?> request) async {
+    final cb = state.device;
+    if (cb == null || !state.paired) throw StateError('Not connected to a paired dongle.');
+    final reply = await cb.runRequest(utf8.encode(jsonEncode(request)));
+    if (reply.mime != 'x-cb/runout') throw const FormatException('not a run reply');
+    final decoded = jsonDecode(utf8.decode(reply.data, allowMalformed: true));
+    if (decoded is! Map) throw const FormatException('not a run reply');
+    return decoded.cast<String, Object?>();
+  }
+
+  /// Whether the desktop agent is running on the computer, as the dongle
+  /// last reported; null when not connected to a paired dongle.
+  bool? get agentRunning => state.paired && state.connection == DongleConnection.connected
+      ? state.status?.clipboardMode ?? false
+      : null;
 
   /// Remote-control input (see remote/input_ops.dart). Fire-and-forget.
   Future<void> sendInput(Uint8List ops) async {

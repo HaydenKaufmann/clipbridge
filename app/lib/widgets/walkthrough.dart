@@ -15,8 +15,8 @@ class Walkthrough extends Notifier<int?> {
 
   static const steps = [
     'Copy anything on your phone, then tap SEND CLIPBOARD. Text and images both work.',
-    'Everything you send lands in history. Tap an item to send it again; save the ones you reuse to the LIBRARY.',
-    'LIBRARY keeps named text, shortcuts and macros. REMOTE is a trackpad and keyboard. DONGLE goes back to your dongles.',
+    'Everything you send lands in history. Tap an item to send it again; hold it to save it to your library.',
+    'Swipe up on the bar below to go home. Hold the home screen to move, resize and add apps, and find more in the Store.',
   ];
 
   @override
@@ -74,15 +74,13 @@ class WalkthroughCard extends ConsumerWidget {
         label: 'Getting started, step ${step + 1} of ${Walkthrough.steps.length}',
         child: Material(
           color: scheme.inverseSurface,
-          borderRadius: BorderRadius.circular(8),
           elevation: 8,
           shadowColor: Colors.black,
-          shape: dark
-              ? RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: scheme.primary),
-                )
-              : null,
+          // Material takes a shape or a borderRadius, never both.
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: dark ? BorderSide(color: scheme.primary) : BorderSide.none,
+          ),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -94,7 +92,7 @@ class WalkthroughCard extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         'GETTING STARTED · ${step + 1}/${Walkthrough.steps.length}',
-                        style: CbType.pixel(12, scheme.onInverseSurface),
+                        style: CbType.heading(context, 12, scheme.onInverseSurface),
                       ),
                     ),
                     for (var i = 0; i < Walkthrough.steps.length; i++)
