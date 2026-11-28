@@ -51,6 +51,26 @@ void main() {
   sqfliteFfiInit();
 
   group('extension checks', () {
+    test('a script that runs commands lists them and has an Output block', () async {
+      final ext = goodExtension(
+        script: "async function hello() { const r = await cb.run('test'); cb.report({title: 'T', summary: r.output}); }",
+      );
+      var check = await checkExtension(jsonEncode(ext));
+      expect(check.problems, [
+        'The script runs command "test", which "commands" doesn\'t list.',
+        contains('no "output" block'),
+      ]);
+      final page = ext['page']! as Map<String, Object?>;
+      final grid = (page['sections']! as List).first as Map<String, Object?>;
+      (grid['blocks']! as List).add({'id': 'out', 'module': 'output'});
+      ext['commands'] = [
+        {'id': 'test', 'title': 'Run tests', 'run': 'npm test'},
+      ];
+      check = await checkExtension(jsonEncode(ext));
+      expect(check.problems, isEmpty);
+      expect(check.manifest!.permissions.map((p) => p.name), contains('runCommands'));
+    });
+
     test('a good extension passes, gets an ai. id and its author', () async {
       final check = await checkExtension(jsonEncode(goodExtension()));
       expect(check.problems, isEmpty);

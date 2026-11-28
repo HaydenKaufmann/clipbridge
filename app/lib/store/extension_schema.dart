@@ -79,6 +79,26 @@ Map<String, Object?> extensionSchema() {
         ),
         'page': {ref: r'#/$defs/page'},
         'widgets': listOf({ref: r'#/$defs/widget'}, max: 8),
+        'commands': listOf(
+          obj(
+            {
+              'id': str(pattern: r'^[a-z][a-z0-9_-]{0,31}$'),
+              'title': str(min: 1, max: 40),
+              'run': str(
+                min: 1,
+                max: 2000,
+                description:
+                    'The exact command, run in the computer\'s shell. {name} placeholders are '
+                    'filled (quoted) from the script\'s cb.run arguments.',
+              ),
+              'cwd': str(max: 300, description: 'Where it starts, e.g. ~/code/web.'),
+              'timeout': {'type': 'integer', 'minimum': 1, 'maximum': 3600},
+            },
+            required: ['id', 'title', 'run'],
+            description: 'A command the app can run on the computer, approved at install.',
+          ),
+          max: 32,
+        ),
         'script': str(
           max: 65536,
           description:
@@ -99,7 +119,17 @@ Map<String, Object?> extensionSchema() {
           'background': enumOf([for (final b in PageBackground.values) b.name]),
           'accent': enumOf(roles),
           'actions': listOf({ref: r'#/$defs/block'}, max: 4),
-          'sections': listOf({ref: r'#/$defs/section'}, max: 12),
+          'tabs': listOf(
+            obj(
+              {'id': id, 'title': str(min: 1, max: 16), 'icon': enumOf(blockIcons)},
+              required: ['id', 'title'],
+              description:
+                  'A page within the app, shown as a tab under the header. Each '
+                  'section names the tab it is on with "tab".',
+            ),
+            max: 8,
+          ),
+          'sections': listOf({ref: r'#/$defs/section'}, max: 32),
         },
         required: ['title', 'sections'],
       ),
@@ -108,6 +138,7 @@ Map<String, Object?> extensionSchema() {
           obj(
             {
               'id': id,
+              'tab': id,
               'type': {'const': 'grid'},
               'dock': {'type': 'boolean'},
               'blocks': listOf({ref: r'#/$defs/block'}, max: 24),
@@ -117,6 +148,7 @@ Map<String, Object?> extensionSchema() {
           obj(
             {
               'id': id,
+              'tab': id,
               'type': {'const': 'fill'},
               'flex': {'type': 'integer', 'minimum': 1, 'maximum': 10},
               'block': {ref: r'#/$defs/block'},
@@ -134,7 +166,22 @@ Map<String, Object?> extensionSchema() {
           'settings': {
             'type': 'object',
             'properties': {
-              'label': str(max: 40),
+              'label': str(
+                max: 40,
+                description:
+                    'A button\'s label. Fits in full: 15 characters on a 2-column '
+                    'button, 28 on 3, 40 on 4; 12 on a 1-column 2-row button, 30 on a 2-column '
+                    '2-row one. A 1-column 1-row button shows only its icon.',
+              ),
+              'info': str(
+                max: 400,
+                description:
+                    'A button\'s explanation, shown when it\'s held: what it does, '
+                    'when to use it.',
+              ),
+              'title': str(max: 60, description: 'A note\'s heading.'),
+              'text': str(max: 1000, description: 'A note\'s text.'),
+              'code': str(max: 500, description: 'A command shown in a note; tap to copy.'),
               'icon': enumOf(blockIcons),
               'color': enumOf(roles),
               'filled': {'type': 'boolean'},

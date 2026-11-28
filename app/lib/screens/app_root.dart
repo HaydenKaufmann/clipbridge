@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../home/home_screen.dart';
+import '../store/extension_store.dart';
 import '../welcome/welcome.dart';
 import '../welcome/welcome_screen.dart';
 
@@ -12,6 +13,9 @@ class AppRoot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Installed at launch, not when home opens: the welcome's checklist
+    // opens Computer Setup before home is ever shown.
+    ref.listen(defaultExtensionsProvider, (_, _) {});
     final Widget child = switch (ref.watch(welcomeProvider)) {
       AsyncData(value: false) => WelcomeScreen(
         key: const ValueKey('welcome'),

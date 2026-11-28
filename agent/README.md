@@ -40,6 +40,10 @@ clipbridge-agent [command] [--verbose]
   run         Run in the foreground (default)
   install     Start now and at every login
   uninstall   Stop, and don't start at login
+  shell enable [--folder PATH]...
+              Let your phone's apps run commands here (in PATH, or your home folder)
+  shell disable
+  shell status
   version     Print the version
   --verbose   Also print the dongle's log output
 ```
@@ -69,6 +73,24 @@ need administrator rights:
 Only one copy runs at a time (it holds `127.0.0.1:47191`); a second one says so and exits.
 It answers the app's ping (`#CB1 PING`) with its version and OS.
 
+## Running commands for apps
+
+Apps on the phone can run commands they listed when you installed them, and read what they
+print ([docs/app-commands.md](../docs/app-commands.md)). This is **off until you turn it on
+here**:
+
+```
+clipbridge-agent shell enable                      # commands may start in your home folder
+clipbridge-agent shell enable --folder ~/code      # or only in these folders
+clipbridge-agent shell disable
+```
+
+The setting lives in `agent.json` in `~/Library/Application Support/clipbridge/` (macOS),
+`%APPDATA%\clipbridge\` (Windows) or `~/.config/clipbridge/` (Linux), and takes effect without
+a restart. Commands run through your login shell (`$SHELL -lc`, or PowerShell on Windows) with
+no input, at most 4 at once, each stopped after its timeout (5 minutes unless the app says
+otherwise, an hour at most). Each keeps its last 2 MB of output for the phone to read.
+
 ## How it works
 
 1. Finds the dongle's serial port by USB VID `0x303a` / PID `0x4005`.
@@ -90,7 +112,8 @@ Protocol details: [docs/protocol.md](../docs/protocol.md#desktop-agent-usb-cdc).
 |---|---|
 | `src/main.rs` | CLI, port discovery, the connect/read loop, `set_clipboard()` per content type |
 | `src/protocol.rs` | `#CB1` line parsing and formatting, with unit tests |
-| `src/launchd.rs` | macOS start-at-login (`install` / `uninstall`); stubs elsewhere |
+| `src/autostart.rs` | start at login (`install` / `uninstall`) on macOS, Windows and Linux |
+| `src/shell.rs` | `shell enable`, and the command jobs apps run (`#CB1 RUN`), with unit tests |
 
 ## Development
 

@@ -49,7 +49,7 @@ final systemPromptProvider = FutureProvider<String>((ref) async {
   try {
     final catalogue = (await ref.read(catalogueProvider.future)).catalogue;
     examples = [
-      for (final id in ['dev-server', 'media-presenter']) ?catalogue.byId(id),
+      for (final id in ['computer-setup', 'library']) ?catalogue.byId(id),
     ];
   } on Object {
     // Examples help but aren't needed.

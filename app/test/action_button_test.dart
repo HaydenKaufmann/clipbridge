@@ -284,12 +284,14 @@ void main() {
           find.widgetWithText(TextField, 'leave empty to name it after what it does'),
           'Status',
         );
-        final sheet = find
+        final sheetElement = find
             .ancestor(
               of: find.widgetWithText(TextField, 'leave empty to name it after what it does'),
               matching: find.byType(Scrollable),
             )
+            .evaluate()
             .first;
+        final sheet = find.byElementPredicate((e) => e == sheetElement);
         await tester.scrollUntilVisible(find.text('Solid'), 200, scrollable: sheet);
         await tester.tap(find.bySemanticsLabel('tertiary colour'));
         await tester.pumpAndSettle();

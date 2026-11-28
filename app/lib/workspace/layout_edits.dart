@@ -52,21 +52,28 @@ extension PageEdits on PageSpec {
   /// Adds [block] where it can go: the header, a new fill section, or grid
   /// section [sectionId] (a new grid section if null). New sections go above
   /// any docked ones, so docked sections stay at the bottom.
-  PageSpec addBlock(BlockSpec block, Placement where, {String? sectionId}) {
+  PageSpec addBlock(BlockSpec block, Placement where, {String? sectionId, String? tab}) {
     switch (where) {
       case Placement.header:
         return copyWith(headerActions: [...headerActions, block]);
       case Placement.fill:
-        return _insertSection(FillSection(id: newId(), block: block));
+        return _insertSection(FillSection(id: newId(), block: block, tab: tab));
       case Placement.grid:
         final target = sections
             .whereType<GridSection>()
             .where((s) => s.id == sectionId)
             .firstOrNull;
-        if (target == null) return _insertSection(GridSection(id: newId(), blocks: [block]));
+        if (target == null) {
+          return _insertSection(GridSection(id: newId(), blocks: [block], tab: tab));
+        }
         return _replaceSection(
           target.id,
-          GridSection(id: target.id, blocks: [...target.blocks, block], docked: target.docked),
+          GridSection(
+            id: target.id,
+            blocks: [...target.blocks, block],
+            docked: target.docked,
+            tab: target.tab,
+          ),
         );
     }
   }
@@ -103,6 +110,7 @@ extension PageEdits on PageSpec {
                         if (b.id != blockId) b,
                     ],
                     docked: docked,
+                    tab: s.tab,
                   ),
           _ => s,
         },
@@ -121,11 +129,13 @@ extension PageEdits on PageSpec {
               id: s.id,
               blocks: [for (final b in blocks) apply(b)],
               docked: docked,
+              tab: s.tab,
             ),
             FillSection(:final block, :final flex) => FillSection(
               id: s.id,
               block: apply(block),
               flex: flex,
+              tab: s.tab,
             ),
             UnknownSection() => s,
           },
@@ -142,7 +152,7 @@ extension PageEdits on PageSpec {
       sections: [
         for (final s in sections)
           if (s case GridSection(:final blocks, :final docked) when blocks.any(hit))
-            GridSection(id: s.id, blocks: _move(blocks, hit, delta), docked: docked)
+            GridSection(id: s.id, blocks: _move(blocks, hit, delta), docked: docked, tab: s.tab)
           else
             s,
       ],
@@ -182,7 +192,7 @@ extension PageEdits on PageSpec {
       for (final x in sections)
         if (x.id != sectionId) x,
     ];
-    final changed = GridSection(id: s.id, blocks: s.blocks, docked: docked);
+    final changed = GridSection(id: s.id, blocks: s.blocks, docked: docked, tab: s.tab);
     final firstDocked = rest.indexWhere((x) => x is GridSection && x.docked);
     return copyWith(
       sections: docked
@@ -196,7 +206,7 @@ extension PageEdits on PageSpec {
     sections: [
       for (final s in sections)
         if (s case FillSection(:final block) when s.id == sectionId)
-          FillSection(id: s.id, block: block, flex: flex.clamp(1, 10))
+          FillSection(id: s.id, block: block, flex: flex.clamp(1, 10), tab: s.tab)
         else
           s,
     ],
@@ -217,6 +227,7 @@ extension PageEdits on PageSpec {
       headerActions: [for (final b in headerActions) fresh(b)],
       background: background,
       accent: accent,
+      tabs: tabs,
       sections: [
         for (final s in sections)
           switch (s) {
@@ -224,13 +235,15 @@ extension PageEdits on PageSpec {
               id: newId(),
               blocks: [for (final b in blocks) fresh(b)],
               docked: docked,
+              tab: s.tab,
             ),
             FillSection(:final block, :final flex) => FillSection(
               id: newId(),
               block: fresh(block),
               flex: flex,
+              tab: s.tab,
             ),
-            UnknownSection(:final raw) => UnknownSection(newId(), raw),
+            UnknownSection(:final raw) => UnknownSection(newId(), raw, tab: s.tab),
           },
       ],
     );

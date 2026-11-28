@@ -57,9 +57,28 @@ the app) can write one, and it can be checked before it's installed.
 | `icon` | A pixel icon (`app/lib/home/pixel_icons.dart`: `keyboard`, `mouse`, `clipboard`, `history`, `dongle`, `gear`, `store`, `bookmark`, `duck`, `slides`, `deck`, `pointer`, `star`, `terminal`, `play`, `blank`) or any page icon name (`app/lib/workspace/icons.dart`). |
 | `accent` | `primary`, `secondary`, `tertiary`, `error` or `neutral`: theme roles, so it follows the user's theme. |
 | `page` | A page in the layout format (`docs/modular-frontend.md`): header actions and sections of blocks. |
+| `page.tabs` | Optional: up to 8 pages within the app, shown as tabs under the header (`[{"id": "git", "title": "GIT", "icon": "code"}]`). Each section names its tab with `"tab": "git"`; a section naming none shows on the first. Swiping changes tab unless a tab has a fill block. |
 | `widgets` | Each is some blocks drawn inside a home tile. Sizes: `2x1`, `3x1`, `4x1`, `2x2`, `4x2`, `4x4` (an icon, `1x1`, always exists). A block's `span` is in the tile's own columns; a lone block fills the tile. |
 | `permissions` | See below. |
 | `script` | Optional JavaScript (64 KB at most) that `script` buttons call. See [Scripts](#scripts). |
+
+### Commands
+
+An extension can list commands to run on the computer (`commands`), approved at install, and
+call them from its script with `cb.run(id, args)`; `cb.report({...})` shows a tidy result in
+its `output` block. See [app-commands.md](app-commands.md).
+
+### Labels, explanations and notes
+
+A button's label shrinks (from 12 pt to 9 pt) before it's cut off. What fits
+in full, on a small phone: 15 characters on a 2-column button, 28 on 3, 40 on
+4; 12 on a 1-column 2-row button and 30 on a 2-column 2-row one. A 1-column
+1-row button shows only its icon. AI-made extensions with longer labels fail
+the checks.
+
+Explain with words instead: a button's `info` setting (400 characters) is
+shown when the button is held, and a `note` block (`title`, `text` and an
+optional `code` line that copies when tapped) explains a page or a command.
 
 ## Permissions
 

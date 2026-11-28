@@ -181,6 +181,20 @@ class ChatRepository {
       Artifact.fromRow(r),
   ];
 
+  /// The extension artifact whose manifest has id [extensionId] (the newest,
+  /// if several do): what an installed AI-made app was made from.
+  Future<Artifact?> artifactForExtension(String extensionId) async {
+    for (final a in await artifacts()) {
+      if (a.kind != ArtifactKind.extension) continue;
+      try {
+        if (jsonDecode(a.content) case {'id': final String id} when id == extensionId) return a;
+      } on FormatException {
+        continue;
+      }
+    }
+    return null;
+  }
+
   Future<Artifact?> artifact(int id) async {
     final rows = await _db.query('artifacts', where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : Artifact.fromRow(rows.first);

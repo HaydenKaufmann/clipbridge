@@ -241,6 +241,13 @@ old reply can't be passed off as a new one. The dongle → app counter is reserv
 pairs again: the session key depends only on the two long-term keys, so a repeated counter
 would repeat a GCM nonce. If the reservation can't be saved, the dongle doesn't send.
 
+**Running commands.** `x-cb/run` carries `[request id 8][request JSON]` (at most 8 KB of
+JSON) on the same path: the dongle sends `#CB1 RUN <request id hex> <base64 JSON>` to the agent,
+and the agent's `RUNOUT` comes back as an encrypted reply whose content type is `x-cb/runout`
+and whose data is the reply JSON. The phone runs a command as a job (start, then read its
+output until it's done). Requests, replies and the safety rules are in
+[app-commands.md](app-commands.md).
+
 ## Firmware update
 
 The phone sends new firmware as encrypted messages of type `x-cb/ota`, so only the paired
@@ -289,7 +296,7 @@ dongle stores the image's security version and refuses lower ones from then on.
 
 ## Routing
 
-After decryption, `x-cb/name`, `x-cb/get`, `x-cb/ping` and `x-cb/ota` are handled as above and
+After decryption, `x-cb/name`, `x-cb/get`, `x-cb/ping`, `x-cb/run` and `x-cb/ota` are handled as above and
 `x-cb/input` goes to USB HID.
 Everything else goes to the desktop agent if one is present.
 Without an agent it types `text/plain` up to 8 KB and rejects anything else (`0x88`/`0x89`).
@@ -313,6 +320,8 @@ Agent lines start with `#CB1 ` and end with `\n`; the agent ignores every other 
 | agent → dongle | `#CB1 NONE <request id hex> <reason>` | nothing to send: `empty`, `image` (not sent yet), `too-large` |
 | dongle → agent | `#CB1 PING <request id hex>` | the phone is checking the agent is there |
 | agent → dongle | `#CB1 PONG <request id hex> <agent>/<version> <os>/<arch>` | the answer |
+| dongle → agent | `#CB1 RUN <request id hex> <base64 JSON>` | a command request from the phone ([app-commands.md](app-commands.md)) |
+| agent → dongle | `#CB1 RUNOUT <request id hex> <base64 JSON>` | its reply, under 60 KB of JSON |
 
 CLIP lines can be megabytes long; the dongle streams them while holding the stdout lock,
 so log output never lands inside one. The agent writes CLIPBOARD lines in 4 KB pieces with

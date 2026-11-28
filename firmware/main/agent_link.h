@@ -58,3 +58,12 @@ bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN]);
  * Returns false if no agent is present.
  */
 bool agent_link_request_ping(const uint8_t id[CB_REQ_ID_LEN]);
+
+/*
+ * Pass a command request (JSON) to the agent:
+ *   dongle -> agent   #CB1 RUN <request id hex> <base64 json>
+ *   agent -> dongle   #CB1 RUNOUT <request id hex> <base64 reply json>
+ * The answer comes to the reply callback with content type CB_MIME_RUNOUT. Shares the
+ * one pending request with agent_link_request_clip(). Returns false if no agent is present.
+ */
+bool agent_link_request_run(const uint8_t id[CB_REQ_ID_LEN], const uint8_t *json, size_t len);

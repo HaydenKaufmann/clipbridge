@@ -178,14 +178,19 @@ class _Empty extends StatelessWidget {
 /// One conversation.
 class ChatScreen extends ConsumerStatefulWidget {
   final int chatId;
-  const ChatScreen({super.key, required this.chatId});
+
+  /// Text to start the composer with, focused (when opened from an app the
+  /// chat made, to say what went wrong).
+  final String? draft;
+
+  const ChatScreen({super.key, required this.chatId, this.draft});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  final _input = TextEditingController();
+  late final _input = TextEditingController(text: widget.draft);
   final _scroll = ScrollController();
 
   @override
@@ -298,6 +303,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 controller: _input,
                 busy: s.busy,
                 model: chat.model,
+                autofocus: widget.draft != null,
                 onModel: () => _pickModel(chat),
                 onSend: _send,
                 onStop: _session.stop,
@@ -348,10 +354,12 @@ class _Composer extends StatelessWidget {
   final VoidCallback onModel;
   final VoidCallback onSend;
   final VoidCallback onStop;
+  final bool autofocus;
 
   const _Composer({
     required this.controller,
     required this.busy,
+    this.autofocus = false,
     required this.model,
     required this.onModel,
     required this.onSend,
@@ -385,6 +393,7 @@ class _Composer extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: controller,
+                  autofocus: autofocus,
                   minLines: 1,
                   maxLines: 6,
                   textCapitalization: TextCapitalization.sentences,
@@ -852,4 +861,37 @@ class _ExtensionStatusState extends ConsumerState<_ExtensionStatus> {
       },
     );
   }
+}
+
+/// Opens the chat that made AI-made extension [extensionId], with the
+/// composer ready to say what went wrong with app [appName].
+Future<void> openSourceChat(
+  BuildContext context,
+  WidgetRef ref,
+  String extensionId,
+  String appName, {
+  String? details,
+}) async {
+  final repo = await ref.read(chatRepositoryProvider.future);
+  final a = await repo.artifactForExtension(extensionId);
+  final chatId = a?.chatId;
+  if (!context.mounted) return;
+  if (a == null || chatId == null || await repo.chat(chatId) == null) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('The chat that made this app was deleted.')));
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ChatScreen(
+        chatId: chatId,
+        draft: details == null
+            ? 'The "$appName" app (artifact ${a.id}) didn\'t work as expected: '
+            : 'The "$appName" app (artifact ${a.id}) didn\'t work as expected.\n\n$details',
+      ),
+    ),
+  );
 }

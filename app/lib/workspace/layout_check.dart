@@ -16,6 +16,9 @@ class LayoutProblem {
   String toString() => '$pageId${blockId == null ? '' : '/$blockId'}: $message';
 }
 
+/// The most tabs a page can have.
+const maxTabs = 8;
+
 /// Checks [layout] against [modules]: every block's module exists and is
 /// allowed where it's placed, at a width it allows; ids are unique; buttons
 /// that open a page point at one that exists.
@@ -48,11 +51,30 @@ List<LayoutProblem> checkLayout(Layout layout, ModuleRegistry modules) {
     for (final b in page.headerActions) {
       checkBlock(page, b, Placement.header);
     }
-    var docked = false;
+    final tabIds = <String>{};
+    for (final t in page.tabs) {
+      if (!tabIds.add(t.id)) problems.add(LayoutProblem(page.id, t.id, 'duplicate tab id'));
+    }
+    if (page.tabs.length > maxTabs) {
+      problems.add(LayoutProblem(page.id, null, 'has ${page.tabs.length} tabs; $maxTabs at most'));
+    }
+    for (final t in page.tabs) {
+      if (page.sectionsOn(t.id).isEmpty) {
+        problems.add(LayoutProblem(page.id, t.id, 'tab "${t.title}" has no sections'));
+      }
+    }
+    // Docked sections come last on each tab.
+    final docked = <String?>{};
     for (final s in page.sections) {
+      if (page.tabs.isNotEmpty && s.tab != null && !tabIds.contains(s.tab)) {
+        problems.add(
+          LayoutProblem(page.id, s.id, 'is on tab "${s.tab}", which the page doesn\'t have'),
+        );
+      }
+      final tab = page.tabOf(s);
       if (s case GridSection(docked: true)) {
-        docked = true;
-      } else if (docked) {
+        docked.add(tab);
+      } else if (docked.contains(tab)) {
         problems.add(LayoutProblem(page.id, s.id, 'comes after a docked section'));
       }
       if (!ids.add(s.id)) problems.add(LayoutProblem(page.id, s.id, 'duplicate id'));

@@ -6,6 +6,7 @@ import '../workspace/button_action.dart';
 import '../workspace/layout_check.dart';
 import '../workspace/model.dart';
 import '../workspace/module_registry.dart';
+import '../workspace/modules/action_button.dart' show maxButtonLabel;
 import 'chat_models.dart';
 import 'chat_repository.dart';
 
@@ -33,6 +34,54 @@ const aiExtensionPrefix = 'ai.';
 
 const maxExtensionBytes = 200 * 1024;
 const maxSnippetBytes = 100 * 1024;
+
+/// Commands with clashing ids or no text, and `cb.run` calls naming a
+/// command the manifest doesn't list.
+List<String> _commandProblems(ExtensionManifest m) {
+  final problems = <String>[];
+  final ids = <String>{};
+  for (final c in m.commands) {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{0,31}$').hasMatch(c.id)) {
+      problems.add('command "${c.id}": ids are lower case letters, digits, - and _.');
+    }
+    if (!ids.add(c.id)) problems.add('command "${c.id}": duplicate id');
+    if (c.run.trim().isEmpty) problems.add('command "${c.id}": "run" is empty');
+  }
+  final script = m.script ?? '';
+  for (final call in RegExp(r"""\bcb\s*\.\s*run\s*\(\s*['"`]([^'"`]+)['"`]""").allMatches(script)) {
+    final id = call.group(1)!;
+    if (!ids.contains(id)) {
+      problems.add('The script runs command "$id", which "commands" doesn\'t list.');
+    }
+  }
+  final usesCommands = RegExp(r'\bcb\s*\.\s*(run|shell|report)\b').hasMatch(script);
+  if (usesCommands && !m.page.blocks.any((b) => b.module == 'output')) {
+    problems.add(
+      'The script runs commands or reports, but the page has no "output" block to '
+      'show the results in.',
+    );
+  }
+  return problems;
+}
+
+/// Button labels too long for their button: they'd shrink and still be cut off.
+List<String> _labelProblems(ExtensionManifest m) {
+  final grid = [
+    for (final s in m.page.sections)
+      if (s is GridSection) ...s.blocks,
+    for (final w in m.widgets) ...w.blocks,
+  ];
+  return [
+    for (final b in grid)
+      if (b.module == 'action_button')
+        if (b.settings.string('label', '') case final label
+            when label.length > maxButtonLabel(b.span, b.rows))
+          '${b.id}: the label "$label" is ${label.length} characters, but a button '
+              '${b.span} column${b.span == 1 ? '' : 's'} wide and ${b.rows} row${b.rows == 1 ? '' : 's'} '
+              'tall shows ${maxButtonLabel(b.span, b.rows)}. Shorten it, or make the button '
+              'bigger; put the detail in its "info" or a "note" block.',
+  ];
+}
 
 /// Checks an extension the AI wrote, the way the Store's CI checks one:
 /// it parses, its blocks exist and fit where they are, ids are unique, its
@@ -73,6 +122,8 @@ Future<ExtensionCheck> checkExtension(String json) async {
   final problems = <String>[
     for (final p in checkLayout(Layout(name: 'check', pages: [m.page]), builtInModules)) '$p',
   ];
+  problems.addAll(_labelProblems(m));
+  problems.addAll(_commandProblems(m));
   final ids = {for (final b in m.page.blocks) b.id};
   for (final w in m.widgets) {
     if (w.sizes.isEmpty) problems.add('widget ${w.id}: needs at least one size');

@@ -230,6 +230,12 @@ AI as the tool result, and it usually fixes the problem in its next turn. Instal
 extensions sit next to Store ones and can be updated by the same chat. If the AI's new
 version asks for more permissions, the app asks again.
 
+An installed AI-made app has a **Fix in chat** button in its header. It opens the chat that
+made it (found from the artifact whose manifest has the app's id) with the composer ready:
+`The "<app>" app (artifact <id>) didn't work as expected: `. The prompt tells the AI to read
+that artifact, work out why and update it. The checks also reject button labels too long for
+their button (see `docs/extensions.md`), steering the AI to `info` and `note` blocks.
+
 ### Native and HTML screens
 
 Two ways to build a screen:

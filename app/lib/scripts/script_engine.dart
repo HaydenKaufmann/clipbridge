@@ -238,6 +238,9 @@ const _prelude = r'''
     choose: (prompt, choices) => call('choose', [str(prompt), Array.from(choices || [], str)]),
     confirm: (prompt) => call('confirm', [str(prompt)]),
     notify: (message) => call('notify', [str(message)]),
+    run: (id, args, options) => call('run', [str(id), args || {}, options || {}]),
+    shell: (command, options) => call('shell', [str(command), options || {}]),
+    report: (report) => call('report', [report || {}]),
     agent: Object.freeze({
       status: () => call('agent.status', []),
       ping: () => call('agent.ping', []),

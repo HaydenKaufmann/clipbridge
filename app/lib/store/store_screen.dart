@@ -426,6 +426,7 @@ class _PermissionsSheet extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             for (final p in perms) _PermissionRow(permission: p),
+            if (manifest.commands.isNotEmpty) CommandList(commands: manifest.commands),
             const SizedBox(height: 16),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -455,13 +456,16 @@ class _PermissionRow extends StatelessWidget {
     ExtensionPermission.runDucky => Icons.playlist_play,
     ExtensionPermission.readClipboard => Icons.download_outlined,
     ExtensionPermission.runScript => Icons.code,
+    ExtensionPermission.runCommands => Icons.terminal,
   };
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final risky =
-        permission == ExtensionPermission.runDucky || permission == ExtensionPermission.runScript;
+        permission == ExtensionPermission.runDucky ||
+        permission == ExtensionPermission.runScript ||
+        permission == ExtensionPermission.runCommands;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -556,6 +560,7 @@ class ExtensionDetail extends ConsumerWidget {
             Text('Nothing on your computer.', style: CbType.mono(12, scheme.onSurfaceVariant))
           else
             for (final p in perms) _PermissionRow(permission: p),
+          if (m.commands.isNotEmpty) CommandList(commands: m.commands),
           if (m.widgets.isNotEmpty) ...[
             const SizedBox(height: 16),
             const SectionLabel('Widgets'),
@@ -693,6 +698,51 @@ class _WidgetPreview extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text('${widget.name} · ${size.label}', style: CbType.mono(10, scheme.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
+/// An extension's commands, exactly as they'll run, for approving at install.
+class CommandList extends StatelessWidget {
+  final List<CommandSpec> commands;
+
+  const CommandList({super.key, required this.commands});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(left: 32, top: 2, bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final c in commands)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: CbColors.card(scheme),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(c.title, style: CbType.mono(11, scheme.onSurfaceVariant)),
+                  const SizedBox(height: 2),
+                  Text(c.run, style: CbType.mono(12, scheme.onSurface, weight: FontWeight.w500)),
+                  if (c.cwd.isNotEmpty)
+                    Text('in ${c.cwd}', style: CbType.mono(11, scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          Text(
+            '{names} are filled in when it runs, quoted so they can\'t add commands. The shell '
+            'must be turned on at the computer: clipbridge-agent shell enable',
+            style: CbType.mono(11, scheme.onSurfaceVariant),
+          ),
         ],
       ),
     );

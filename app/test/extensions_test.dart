@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,6 +33,11 @@ class _NoDongle extends DongleController {
 }
 
 final _catalogue = Catalogue.parse(bundledIndex);
+
+/// Extensions taken out of the Store for now, kept as fixtures for the model tests.
+ExtensionManifest _fixture(String id) => ExtensionManifest.fromJson(
+  (jsonDecode(File('test/support/extensions/$id.json').readAsStringSync()) as Map).cast(),
+);
 
 Map<String, Object?> _manifest({
   String id = 'demo',
@@ -133,7 +139,7 @@ void main() {
     });
 
     test('an extension becomes an app with its widgets', () {
-      final m = _catalogue.byId('media-presenter')!;
+      final m = _fixture('media-presenter');
       final app = extensionApp(m);
       expect(app.kind, AppKind.extension);
       expect(app.removable, isTrue);
@@ -168,7 +174,7 @@ void main() {
 
     test('puts its icon on every layout\'s home screen, and is kept', () async {
       final c = await container();
-      final m = _catalogue.byId('shortcut-deck')!;
+      final m = _fixture('shortcut-deck');
       await c.read(installedExtensionsProvider.notifier).install(m);
       for (final (layout, _) in repo.layouts.values) {
         expect(layout.home.hasIcon('shortcut-deck'), isTrue, reason: layout.name);
@@ -180,7 +186,7 @@ void main() {
 
     test('uninstalling takes its tiles and page changes off every layout', () async {
       final c = await container();
-      final m = _catalogue.byId('calls')!;
+      final m = _fixture('calls');
       final installed = c.read(installedExtensionsProvider.notifier);
       await installed.install(m);
       final id = repo.layouts.keys.first;
@@ -206,7 +212,7 @@ void main() {
 
     test('an older installed version shows as an update', () async {
       final c = await container();
-      final newer = _catalogue.byId('media-presenter')!;
+      final newer = _catalogue.byId('library')!;
       final older = ExtensionManifest.fromJson({...newer.toJson(), 'version': '1.0.0'});
       await c.read(installedExtensionsProvider.notifier).install(older);
       expect(c.read(storeUpdatesProvider).map((u) => u.$2.version), [newer.version]);
@@ -292,47 +298,47 @@ void main() {
       await tester.pumpAndSettle();
       // Rows are built as they scroll into view.
       await tester.scrollUntilVisible(
-        button('Shortcut Deck'),
+        button('DuckyScript Runner'),
         200,
         scrollable: find
             .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
             .first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(button('Shortcut Deck'));
+      await tester.tap(button('DuckyScript Runner'));
       await tester.pumpAndSettle();
-      expect(find.text('GET SHORTCUT DECK?'), findsOneWidget);
-      expect(find.text('Presses keys and shortcuts'), findsOneWidget);
+      expect(find.text('GET DUCKYSCRIPT RUNNER?'), findsOneWidget);
+      expect(find.text('Runs DuckyScript'), findsOneWidget);
       await tester.tap(find.text('INSTALL'));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: button('Shortcut Deck'), matching: find.text('OPEN')),
+        find.descendant(of: button('DuckyScript Runner'), matching: find.text('OPEN')),
         findsOneWidget,
       );
-      expect(saved(tester).home.hasIcon('shortcut-deck'), isTrue);
+      expect(saved(tester).home.hasIcon('ducky'), isTrue);
     });
 
     testWidgets('"not now" installs nothing; search and categories filter', (tester) async {
       await pump(tester);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
-      await tester.tap(button('Call Controls'));
+      await tester.tap(button('Library & Macros'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('not now'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('calls'), isFalse);
+      expect(saved(tester).home.hasIcon('library'), isFalse);
 
       await tester.enterText(find.byType(TextField), 'ducky');
       await tester.pumpAndSettle();
       expect(find.text('DuckyScript Runner'), findsOneWidget);
-      expect(find.text('Call Controls'), findsNothing);
+      expect(find.text('Library & Macros'), findsNothing);
 
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Productivity'));
       await tester.pumpAndSettle();
-      expect(find.text('Call Controls'), findsOneWidget);
-      expect(find.text('Shortcut Deck'), findsNothing);
+      expect(find.text('Library & Macros'), findsOneWidget);
+      expect(find.text('DuckyScript Runner'), findsNothing);
     });
 
     testWidgets('a tile\'s menu turns an icon into a widget, and back', (tester) async {

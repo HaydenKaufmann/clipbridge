@@ -15,7 +15,9 @@ import 'support/catalogue.dart';
 /// Swaps one character in the middle of the payload.
 String tamper(String envelope) {
   final m = (jsonDecode(envelope) as Map).cast<String, Object?>();
-  final payload = utf8.decode(base64Decode(m['payload']! as String)).replaceFirst('Call', 'Ca11');
+  final payload = utf8
+      .decode(base64Decode(m['payload']! as String))
+      .replaceFirst('Library', 'L1brary');
   return jsonEncode({...m, 'payload': base64Encode(utf8.encode(payload))});
 }
 
@@ -211,13 +213,13 @@ void main() {
       final live = (await tester.runAsync(() => signWithTestKey(indexWith(sequence: 2))))!;
       await pump(tester, () async => live);
       expect(find.textContaining('Up to date'), findsOneWidget);
-      expect(find.text('Call Controls'), findsOneWidget);
+      expect(find.text('Library & Macros'), findsOneWidget);
     });
 
     testWidgets('offline, it shows the list that came with the app and says so', (tester) async {
       await pump(tester, () async => throw const CatalogueError('Couldn\'t reach the store.'));
       expect(find.textContaining('Showing the list that came with the app'), findsOneWidget);
-      expect(find.text('Call Controls'), findsOneWidget);
+      expect(find.text('Library & Macros'), findsOneWidget);
     });
   });
 }

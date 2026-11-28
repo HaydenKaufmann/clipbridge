@@ -12,6 +12,7 @@ import 'package:clipbridge/screens/app_root.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
+import 'package:clipbridge/store/extension_store.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
 import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
@@ -68,6 +69,7 @@ Future<ProviderContainer> _pump(
   WidgetTester tester, {
   _FakeDongle? dongle,
   Brightness brightness = Brightness.light,
+  VoidCallback? onDefaultExtensions,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -79,6 +81,8 @@ Future<ProviderContainer> _pump(
         historyProvider.overrideWith(_EmptyHistory.new),
         libraryProvider.overrideWith(_EmptyLibrary.new),
         activeLayout(),
+        if (onDefaultExtensions != null)
+          defaultExtensionsProvider.overrideWith((_) async => onDefaultExtensions()),
       ],
       child: MaterialApp(
         theme: brightness == Brightness.light ? CbTheme.light() : CbTheme.dark(),
@@ -229,6 +233,15 @@ void main() {
     expect(find.textContaining('GETTING STARTED'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(Walkthrough.seenKey), isTrue);
+  });
+
+  testWidgets('the default extensions install while the welcome shows', (tester) async {
+    // Its checklist opens Computer Setup, so it must be there before home.
+    SharedPreferences.setMockInitialValues({});
+    var installs = 0;
+    await _pump(tester, onDefaultExtensions: () => installs++);
+    expect(find.text('WELCOME TO CLIPBRIDGE'), findsOneWidget);
+    expect(installs, 1);
   });
 
   testWidgets('skipping the welcome goes home and is remembered', (tester) async {

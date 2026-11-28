@@ -28,6 +28,23 @@ abstract interface class AgentProbe {
   Future<Map<String, Object?>> ping();
 }
 
+/// Runs an extension's commands on the computer and shows the results
+/// (docs/app-commands.md); see `lib/commands/`.
+abstract interface class CommandHost {
+  /// Runs listed command [spec] with [args] for its placeholders, or (when
+  /// [spec] is null) [text], which the user has just approved. [mode] is
+  /// `auto`, `agent` or `typed`. Resolves to what `cb.run` returns.
+  Future<Map<String, Object?>> run({
+    CommandSpec? spec,
+    String? text,
+    Map<String, Object?> args,
+    String mode,
+  });
+
+  /// Shows a report (`cb.report`, or an object a function returns).
+  void report(Map<Object?, Object?> report);
+}
+
 /// An extension's own small key-value store on the phone.
 abstract interface class ScriptStorage {
   Future<Map<String, Object?>> load(String extensionId);
@@ -55,6 +72,7 @@ class ExtensionScriptHost implements ScriptHost {
   final ScriptStorage storage;
   final Future<void> Function(Duration) pause;
   final AgentProbe? agent;
+  final CommandHost? commands;
 
   Map<String, Object?>? _values;
 
@@ -64,6 +82,7 @@ class ExtensionScriptHost implements ScriptHost {
     required this.prompts,
     required this.storage,
     this.agent,
+    this.commands,
     Future<void> Function(Duration)? pause,
   }) : pause = pause ?? Future<void>.delayed;
 
@@ -171,6 +190,29 @@ class ExtensionScriptHost implements ScriptHost {
         final probe = agent;
         if (probe == null) throw const ScriptDenied('Not connected to a paired dongle.');
         return probe.ping();
+      case 'run':
+        _need(ExtensionPermission.runCommands);
+        final id = _text(args, 0, 'cb.run', max: 64);
+        final spec = extension.command(id);
+        if (spec == null) {
+          throw ScriptDenied('${extension.name} has no command "$id" (its manifest lists them).');
+        }
+        return _commands.run(
+          spec: spec,
+          args: args.length > 1 && args[1] is Map ? (args[1]! as Map).cast() : const {},
+          mode: _mode(args, 2),
+        );
+      case 'shell':
+        _need(ExtensionPermission.runCommands);
+        final text = _text(args, 0, 'cb.shell', max: maxText);
+        final ok = await prompts.confirm(extension.name, 'Run this on your computer?\n\n$text');
+        if (ok != true) throw const ScriptDenied('Not run: you didn\'t allow it.');
+        return _commands.run(text: text, mode: _mode(args, 1));
+      case 'report':
+        final r = args.isNotEmpty ? args[0] : null;
+        if (r is! Map) throw const ScriptDenied('cb.report needs an object.');
+        _commands.report(r);
+        return null;
       case 'notify':
         prompts.notify(extension.name, _text(args, 0, 'cb.notify', max: maxPrompt));
         return null;
@@ -189,9 +231,21 @@ class ExtensionScriptHost implements ScriptHost {
           ExtensionPermission.runDucky => 'run DuckyScript',
           ExtensionPermission.readClipboard => 'read the clipboard',
           ExtensionPermission.runScript => 'run scripts',
+          ExtensionPermission.runCommands => 'run commands',
         }}.',
       );
     }
+  }
+
+  CommandHost get _commands => commands ?? (throw const ScriptDenied('Commands can\'t run here.'));
+
+  static String _mode(List<Object?> args, int i) {
+    final o = i < args.length && args[i] is Map ? args[i]! as Map : const <Object?, Object?>{};
+    return switch (o['mode']) {
+      'agent' => 'agent',
+      'typed' => 'typed',
+      _ => 'auto',
+    };
   }
 
   Future<Map<String, Object?>> get _storage async => _values ??= await storage.load(extension.id);

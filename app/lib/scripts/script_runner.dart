@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/clipbridge_device.dart';
+import '../commands/command_outputs.dart';
+import '../commands/command_runner.dart';
+import '../commands/output_view.dart';
 import '../state/dongle_controller.dart';
 import '../store/extension_manifest.dart';
 import '../theme/cb_theme.dart';
@@ -107,6 +111,164 @@ class DongleAgentProbe implements AgentProbe {
   }
 }
 
+/// The computer, through the connected dongle.
+class DongleLink implements ComputerLink {
+  final ProviderContainer container;
+  const DongleLink(this.container);
+
+  @override
+  Future<Map<String, Object?>> agentRun(Map<String, Object?> request) =>
+      container.read(dongleProvider.notifier).agentRun(request);
+
+  @override
+  Future<void> sendInput(Uint8List ops) async {
+    if (!container.read(dongleProvider).canSend) throw StateError('not connected');
+    await container.read(dongleProvider.notifier).sendInput(ops);
+  }
+
+  @override
+  Future<String?> readClipboard() async =>
+      (await container.read(dongleProvider.notifier).fetchFromComputer()).text;
+}
+
+/// Runs one script's commands and keeps their results in [commandOutputsProvider].
+class AppCommandHost implements CommandHost {
+  final ProviderContainer container;
+  final ExtensionManifest extension;
+  final ScriptPrompts prompts;
+  final ComputerLink link;
+  final AgentProbe? agent;
+
+  /// Called when a run starts, with its entry's id.
+  final void Function(int entryId)? onEntry;
+
+  /// Stops whatever this script is running (when the script is stopped).
+  final stop = StopSignal();
+
+  /// Entries this script made, oldest first.
+  final entries = <int>[];
+
+  AppCommandHost({
+    required this.container,
+    required this.extension,
+    required this.prompts,
+    required this.link,
+    this.agent,
+    this.onEntry,
+  });
+
+  CommandOutputs get _outputs => container.read(commandOutputsProvider.notifier);
+
+  int _start(String title, String command, RunMode? mode) {
+    final id = _outputs.start(extension.id, title: title, command: command, mode: mode);
+    entries.add(id);
+    onEntry?.call(id);
+    return id;
+  }
+
+  Map<String, Object?> _couldNot(String title, String command, String why) {
+    final id = _start(title, command, null);
+    _outputs.fail(extension.id, id, why);
+    return {'ok': false, 'exit': null, 'output': '', 'error': why};
+  }
+
+  @override
+  Future<Map<String, Object?>> run({
+    CommandSpec? spec,
+    String? text,
+    Map<String, Object?> args = const {},
+    String mode = 'auto',
+  }) async {
+    final runner = CommandRunner(link);
+    final title = spec?.title ?? 'Command';
+    final shown = spec?.run ?? text ?? '';
+    ShellInfo? shell;
+    var use = RunMode.agent;
+    if (mode != 'typed') {
+      try {
+        shell = await runner.agentShell();
+      } on CommandUnavailable catch (e) {
+        if (mode == 'agent' || !e.canType) return _couldNot(title, shown, e.message);
+        final typeIt = await prompts.confirm(
+          extension.name,
+          '${e.message}\n\nType it into a terminal instead? This is much less reliable: bring a '
+          'terminal window to the front first, then don\'t touch the computer until it\'s done. '
+          'It replaces your computer\'s clipboard.',
+        );
+        if (typeIt != true) return _couldNot(title, shown, e.message);
+      }
+    }
+    if (shell == null) {
+      use = RunMode.typed;
+      shell = await _typedShell();
+      if (shell == null) return _couldNot(title, shown, 'Not run.');
+    }
+    final command = spec == null ? text! : fillCommand(spec, args, powershell: shell.powershell);
+    final id = _start(title, command, use);
+    void onOutput(String piece) => _outputs.append(extension.id, id, piece);
+    try {
+      final result = use == RunMode.agent
+          ? await runner.runOnAgent(
+              command,
+              cwd: spec?.cwd ?? '',
+              timeout: spec?.timeout ?? 300,
+              onOutput: onOutput,
+              stop: stop,
+            )
+          : await runner.runTyped(
+              command,
+              shell: shell,
+              cwd: spec?.cwd ?? '',
+              timeout: spec?.timeout ?? 300,
+              onOutput: onOutput,
+              stop: stop,
+            );
+      _outputs.finish(extension.id, id, result);
+      return result.toScript();
+    } on CommandUnavailable catch (e) {
+      _outputs.fail(extension.id, id, e.message);
+      return {'ok': false, 'exit': null, 'output': '', 'error': e.message, 'mode': use.name};
+    }
+  }
+
+  /// Which shell a typed command goes to: what the agent says it's on, or
+  /// what the user picks (remembered for the app).
+  Future<ShellInfo?> _typedShell() async {
+    try {
+      final os = (await agent?.ping())?['os'];
+      if (os is String && os.isNotEmpty) return ShellInfo.forOs(os);
+    } on Object {
+      // An agent too old to answer: ask instead.
+    }
+    final storage = container.read(scriptStorageProvider);
+    final saved = (await storage.load(extension.id))['__os'];
+    if (saved is String) return ShellInfo.forOs(saved);
+    final picked = await prompts.choose(extension.name, 'Which kind of computer is it?', [
+      'Mac',
+      'Windows',
+      'Linux',
+    ]);
+    if (picked == null) return null;
+    final os = switch (picked) {
+      'Mac' => 'macos',
+      'Windows' => 'windows',
+      _ => 'linux',
+    };
+    await storage.save(extension.id, {...await storage.load(extension.id), '__os': os});
+    return ShellInfo.forOs(os);
+  }
+
+  @override
+  void report(Map<Object?, Object?> report) {
+    final before = entries.lastOrNull;
+    final id = _outputs.report(extension.id, RunReport.fromJson(report), entryId: before);
+    if (id != before) {
+      entries.add(id);
+      onEntry?.call(id);
+    }
+  }
+}
+
 /// Runs [call] in [extension]'s script, or stops it if the button [key]
 /// started is still running. Says how it went in a notice: a string the
 /// function returns, or what went wrong.
@@ -137,6 +299,22 @@ Future<void> runExtensionScript(
   if (source == null) return notice('${extension.name} has no script.');
 
   final prompts = SheetScriptPrompts(navigator, messenger);
+  final probe = DongleAgentProbe(container);
+  // Without an Output block on its page, the first result opens in a sheet.
+  final hasOutputBlock = [...extension.page.blocks].any((b) => b.module == 'output');
+  var sheetShown = false;
+  final commands = AppCommandHost(
+    container: container,
+    extension: extension,
+    prompts: prompts,
+    link: DongleLink(container),
+    agent: probe,
+    onEntry: (id) {
+      if (hasOutputBlock || sheetShown || !navigator.mounted) return;
+      sheetShown = true;
+      unawaited(showOutputSheet(navigator.context, extension.id, extension.name, id));
+    },
+  );
   final host = ExtensionScriptHost(
     extension: extension,
     sendInput: (ops) async {
@@ -145,14 +323,19 @@ Future<void> runExtensionScript(
     },
     prompts: prompts,
     storage: container.read(scriptStorageProvider),
-    agent: DongleAgentProbe(container),
+    agent: probe,
+    commands: commands,
   );
   final run = ScriptRun.start(source: source, function: call, args: args, host: host);
   final scripts = container.read(activeScriptProvider.notifier)
     ..start(ActiveScript(key: key, extensionName: extension.name, run: run));
   try {
     final out = await run.result;
-    if (out is String && out.trim().isNotEmpty) notice(_clip(out));
+    if (RunReport.looksLike(out)) {
+      commands.report(out! as Map);
+    } else if (out is String && out.trim().isNotEmpty) {
+      notice(_clip(out));
+    }
   } on ScriptFailure catch (f) {
     notice(
       f.message == 'Stopped.'
@@ -160,6 +343,7 @@ Future<void> runExtensionScript(
           : '${extension.name}: ${_clip(f.message)}',
     );
   } finally {
+    commands.stop.stop();
     prompts.dismiss();
     scripts.finished(run);
   }

@@ -474,6 +474,8 @@ class _StartPage extends ConsumerWidget {
     }
 
     Future<void> openAgent() async {
+      // On a fresh install the default extensions may still be installing.
+      await ref.read(defaultExtensionsProvider.future);
       final installed = await ref.read(installedExtensionsProvider.future);
       if (!context.mounted) return;
       await openApp(

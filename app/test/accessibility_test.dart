@@ -238,11 +238,11 @@ void main() {
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'store');
     await tester.scrollUntilVisible(
-      find.text('Media & Presenter'),
+      find.text('DuckyScript Runner'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Media & Presenter'));
+    await tester.tap(find.text('DuckyScript Runner'));
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'extension page');
     await tester.tap(find.byType(InstallButton).first);

@@ -74,17 +74,39 @@ mod imp {
 
         let path = plist_path()?;
         std::fs::create_dir_all(path.parent().unwrap())?;
-        // Replace any older install so the new path takes effect.
+        // Replace any older install so the new path takes effect. bootout returns before
+        // the old agent has stopped, and bootstrapping meanwhile fails (error 5), so wait
+        // for it to go, then retry briefly.
+        let service = format!("{}/{LABEL}", domain()?);
         let _ = Command::new("launchctl")
-            .args(["bootout", &format!("{}/{LABEL}", domain()?)])
+            .args(["bootout", &service])
             .output();
+        for _ in 0..50 {
+            let loaded = Command::new("launchctl")
+                .args(["print", &service])
+                .output()
+                .is_ok_and(|o| o.status.success());
+            if !loaded {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
         std::fs::write(&path, plist)?;
 
-        let status = Command::new("launchctl")
-            .args(["bootstrap", &domain()?, path.to_str().unwrap()])
-            .status()?;
-        if !status.success() {
-            bail!("launchctl bootstrap failed ({status})");
+        let mut last = None;
+        for _ in 0..5 {
+            let out = Command::new("launchctl")
+                .args(["bootstrap", &domain()?, path.to_str().unwrap()])
+                .output()?;
+            if out.status.success() {
+                last = None;
+                break;
+            }
+            last = Some(String::from_utf8_lossy(&out.stderr).trim().to_string());
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
+        if let Some(err) = last {
+            bail!("launchctl bootstrap failed: {err}");
         }
         println!("Installed: the agent now runs at login and is running now.");
         println!("Log: {log}");

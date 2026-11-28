@@ -14,6 +14,7 @@
  *   x-cb/ota            -> firmware update (works without a computer)
  *   x-cb/get            -> asks the agent for the computer's clipboard
  *   x-cb/ping           -> asks the agent to answer (is it running, which version)
+ *   x-cb/run            -> a command request for the agent (docs/app-commands.md)
  *   x-cb/input          -> USB HID ops, always
  *   agent present       -> desktop agent (any content type)
  *   text/plain <= 8 KB  -> typed via USB HID
@@ -38,6 +39,8 @@ typedef struct {
     bool (*request_clipboard)(const uint8_t id[CB_REQ_ID_LEN]);
     /* Asks the agent to answer a ping. Returns false if no agent is present. */
     bool (*request_ping)(const uint8_t id[CB_REQ_ID_LEN]);
+    /* Asks the agent to handle a command request (JSON). Returns false if no agent is present. */
+    bool (*request_run)(const uint8_t id[CB_REQ_ID_LEN], const uint8_t *json, size_t len);
     /* One firmware update op (ota_core.h). Returns 0 or a CB_ATT_ERR_* code. */
     int (*ota)(const uint8_t *msg, size_t len);
 } router_outputs_t;

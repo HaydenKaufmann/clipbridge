@@ -607,6 +607,18 @@ class DongleController extends Notifier<DongleState> {
     return ping;
   }
 
+  /// Sends a command request to the desktop agent and returns its JSON reply
+  /// (docs/app-commands.md).
+  Future<Map<String, Object?>> agentRun(Map<String, Object?> request) async {
+    final cb = state.device;
+    if (cb == null || !state.paired) throw StateError('Not connected to a paired dongle.');
+    final reply = await cb.runRequest(utf8.encode(jsonEncode(request)));
+    if (reply.mime != 'x-cb/runout') throw const FormatException('not a run reply');
+    final decoded = jsonDecode(utf8.decode(reply.data, allowMalformed: true));
+    if (decoded is! Map) throw const FormatException('not a run reply');
+    return decoded.cast<String, Object?>();
+  }
+
   /// Whether the desktop agent is running on the computer, as the dongle
   /// last reported; null when not connected to a paired dongle.
   bool? get agentRunning => state.paired && state.connection == DongleConnection.connected

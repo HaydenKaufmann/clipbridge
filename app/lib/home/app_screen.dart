@@ -3,8 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ai/artifacts.dart' show aiExtensionPrefix;
+import '../ai/chat_screen.dart' show openSourceChat;
 import '../state/layout_controller.dart';
 import '../state/navigation.dart';
+import '../widgets/cb_widgets.dart';
 import '../widgets/walkthrough.dart';
 import '../workspace/block_page.dart';
 import '../workspace/edit/page_editor.dart';
@@ -234,6 +237,16 @@ class AppScreen extends ConsumerWidget {
                       key: ValueKey(page.id),
                       page: page,
                       editing: editing && saved ? pageEditing(context, ref, stored.id, page) : null,
+                      extraActions: [
+                        // An AI-made app leads back to the chat that made it.
+                        if (!editing && current.id.startsWith(aiExtensionPrefix))
+                          SquareIconButton(
+                            tooltip: 'Fix in chat',
+                            onPressed: () =>
+                                unawaited(openSourceChat(context, ref, current.id, current.name)),
+                            child: const Icon(Icons.chat_bubble_outline),
+                          ),
+                      ],
                     ),
                     if (!editing)
                       if (_hintFor(current.id) case (final title, final text))

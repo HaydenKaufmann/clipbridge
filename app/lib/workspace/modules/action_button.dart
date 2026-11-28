@@ -12,6 +12,7 @@ import '../../scripts/script_runner.dart';
 import '../../store/extension_store.dart';
 import '../../theme/cb_theme.dart';
 import '../../widgets/cb_widgets.dart';
+import '../../widgets/fit_text.dart';
 import '../button_action.dart';
 import '../icons.dart';
 import '../model.dart';
@@ -29,9 +30,11 @@ import 'library_list.dart';
 /// - `icon`: a name from [BlockIcons]; empty means one from the action
 /// - `color`: a [ThemeRole] name (default primary)
 /// - `filled`: a solid button rather than an outlined one (default false)
+/// - `info`: what the button does and when to use it, shown when it's held
 class ActionButtonSettings {
   final ButtonAction? action;
   final String label;
+  final String info;
   final String icon;
   final ThemeRole color;
   final bool filled;
@@ -39,6 +42,7 @@ class ActionButtonSettings {
   const ActionButtonSettings({
     this.action,
     this.label = '',
+    this.info = '',
     this.icon = '',
     this.color = ThemeRole.primary,
     this.filled = false,
@@ -50,6 +54,7 @@ class ActionButtonSettings {
       null => null,
     },
     label: s.string('label', ''),
+    info: s.string('info', ''),
     icon: s.string('icon', ''),
     color: ThemeRole.values.asNameMap()[s.string('color', '')] ?? ThemeRole.primary,
     filled: s.flag('filled', false),
@@ -61,12 +66,26 @@ class ActionButtonSettings {
       ...base.raw,
       'action': action?.toJson(),
       'label': label.isEmpty ? null : label,
+      'info': info.isEmpty ? null : info,
       'icon': icon.isEmpty ? null : icon,
       'color': color == ThemeRole.primary ? null : color.name,
       'filled': filled ? true : null,
     }..removeWhere((_, v) => v == null),
   );
 }
+
+/// The longest label a grid button [span] columns wide and [rows] rows tall
+/// shows in full on a small phone, with its text at the smallest it shrinks
+/// to. A one-column, one-row button shows only its icon; its label is read
+/// out by screen readers.
+int maxButtonLabel(int span, int rows) => switch ((span, rows)) {
+  (1, 1) => 24,
+  (1, _) => 12,
+  (2, 1) => 15,
+  (2, _) => 30,
+  (3, 1) => 28,
+  _ => 40,
+};
 
 /// What a button shows and does right now, worked out from its action and
 /// the library, layout and lock state.
@@ -266,81 +285,123 @@ class ActionButtonBlock extends ConsumerWidget {
     final bg = s.filled && !dim ? colors.main : CbColors.card(scheme);
     final tall = block.block.rows > 1;
 
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        button: true,
-        enabled: !busy,
-        label: tooltip,
-        excludeSemantics: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
+    final hasInfo = s.info.isNotEmpty;
+    void explain() => unawaited(_explain(context, r.label, s.info));
+
+    final button = Semantics(
+      button: true,
+      enabled: !busy,
+      label: tooltip,
+      hint: hasInfo ? 'Hold for an explanation' : null,
+      onLongPress: hasInfo ? explain : null,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: s.filled && !dim && !spinning ? CbColors.glow(scheme) : null,
+        ),
+        child: Material(
+          color: bg,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(6),
-            boxShadow: s.filled && !dim && !spinning ? CbColors.glow(scheme) : null,
+            side: BorderSide(color: s.filled && !dim ? colors.main : scheme.outlineVariant),
           ),
-          child: Material(
-            color: bg,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
-              side: BorderSide(color: s.filled && !dim ? colors.main : scheme.outlineVariant),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: busy ? null : onTap,
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final iconOnly = box.maxWidth < 90 && !tall;
-                  final icon = spinning
-                      ? SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-                        )
-                      : Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Icon(r.icon, color: fg, size: tall ? 28 : 20),
-                            if (r.locked != null || dim)
-                              Positioned(
-                                right: -6,
-                                bottom: -4,
-                                child: Icon(
-                                  dim ? Icons.error_outline : Icons.lock,
-                                  size: 12,
-                                  color: dim ? scheme.error : fg,
-                                ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: busy ? null : onTap,
+            onLongPress: hasInfo ? explain : null,
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final iconOnly = box.maxWidth < 90 && !tall;
+                final icon = spinning
+                    ? SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                      )
+                    : Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(r.icon, color: fg, size: tall ? 28 : 20),
+                          if (r.locked != null || dim)
+                            Positioned(
+                              right: -6,
+                              bottom: -4,
+                              child: Icon(
+                                dim ? Icons.error_outline : Icons.lock,
+                                size: 12,
+                                color: dim ? scheme.error : fg,
                               ),
+                            ),
+                        ],
+                      );
+                final text = FitText(
+                  r.label,
+                  maxLines: tall ? 2 : 1,
+                  textAlign: tall ? TextAlign.center : TextAlign.start,
+                  style: CbType.heading(context, 12, fg),
+                );
+                final content = Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: iconOnly
+                      ? Center(child: icon)
+                      : tall
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [icon, const SizedBox(height: 8), text],
+                        )
+                      : Row(
+                          children: [
+                            icon,
+                            const SizedBox(width: 10),
+                            Flexible(child: text),
                           ],
-                        );
-                  final text = Text(
-                    r.label,
-                    maxLines: tall ? 2 : 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: tall ? TextAlign.center : TextAlign.start,
-                    style: CbType.heading(context, 12, fg),
-                  );
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: iconOnly
-                        ? Center(child: icon)
-                        : tall
-                        ? Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [icon, const SizedBox(height: 8), text],
-                          )
-                        : Row(
-                            children: [
-                              icon,
-                              const SizedBox(width: 10),
-                              Flexible(child: text),
-                            ],
-                          ),
-                  );
-                },
-              ),
+                        ),
+                );
+                if (!hasInfo) return content;
+                // A mark that there's an explanation to hold for.
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    content,
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Icon(Icons.info_outline, size: 11, color: fg.withValues(alpha: 0.7)),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
       ),
+    );
+    // Holding shows the explanation instead of the tooltip.
+    return hasInfo ? button : Tooltip(message: tooltip, child: button);
+  }
+
+  static Future<void> _explain(BuildContext context, String label, String info) {
+    unawaited(HapticFeedback.mediumImpact());
+    return showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(label, style: CbType.heading(ctx, 14, scheme.primary)),
+                const SizedBox(height: 10),
+                Text(info, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45)),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

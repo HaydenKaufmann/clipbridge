@@ -87,9 +87,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   void initState() {
     super.initState();
     _lifecycle; // start listening
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(defaultExtensionsProvider);
-    });
   }
 
   @override

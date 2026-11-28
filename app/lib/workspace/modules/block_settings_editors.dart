@@ -70,6 +70,56 @@ Future<BlockSettings?> editNoticeMessage(BuildContext context, BlockSpec block) 
   ).whenComplete(text.dispose);
 }
 
+/// A note's heading, text and command.
+Future<BlockSettings?> editNote(BuildContext context, BlockSpec block) {
+  final title = TextEditingController(text: block.settings.string('title', ''));
+  final text = TextEditingController(text: block.settings.string('text', ''));
+  final code = TextEditingController(text: block.settings.string('code', ''));
+  BlockSettings save() {
+    var s = block.settings;
+    for (final (key, c) in [('title', title), ('text', text), ('code', code)]) {
+      s = s.withValue(key, c.text.trim().isEmpty ? null : c.text.trim());
+    }
+    return s;
+  }
+
+  return _sheet(
+    context,
+    (ctx) => _SheetBody(
+      title: 'Note',
+      onSave: () => Navigator.pop(ctx, save()),
+      children: [
+        TextField(
+          controller: title,
+          decoration: const InputDecoration(labelText: 'Heading (optional)'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: text,
+          autofocus: true,
+          maxLines: 6,
+          minLines: 2,
+          decoration: const InputDecoration(
+            labelText: 'Text',
+            hintText: 'what a button does, when to use it…',
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: code,
+          maxLines: 3,
+          minLines: 1,
+          decoration: const InputDecoration(labelText: 'Command (optional, tap to copy)'),
+        ),
+      ],
+    ),
+  ).whenComplete(() {
+    title.dispose();
+    text.dispose();
+    code.dispose();
+  });
+}
+
 /// Which modifiers and keys the key bar shows (in the bar's usual order).
 Future<BlockSettings?> editKeyBar(BuildContext context, BlockSpec block) {
   final mods = {...block.settings.strings('mods') ?? KeyBar.allMods.map((m) => m.id)};
