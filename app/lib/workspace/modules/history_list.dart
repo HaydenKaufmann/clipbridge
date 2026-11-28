@@ -10,6 +10,7 @@ import '../../screens/library_editor.dart';
 import '../../state/history_controller.dart';
 import '../../theme/cb_theme.dart';
 import '../../widgets/cb_widgets.dart';
+import '../../widgets/walkthrough.dart';
 import 'block_feedback.dart';
 import 'clipboard_actions.dart';
 
@@ -138,13 +139,15 @@ class _HistorySearchFieldState extends ConsumerState<HistorySearchField> {
   }
 }
 
-class EmptyHistory extends StatelessWidget {
+class EmptyHistory extends ConsumerWidget {
   final bool searching;
   const EmptyHistory({super.key, required this.searching});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    // The walkthrough's first step says this already; don't say it twice.
+    final coached = ref.watch(walkthroughProvider) == 0;
     return Center(
       // Scrolls if a page leaves the list little room.
       child: SingleChildScrollView(
@@ -155,14 +158,15 @@ class EmptyHistory extends StatelessWidget {
             children: [
               GliderMark(size: 30, color: scheme.outlineVariant),
               const SizedBox(height: 16),
-              Text(
-                searching
-                    ? 'no matches'
-                    : 'Copy text or an image on your phone,\nthen tap SEND CLIPBOARD.\n'
-                          'Text you send shows up here.',
-                textAlign: TextAlign.center,
-                style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
-              ),
+              if (!coached || searching)
+                Text(
+                  searching
+                      ? 'no matches'
+                      : 'Copy text or an image on your phone,\nthen tap SEND CLIPBOARD.\n'
+                            'Text you send shows up here.',
+                  textAlign: TextAlign.center,
+                  style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
+                ),
             ],
           ),
         ),

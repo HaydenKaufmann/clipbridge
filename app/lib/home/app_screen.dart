@@ -131,8 +131,9 @@ class AppRoute extends PageRoute<void> {
   ),
   Hints.store => (
     'EXTENSIONS',
-    'Extensions add apps and widgets to your home screen. Each shows what it can do on your '
-        'computer before you install it, and the list is signed, so the app knows it\'s genuine.',
+    // The list's own footer says to check what each can do; this adds the rest.
+    'Extensions add apps and widgets to your home screen. The list is signed, so the app '
+        'knows it\'s genuine.',
   ),
   Hints.computerSetup => (
     'INSTALL THE AGENT',
@@ -203,6 +204,7 @@ class AppScreen extends ConsumerWidget {
     }
     final page = current.pageIn(stored.layout)!;
     final saved = stored.layout.page(app.id) != null;
+    final coached = page.blocks.any((b) => b.module == 'send_clipboard');
     final editing = ref.watch(editModeProvider);
 
     // Edits go to the layout's own copy of the page, made on the first edit.
@@ -250,12 +252,14 @@ class AppScreen extends ConsumerWidget {
                           ),
                       ],
                     ),
-                    if (!editing)
+                    // One hint at a time: where the walkthrough can show
+                    // (it points at SEND CLIPBOARD and the history), it
+                    // takes the place of the screen's own hint.
+                    if (!editing && coached)
+                      const WalkthroughCard()
+                    else if (!editing)
                       if (_hintFor(current.id) case (final title, final text))
                         HintOverlay(id: current.id, title: title, text: text),
-                    // The walkthrough points at SEND CLIPBOARD and the history.
-                    if (!editing && page.blocks.any((b) => b.module == 'send_clipboard'))
-                      const WalkthroughCard(),
                   ],
                 ),
               ),
