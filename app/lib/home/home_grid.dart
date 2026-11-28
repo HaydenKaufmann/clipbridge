@@ -15,38 +15,48 @@ import 'pixel_icons.dart';
 
 /// Cell sizes for a home page of [size]: four columns and six rows, with a
 /// tile's box inset in its cells so icons line up and there's room for
-/// labels under them.
+/// labels under them. Rows are spaced evenly: the gap above the first row,
+/// between rows, and below the last one (before the page dots) is the same.
 class TileGeometry {
   static const side = 10.0;
-  static const top = 6.0;
   static const labelGap = 4.0;
   static const labelHeight = 14.0;
 
   final Size size;
   late final double cellW = (size.width - side * 2) / HomeGrid.columns;
-  late final double cellH = size.height / HomeGrid.rows;
+  late final double _roughCellH = size.height / HomeGrid.rows;
 
   /// The side of an icon.
   late final double icon = math.min(
     64.0,
-    math.min(cellW - 18, cellH - top - labelGap - labelHeight - 6),
+    math.min(cellW - 18, _roughCellH - labelGap - labelHeight - 12),
   );
   late final double insetX = (cellW - icon) / 2;
 
+  /// One row's icon (or widget row) with its label.
+  late final double _row = icon + labelGap + labelHeight;
+
+  /// The vertical gap above, between and below the rows.
+  late final double gap = math.max(0.0, (size.height - HomeGrid.rows * _row) / (HomeGrid.rows + 1));
+
+  /// From one row's top to the next one's.
+  late final double pitch = _row + gap;
+
   TileGeometry(this.size);
 
-  /// The tile's box (icon or widget), without its label.
+  /// The tile's box (icon or widget), without its label. A widget spans the
+  /// gaps between its rows, so its label lines up with icons' labels.
   Rect box(int col, int row, TileSize s) => Rect.fromLTWH(
     side + col * cellW + insetX,
-    row * cellH + top,
+    gap + row * pitch,
     s.w * cellW - insetX * 2,
-    (s.h - 1) * cellH + icon,
+    (s.h - 1) * pitch + icon,
   );
 
   /// The cell a tile whose box's top-left is at [p] would snap to.
   (int, int) cellNear(Offset p) => (
     ((p.dx - side - insetX) / cellW).round().clamp(0, HomeGrid.columns - 1),
-    ((p.dy - top) / cellH).round().clamp(0, HomeGrid.rows - 1),
+    ((p.dy - gap) / pitch).round().clamp(0, HomeGrid.rows - 1),
   );
 }
 
@@ -243,7 +253,7 @@ class TileView extends StatelessWidget {
 
     Widget box;
     if (app == null || (tile.widget != null && widgetSpec == null)) {
-      box = _Frame(
+      box = TileFrame(
         child: Center(
           child: Icon(Icons.help_outline, color: scheme.error, size: geo.icon * 0.4),
         ),
@@ -283,7 +293,7 @@ class TileView extends StatelessWidget {
       box = GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: editing ? onMenu : null,
-        child: _Frame(lifted: lifted, child: content),
+        child: TileFrame(lifted: lifted, child: content),
       );
     }
 
@@ -315,11 +325,12 @@ class TileView extends StatelessWidget {
   }
 }
 
-class _Frame extends StatelessWidget {
+/// A widget tile's card: the frame the home screen draws around a widget.
+class TileFrame extends StatelessWidget {
   final Widget child;
   final bool lifted;
 
-  const _Frame({required this.child, this.lifted = false});
+  const TileFrame({super.key, required this.child, this.lifted = false});
 
   @override
   Widget build(BuildContext context) {

@@ -56,6 +56,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// Roughly the page dots' height, which the keyboard covers first.
   static const _dotsHeight = 24.0;
 
+  /// The grid's geometry as last laid out, for the typing view to match.
+  TileGeometry? _geo;
+
   final _pages = PageController();
   final _stackKey = GlobalKey();
   int _page = 0;
@@ -437,6 +440,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                               child: LayoutBuilder(
                                 builder: (context, box) {
                                   final geo = TileGeometry(box.biggest);
+                                  // The typing view lines up with the grid.
+                                  _geo = geo;
                                   return Stack(
                                     key: _stackKey,
                                     children: [
@@ -523,23 +528,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               ),
               if (inFront)
                 const Positioned(left: 0, top: 0, right: 0, child: LiveKeyboardCapture()),
+              // Below the dongle button, which stays: the same trackpad widget,
+              // in its frame and the grid's margins, shrunk to fit above the
+              // keys. Its own keyboard button closes it, so the bar has none.
               if (padWhileTyping)
-                Positioned.fill(
-                  child: Material(
-                    color: scheme.surface,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(height: MediaQuery.paddingOf(context).top + DongleHeader.height),
-                        const Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
-                            child: TrackpadTile(size: TileSize.large),
-                          ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: MediaQuery.paddingOf(context).top + DongleHeader.height,
+                  bottom: 0,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 180),
+                    builder: (context, t, child) => Opacity(opacity: t, child: child),
+                    child: ColoredBox(
+                      color: scheme.surface,
+                      child: CellBackground(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  TileGeometry.side + (_geo?.insetX ?? 14),
+                                  _geo?.gap ?? 8,
+                                  TileGeometry.side + (_geo?.insetX ?? 14),
+                                  _geo?.gap ?? 8,
+                                ),
+                                child: const TileFrame(child: TrackpadTile(size: TileSize.large)),
+                              ),
+                            ),
+                            const _TypingBar(keyboardUp: true, showHide: false),
+                            SizedBox(height: keyboardHeight),
+                          ],
                         ),
-                        const _TypingBar(keyboardUp: true),
-                        SizedBox(height: keyboardHeight),
-                      ],
+                      ),
                     ),
                   ),
                 )
@@ -571,7 +594,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 class _TypingBar extends ConsumerWidget {
   final bool keyboardUp;
 
-  const _TypingBar({required this.keyboardUp});
+  /// Whether it has its own button to put the keyboard away (not when the
+  /// trackpad above it has one).
+  final bool showHide;
+
+  const _TypingBar({required this.keyboardUp, this.showHide = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -584,13 +611,15 @@ class _TypingBar extends ConsumerWidget {
         bottom: !keyboardUp,
         child: Row(
           children: [
-            const Expanded(child: KeyBar(padding: EdgeInsets.fromLTRB(12, 8, 4, 8))),
-            IconButton(
-              tooltip: 'Hide keyboard',
-              onPressed: () => ref.read(liveKeyboardProvider.notifier).set(false),
-              icon: Icon(Icons.keyboard_hide_outlined, color: scheme.primary),
-            ),
-            const SizedBox(width: 4),
+            Expanded(child: KeyBar(padding: EdgeInsets.fromLTRB(12, 8, showHide ? 4 : 12, 8))),
+            if (showHide) ...[
+              IconButton(
+                tooltip: 'Hide keyboard',
+                onPressed: () => ref.read(liveKeyboardProvider.notifier).set(false),
+                icon: Icon(Icons.keyboard_hide_outlined, color: scheme.primary),
+              ),
+              const SizedBox(width: 4),
+            ],
           ],
         ),
       ),

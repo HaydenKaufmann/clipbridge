@@ -23,6 +23,7 @@ import 'package:clipbridge/workspace/layout_repository.dart';
 import 'package:clipbridge/workspace/model.dart';
 import 'package:clipbridge/workspace/modules/action_button.dart';
 import 'package:clipbridge/workspace/modules/key_bar.dart';
+import 'package:clipbridge/workspace/modules/trackpad.dart';
 import 'package:clipbridge/workspace/modules/live_keyboard.dart';
 import 'package:clipbridge/workspace/modules/remote_session.dart';
 
@@ -283,6 +284,33 @@ void main() {
       expect(c.read(liveKeyboardProvider), isFalse, reason: 'opening an app drops it');
       expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);
     });
+
+    testWidgets(
+      'typing from the trackpad keeps the dongle button and the trackpad above the keys',
+      (tester) async {
+        final c = await pump(tester, const HomeScreen(), layout: standardLayout(), connected: true);
+        await tester.tap(find.bySemanticsLabel('Keyboard: type live on your computer'));
+        // The phone keyboard comes up.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        expect(c.read(liveKeyboardProvider), isTrue);
+        expect(
+          find.bySemanticsLabel(RegExp('Open dongles|Switch dongle')),
+          findsOneWidget,
+          reason: 'the dongle button stays on screen',
+        );
+        expect(find.byType(KeyBar), findsOneWidget);
+        expect(
+          find.byTooltip('Hide keyboard'),
+          findsNothing,
+          reason: 'the trackpad has the button',
+        );
+        final pad = tester.getRect(find.byType(Trackpad).last);
+        final keys = tester.getRect(find.byType(KeyBar));
+        expect(pad.bottom, lessThanOrEqualTo(keys.top), reason: 'the trackpad sits above the keys');
+      },
+    );
 
     testWidgets('without a dongle the keyboard button opens Dongles', (tester) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout());
