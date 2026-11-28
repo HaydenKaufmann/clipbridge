@@ -16,16 +16,10 @@
             "size": "4x4"
           },
           {
-            "id": "t-keyboard",
-            "app": "keys_mouse",
-            "widget": "keyboard",
-            "size": "4x1"
-          },
-          {
             "id": "t-ask",
             "app": "chat",
             "widget": "prompt",
-            "size": "4x1"
+            "size": "4x2"
           }
         ]
       },

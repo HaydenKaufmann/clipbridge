@@ -256,15 +256,17 @@ void main() {
       expect(c.read(liveKeyboardProvider), isFalse);
     });
 
-    testWidgets('the Keyboard widget types from the home screen, with the key bar', (tester) async {
+    testWidgets('the trackpad\'s keyboard button types from the home screen, with the key bar', (
+      tester,
+    ) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout(), connected: true);
       expect(find.byType(LiveKeyboardCapture), findsOneWidget, reason: 'home holds the field');
+      final keyboard = find.bySemanticsLabel('Keyboard: type live on your computer');
 
-      await tester.tap(find.text('TYPE ON COMPUTER'));
+      await tester.tap(keyboard);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isTrue);
       expect(find.byType(AppScreen), findsNothing, reason: 'still on the home screen');
-      expect(find.text('TYPING · TAP TO STOP'), findsOneWidget);
       expect(find.byType(KeyBar), findsOneWidget, reason: 'the bar above the keyboard');
 
       await tester.tap(find.byTooltip('Hide keyboard'));
@@ -273,17 +275,18 @@ void main() {
       expect(find.byType(KeyBar), findsNothing);
 
       // An open app holds its own field; home lets go of its one.
-      await tester.tap(find.text('TYPE ON COMPUTER'));
+      await tester.tap(keyboard);
       await tester.pumpAndSettle();
+      await showHomePage(tester, 1);
       await tester.tap(find.text('Remote').last);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse, reason: 'opening an app drops it');
       expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('without a dongle the Keyboard widget opens Dongles', (tester) async {
+    testWidgets('without a dongle the keyboard button opens Dongles', (tester) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout());
-      await tester.tap(find.text('CONNECT TO TYPE'));
+      await tester.tap(find.bySemanticsLabel('Keyboard: connect a dongle first'));
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
       expect(find.text('YOUR DONGLES'), findsOneWidget);

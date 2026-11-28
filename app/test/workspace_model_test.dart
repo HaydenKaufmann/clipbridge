@@ -23,7 +23,7 @@ void main() {
     late Layout standard;
     setUpAll(() async => standard = await LayoutTemplate.standard.load());
 
-    test('is a trackpad, keyboard and Ask AI page, then the apps', () {
+    test('is a trackpad and Ask AI page, then the apps', () {
       expect(standard.legacy, isFalse);
       expect(standard.pages, isEmpty, reason: 'built-in apps bring their own pages');
       expect(standard.home.pages, hasLength(2));
@@ -39,7 +39,7 @@ void main() {
       final first = standard.home.pages.first.tiles;
       expect(
         [for (final t in first) '${t.app}/${t.widget} ${t.size.w}x${t.size.h}'],
-        ['keys_mouse/trackpad 4x4', 'keys_mouse/keyboard 4x1', 'chat/prompt 4x1'],
+        ['keys_mouse/trackpad 4x4', 'chat/prompt 4x2'],
       );
       expect(standard.home.pages.last.tiles.every((t) => t.isIcon), isTrue);
       for (final p in standard.home.pages) {

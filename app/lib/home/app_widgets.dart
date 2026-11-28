@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../remote/input_ops.dart' show MouseButton;
 import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
 import '../theme/cb_theme.dart';
@@ -34,10 +35,93 @@ class TrackpadTile extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Expanded(child: Trackpad()),
-      // Big enough for buttons under the pad.
-      if (size.h >= 2 && size.w == 4) ...[const SizedBox(height: 8), const MouseButtons()],
+      // Big enough for buttons under the pad: the mouse buttons, with the
+      // keyboard between them, so the whole remote is one widget.
+      if (size.h >= 2 && size.w == 4) ...[
+        const SizedBox(height: 8),
+        const IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: MouseButtonPad(button: MouseButton.left, label: 'LEFT'),
+              ),
+              SizedBox(width: 10),
+              _KeyboardToggle(),
+              SizedBox(width: 10),
+              Expanded(
+                child: MouseButtonPad(button: MouseButton.right, label: 'RIGHT'),
+              ),
+            ],
+          ),
+        ),
+      ],
     ],
   );
+}
+
+/// The keyboard button between the trackpad's mouse buttons: types live on
+/// the computer from the home screen. Without a dongle, opens Dongles. It
+/// reacts to raw pointer events, like the mouse buttons beside it: the
+/// trackpad widget claims every touch so swipes on it don't turn the page,
+/// which a tap recognizer would lose to.
+class _KeyboardToggle extends ConsumerStatefulWidget {
+  const _KeyboardToggle();
+
+  @override
+  ConsumerState<_KeyboardToggle> createState() => _KeyboardToggleState();
+}
+
+class _KeyboardToggleState extends ConsumerState<_KeyboardToggle> {
+  bool _down = false;
+
+  void _activate() {
+    final canSend = ref.read(dongleProvider).canSend;
+    if (canSend) {
+      ref.read(liveKeyboardProvider.notifier).toggle();
+    } else {
+      unawaited(openApp(context, AppIds.dongles));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final canSend = ref.watch(dongleProvider.select((s) => s.canSend));
+    final open = ref.watch(liveKeyboardProvider);
+    final on = canSend && open;
+    return Semantics(
+      button: true,
+      toggled: canSend ? open : null,
+      label: canSend ? 'Keyboard: type live on your computer' : 'Keyboard: connect a dongle first',
+      excludeSemantics: true,
+      onTap: _activate,
+      child: Listener(
+        onPointerDown: (_) => setState(() => _down = true),
+        onPointerUp: (_) {
+          if (!_down) return;
+          setState(() => _down = false);
+          _activate();
+        },
+        onPointerCancel: (_) => setState(() => _down = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 90),
+          width: 64,
+          decoration: BoxDecoration(
+            color: on || _down ? scheme.primary : CbColors.card(scheme),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: on || _down ? scheme.primary : scheme.outlineVariant),
+          ),
+          child: Icon(
+            on ? Icons.keyboard_hide_outlined : Icons.keyboard_outlined,
+            color: on || _down
+                ? scheme.onPrimary
+                : (canSend ? scheme.primary : scheme.onSurfaceVariant),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class KeyBarTile extends StatelessWidget {
