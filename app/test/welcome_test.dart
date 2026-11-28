@@ -82,7 +82,7 @@ void main() {
     await tester.tap(find.text('SHOW ME'));
     await frames(tester);
     expect(find.text('HOW IT WORKS'), findsOneWidget);
-    await tester.tap(find.text('BACK'));
+    await tester.tap(find.text('back'));
     await frames(tester);
     expect(find.text('WELCOME TO CLIPBRIDGE'), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
@@ -93,11 +93,11 @@ void main() {
       await frames(tester);
     }
     expect(find.text('SET UP'), findsOneWidget);
-    expect(find.text('SKIP'), findsNothing);
-    await tester.tap(find.text('BACK'));
+    expect(find.text('skip'), findsNothing);
+    await tester.tap(find.text('back'));
     await frames(tester);
     expect(find.text('YOUR DATA'), findsOneWidget);
-    await tester.tap(find.text('SKIP'));
+    await tester.tap(find.text('skip'));
     expect(done, isTrue);
   });
 
@@ -186,7 +186,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await show(tester, screen());
       expect(find.text('EXTENSIONS'), findsOneWidget);
-      await tester.tap(find.text('GOT IT'));
+      await tester.tap(find.text('got it'));
       await frames(tester);
       expect(find.text('EXTENSIONS'), findsNothing);
       expect((await SharedPreferences.getInstance()).getStringList(HintsSeen.prefsKey), [

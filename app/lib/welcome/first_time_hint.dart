@@ -104,7 +104,7 @@ class HintOverlay extends ConsumerWidget {
               child: TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(88, 44)),
                 onPressed: () => ref.read(hintsSeenProvider.notifier).dismiss(id),
-                child: const Text('GOT IT'),
+                child: const Text('got it'),
               ),
             ),
           ],

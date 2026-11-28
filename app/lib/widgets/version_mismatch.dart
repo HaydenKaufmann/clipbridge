@@ -128,13 +128,8 @@ class VersionMismatchCard extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Update needed',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.tertiary),
-        ),
+      child: BlockCard(
+        borderColor: scheme.tertiary,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

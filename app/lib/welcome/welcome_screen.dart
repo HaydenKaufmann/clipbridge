@@ -72,7 +72,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       TextButton(
                         onPressed: widget.onDone,
                         style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-                        child: const Text('SKIP'),
+                        child: const Text('skip'),
                       ),
                   ],
                 ),
@@ -99,7 +99,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       OutlinedButton(
                         onPressed: () => _go(_page - 1),
                         style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
-                        child: const Text('BACK'),
+                        child: const Text('back'),
                       ),
                     const Spacer(),
                     FilledButton(
@@ -578,40 +578,30 @@ class _Step extends StatelessWidget {
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: CbColors.card(scheme),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: done ? scheme.primary : scheme.outlineVariant),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                SizedBox(width: 26, child: Center(child: badge)),
-                const SizedBox(width: 10),
-                SizedBox(width: 30, child: icon),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: CbType.heading(context, 14, scheme.onSurface)),
-                      const SizedBox(height: 3),
-                      Text(
-                        state.text,
-                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.35),
-                      ),
-                    ],
+      child: BlockCard(
+        onTap: onTap,
+        borderColor: done ? scheme.primary : scheme.outlineVariant,
+        child: Row(
+          children: [
+            SizedBox(width: 26, child: Center(child: badge)),
+            const SizedBox(width: 10),
+            SizedBox(width: 30, child: icon),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: CbType.heading(context, 14, scheme.onSurface)),
+                  const SizedBox(height: 3),
+                  Text(
+                    state.text,
+                    style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.35),
                   ),
-                ),
-                if (onTap != null) Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-              ],
+                ],
+              ),
             ),
-          ),
+            if (onTap != null) Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+          ],
         ),
       ),
     );

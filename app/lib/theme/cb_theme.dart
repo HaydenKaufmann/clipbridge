@@ -147,6 +147,34 @@ class CbTheme {
         ),
       ),
       listTileTheme: ListTileThemeData(iconColor: scheme.primary),
+      // Chips and segments as framed blocks: card fill, thin border, small
+      // corners, mono labels; the chosen one in the primary container.
+      chipTheme: ChipThemeData(
+        backgroundColor: CbColors.card(scheme),
+        selectedColor: scheme.primaryContainer,
+        side: BorderSide(color: scheme.outlineVariant),
+        shape: shape6,
+        showCheckmark: false,
+        labelStyle: TextStyle(fontFamily: CbFonts.mono, fontSize: 12, color: scheme.onSurface),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: CbFonts.mono,
+          fontSize: 12,
+          color: scheme.onPrimaryContainer,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(shape6),
+          side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(fontFamily: CbFonts.mono, fontSize: 12),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) =>
+                s.contains(WidgetState.selected) ? scheme.primaryContainer : CbColors.card(scheme),
+          ),
+        ),
+      ),
     );
   }
 }

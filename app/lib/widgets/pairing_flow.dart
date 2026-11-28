@@ -11,17 +11,17 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Pair with ClipBridge'),
+      title: const Text('PAIR WITH CLIPBRIDGE'),
       content: const Text(
         '1. Click into an empty text field on your computer. The dongle will type a code there.\n\n'
         '2. Hold the BOOT button on the dongle for 2 seconds, until its light blinks slowly.\n\n'
-        '3. Tap Continue.\n\n'
+        '3. Tap CONTINUE.\n\n'
         '4. When the light turns solid and the codes match, press BOOT once more '
-        '(a quick press), then tap Codes match.',
+        '(a quick press), then tap CODES MATCH.',
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CONTINUE')),
       ],
     ),
   );
@@ -37,7 +37,7 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Compare codes'),
+        title: const Text('COMPARE CODES'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -49,13 +49,13 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
             const SizedBox(height: 16),
             const Text(
               'Your computer should show the same code. If it matches, '
-              'press BOOT once on the dongle (its light is solid now), then tap Codes match.',
+              'press BOOT once on the dongle (its light is solid now), then tap CODES MATCH.',
             ),
           ],
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Don\'t match')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Codes match')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CODES MATCH')),
         ],
       ),
     );

@@ -122,7 +122,7 @@ class WalkthroughCard extends ConsumerWidget {
                       TextButton(
                         style: TextButton.styleFrom(foregroundColor: scheme.outlineVariant),
                         onPressed: walk.finish,
-                        child: const Text('Skip'),
+                        child: const Text('skip'),
                       ),
                     const SizedBox(width: 8),
                     FilledButton(
@@ -130,14 +130,9 @@ class WalkthroughCard extends ConsumerWidget {
                         backgroundColor: dark ? scheme.primary : scheme.inversePrimary,
                         foregroundColor: dark ? scheme.onPrimary : scheme.onPrimaryContainer,
                         minimumSize: const Size(64, 40),
-                        textStyle: const TextStyle(
-                          fontFamily: CbFonts.mono,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
                       ),
                       onPressed: walk.next,
-                      child: Text(last ? 'Got it' : 'Next →'),
+                      child: Text(last ? 'GOT IT' : 'NEXT'),
                     ),
                   ],
                 ),

@@ -314,13 +314,8 @@ class _ImageCard extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Selected firmware',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.primary),
-        ),
+      child: BlockCard(
+        borderColor: scheme.primary,
         child: Column(
           children: [
             for (final (k, v) in rows)

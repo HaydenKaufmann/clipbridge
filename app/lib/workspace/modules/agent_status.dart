@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../ble/clipbridge_device.dart';
 import '../../state/dongle_controller.dart';
 import '../../theme/cb_theme.dart';
+import '../../widgets/cb_widgets.dart';
 import 'block_feedback.dart';
 
 /// Whether the desktop agent is running on the computer the dongle is
@@ -68,56 +69,44 @@ class _AgentStatusState extends ConsumerState<AgentStatus> {
     return Semantics(
       button: running != null,
       label: '$title, $detail',
-      child: Material(
-        color: CbColors.card(scheme),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: color),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: running == null || _pinging ? null : _ping,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                if (_pinging)
-                  const SizedBox.square(
-                    dimension: 12,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                  ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ExcludeSemantics(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CbType.heading(context, 13, scheme.onSurface),
-                        ),
-                        Text(
-                          detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CbType.mono(11, scheme.onSurfaceVariant),
-                        ),
-                      ],
+      child: BlockCard(
+        onTap: running == null || _pinging ? null : _ping,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        borderColor: color,
+        child: Row(
+          children: [
+            if (_pinging)
+              const SizedBox.square(dimension: 12, child: CircularProgressIndicator(strokeWidth: 2))
+            else
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ExcludeSemantics(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CbType.heading(context, 13, scheme.onSurface),
                     ),
-                  ),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: CbType.mono(11, scheme.onSurfaceVariant),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );

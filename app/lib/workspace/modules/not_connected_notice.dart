@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../state/dongle_controller.dart';
 import '../../theme/cb_theme.dart';
+import '../../widgets/cb_widgets.dart';
 
 /// A card with [message] while no paired dongle is connected; nothing otherwise.
 class NotConnectedNotice extends ConsumerWidget {
@@ -21,13 +22,9 @@ class NotConnectedNotice extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: padding,
-      child: Container(
+      child: BlockCard(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.tertiary),
-        ),
+        borderColor: scheme.tertiary,
         child: Text(message, style: CbType.mono(13, scheme.onSurface)),
       ),
     );

@@ -54,6 +54,26 @@ class LayoutsScreen extends ConsumerWidget {
                     onPressed: state.hasValue ? () => newLayout(context, ref) : null,
                     child: const Icon(Icons.add),
                   ),
+                  HelpButton(
+                    onPressed: () => showHelpSheet(
+                      context,
+                      title: 'LAYOUTS',
+                      tips: const [
+                        (
+                          Icons.layers_outlined,
+                          'A layout is a whole home screen: its pages, apps and theme.',
+                        ),
+                        (
+                          Icons.usb,
+                          'Each dongle can use its own: tap a layout, then Use on. Others use the default.',
+                        ),
+                        (
+                          Icons.ios_share,
+                          'Copy as text to share a layout or keep a backup. Library items aren\'t included.',
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
               Expanded(
@@ -195,7 +215,7 @@ class LayoutsScreen extends ConsumerWidget {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('DELETE')),
         ],
       ),
     );
@@ -246,7 +266,7 @@ class _NameDialogState extends State<_NameDialog> {
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      TextButton(onPressed: () => Navigator.pop(context, _text.text), child: const Text('Save')),
+      FilledButton(onPressed: () => Navigator.pop(context, _text.text), child: const Text('SAVE')),
     ],
   );
 }

@@ -44,7 +44,7 @@ Future<void> copyAsText(BuildContext context, {Layout? layout, PageSpec? page}) 
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Copy anyway')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('COPY ANYWAY')),
         ],
       ),
     );
@@ -170,7 +170,7 @@ Future<bool> confirmImport(
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Import')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('IMPORT')),
         ],
       );
     },

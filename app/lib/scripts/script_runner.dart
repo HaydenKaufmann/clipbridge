@@ -496,7 +496,7 @@ class _Buttons extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('CANCEL')),
+        child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('cancel')),
       ),
       const SizedBox(width: 10),
       Expanded(

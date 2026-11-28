@@ -149,26 +149,95 @@ class SectionLabel extends StatelessWidget {
 }
 
 /// A framed block, as app pages draw theirs: card colour, a thin border,
-/// small corners. [highlight] draws the border in the primary colour.
+/// small corners. [highlight] draws the border in the primary colour and
+/// [borderColor] in any other (a status tone, say); with [onTap] the whole
+/// block is a button.
 class BlockCard extends StatelessWidget {
   final Widget child;
   final bool highlight;
+  final Color? borderColor;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
 
-  const BlockCard({super.key, required this.child, this.highlight = false});
+  const BlockCard({
+    super.key,
+    required this.child,
+    this.highlight = false,
+    this.borderColor,
+    this.padding = const EdgeInsets.all(14),
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: CbColors.card(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: highlight ? scheme.primary : scheme.outlineVariant),
-      ),
-      child: child,
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+      side: BorderSide(color: borderColor ?? (highlight ? scheme.primary : scheme.outlineVariant)),
+    );
+    return Material(
+      color: CbColors.card(scheme),
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? Padding(padding: padding, child: child)
+          : InkWell(
+              onTap: onTap,
+              child: Padding(padding: padding, child: child),
+            ),
     );
   }
+}
+
+/// Rows (usually [ListTile]s) in one framed block, with a line between each,
+/// as a settings-style list draws a section.
+class BlockGroup extends StatelessWidget {
+  final List<Widget> children;
+
+  const BlockGroup({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) => BlockCard(
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, c) in children.indexed) ...[if (i > 0) const Divider(height: 1), c],
+      ],
+    ),
+  );
+}
+
+/// A labelled section of a screen: its [SectionLabel] and what's under it.
+class LabelledSection extends StatelessWidget {
+  final String label;
+  final Widget child;
+
+  /// Beside the label, e.g. a small text button.
+  final Widget? trailing;
+
+  const LabelledSection({super.key, required this.label, required this.child, this.trailing});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (trailing case final t?)
+          Row(
+            children: [
+              Expanded(child: SectionLabel(label)),
+              t,
+            ],
+          )
+        else
+          SectionLabel(label),
+        const SizedBox(height: 8),
+        child,
+      ],
+    ),
+  );
 }
 
 /// An icon and a line of text, as in a block's tips or empty state.

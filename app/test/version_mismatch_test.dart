@@ -130,7 +130,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('UPDATE THE DONGLE FIRMWARE'), findsOneWidget);
-    expect(find.text('Pair with ClipBridge'), findsNothing);
+    expect(find.text('PAIR WITH CLIPBRIDGE'), findsNothing);
     expect(find.text('older than v2'), findsOneWidget);
     expect(find.textContaining('./flash.sh'), findsOneWidget);
 

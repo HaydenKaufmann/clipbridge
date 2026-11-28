@@ -115,7 +115,7 @@ class _TextActions extends ConsumerWidget {
       children: [
         TextButton.icon(
           icon: const Icon(Icons.copy, size: 16),
-          label: const Text('COPY'),
+          label: const Text('copy'),
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: text));
             if (context.mounted) showBlockNotice(context, 'Copied');
@@ -124,7 +124,7 @@ class _TextActions extends ConsumerWidget {
         if (name != null)
           TextButton.icon(
             icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-            label: const Text('SAVE'),
+            label: const Text('save'),
             onPressed: () async {
               await ref.read(libraryProvider.notifier).save(LibraryItem.text(text, name: name));
               if (context.mounted) showBlockNotice(context, 'Saved to your Library');
@@ -132,7 +132,7 @@ class _TextActions extends ConsumerWidget {
           ),
         TextButton.icon(
           icon: const Icon(Icons.keyboard_alt_outlined, size: 16),
-          label: const Text('SEND TO COMPUTER'),
+          label: const Text('send to computer'),
           onPressed: !canSend
               ? null
               : () async {
@@ -237,21 +237,9 @@ class _CardFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Material(
-        color: CbColors.card(scheme),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: scheme.outlineVariant),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Padding(padding: const EdgeInsets.all(12), child: child),
-        ),
-      ),
+      child: BlockCard(onTap: onTap, padding: const EdgeInsets.all(12), child: child),
     );
   }
 }
@@ -338,7 +326,7 @@ class ArtifactCard extends ConsumerWidget {
                     Expanded(child: SectionLabel(a.title)),
                     TextButton.icon(
                       icon: const Icon(Icons.copy, size: 16),
-                      label: const Text('COPY'),
+                      label: const Text('copy'),
                       onPressed: () => Clipboard.setData(ClipboardData(text: a.content)),
                     ),
                   ],

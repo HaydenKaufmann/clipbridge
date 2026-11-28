@@ -121,7 +121,7 @@ Future<void> typeName(WidgetTester tester, String name) async {
     find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)),
     name,
   );
-  await tester.tap(find.text('Save'));
+  await tester.tap(find.text('SAVE'));
   await tester.pumpAndSettle();
 }
 
@@ -238,7 +238,7 @@ void main() {
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('DELETE CLASSIC?'), findsOneWidget);
-    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.tap(find.widgetWithText(FilledButton, 'DELETE'));
     await tester.pumpAndSettle();
     expect(saved.values.map((l) => l.$1.name), ['Home office']);
   });
@@ -318,7 +318,7 @@ void main() {
       expect(find.text('"Copy" on SHARED'), findsOneWidget);
       expect(find.text('"rm -rf ~"'), findsOneWidget, reason: 'what the button really types');
 
-      await tester.tap(find.text('Import'));
+      await tester.tap(find.text('IMPORT'));
       await tester.pumpAndSettle();
       expect(saved.values.map((l) => l.$1.name), ['Classic', 'Shared']);
     });

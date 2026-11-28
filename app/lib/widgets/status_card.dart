@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ble/clipbridge_device.dart';
 import '../state/dongle_controller.dart';
 import '../theme/cb_theme.dart';
+import 'cb_widgets.dart';
 import 'dongle_list.dart';
 import 'pairing_flow.dart';
 
@@ -73,61 +74,49 @@ class StatusCard extends ConsumerWidget {
       button: true,
       label: '${summary.title}, ${summary.detail}. Opens your dongles.',
       excludeSemantics: !summary.offerPairing && !canSwitch,
-      child: Material(
-        color: CbColors.card(scheme),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: tone),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onOpenDetails,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-            child: Row(
-              children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: tone,
-                    borderRadius: BorderRadius.circular(2),
-                    boxShadow: summary.tone == StatusTone.ready ? CbColors.glow(scheme) : null,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        summary.title,
-                        style: CbType.mono(14, scheme.onSurface, weight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(summary.detail, style: CbType.mono(12, scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-                if (summary.offerPairing)
-                  FilledButton(
-                    onPressed: () => runPairingFlow(context, ref),
-                    child: const Text('PAIR'),
-                  )
-                else if (canSwitch)
-                  IconButton(
-                    tooltip: 'Send to another dongle',
-                    icon: Icon(Icons.swap_horiz, color: scheme.primary),
-                    onPressed: () => showDongleSwitcher(context, ref),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Text('details ›', style: CbType.mono(12, scheme.primary)),
-                  ),
-              ],
+      child: BlockCard(
+        onTap: onOpenDetails,
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        borderColor: tone,
+        child: Row(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: tone,
+                borderRadius: BorderRadius.circular(2),
+                boxShadow: summary.tone == StatusTone.ready ? CbColors.glow(scheme) : null,
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    summary.title,
+                    style: CbType.mono(14, scheme.onSurface, weight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(summary.detail, style: CbType.mono(12, scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            if (summary.offerPairing)
+              FilledButton(onPressed: () => runPairingFlow(context, ref), child: const Text('PAIR'))
+            else if (canSwitch)
+              IconButton(
+                tooltip: 'Send to another dongle',
+                icon: Icon(Icons.swap_horiz, color: scheme.primary),
+                onPressed: () => showDongleSwitcher(context, ref),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text('details ›', style: CbType.mono(12, scheme.primary)),
+              ),
+          ],
         ),
       ),
     );

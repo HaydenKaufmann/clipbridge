@@ -187,13 +187,8 @@ class _ConnectionCard extends ConsumerWidget {
     return Semantics(
       container: true,
       label: 'Connection',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: connected ? scheme.primary : scheme.outlineVariant),
-        ),
+      child: BlockCard(
+        borderColor: connected ? scheme.primary : scheme.outlineVariant,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -273,13 +268,7 @@ class _PairingCard extends ConsumerWidget {
     return Semantics(
       container: true,
       label: 'Pairing',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
+      child: BlockCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

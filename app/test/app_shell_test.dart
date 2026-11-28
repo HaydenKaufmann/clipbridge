@@ -169,7 +169,7 @@ void main() {
 
     await tester.tap(find.text('ClipBridge-1A2B'));
     await tester.pumpAndSettle();
-    expect(find.text('Pair with ClipBridge'), findsOneWidget);
+    expect(find.text('PAIR WITH CLIPBRIDGE'), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -222,12 +222,12 @@ void main() {
     await _openClipboard(tester);
 
     expect(find.text('GETTING STARTED · 1/3'), findsOneWidget);
-    await tester.tap(find.text('Next →'));
+    await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
     expect(find.text('GETTING STARTED · 2/3'), findsOneWidget);
-    await tester.tap(find.text('Next →'));
+    await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Got it'));
+    await tester.tap(find.text('GOT IT'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('GETTING STARTED'), findsNothing);
@@ -247,7 +247,7 @@ void main() {
   testWidgets('skipping the welcome goes home and is remembered', (tester) async {
     SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
     await _pump(tester);
-    await tester.tap(find.text('SKIP'));
+    await tester.tap(find.text('skip'));
     await tester.pumpAndSettle();
     expect(find.text('WELCOME TO CLIPBRIDGE'), findsNothing);
     expect((await SharedPreferences.getInstance()).getBool(WelcomeController.seenKey), isTrue);

@@ -42,15 +42,15 @@ void main() {
     expect(find.text('SAVE AND TEST'), findsOneWidget);
   });
 
-  final send = find.ancestor(of: find.text('SEND TO COMPUTER'), matching: find.byType(TextButton));
+  final send = find.ancestor(of: find.text('send to computer'), matching: find.byType(TextButton));
 
   testWidgets('a snippet card copies and saves; sending needs the dongle', (tester) async {
     await show(
       tester,
       ArtifactCard(artifact: artifact(ArtifactKind.snippet, 'alias g=git'), chatId: 1),
     );
-    expect(find.text('SAVE'), findsOneWidget);
-    expect(find.text('COPY'), findsOneWidget);
+    expect(find.text('save'), findsOneWidget);
+    expect(find.text('copy'), findsOneWidget);
     expect(tester.widget<TextButton>(send).onPressed, isNull);
   });
 
