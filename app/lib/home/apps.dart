@@ -83,8 +83,9 @@ class AppSpec {
   /// Set for store apps.
   final ExtensionManifest? manifest;
 
-  /// Whether it can have tiles on the home screen. Dongles can't: the bar at
-  /// the top of every screen opens it.
+  /// Whether it can have tiles on the editable home pages. The system apps
+  /// (see [systemPageApps]) can't: they're always on the fixed page before
+  /// the first one.
   final bool onHome;
 
   const AppSpec({
@@ -101,7 +102,7 @@ class AppSpec {
   }) : assert((page == null) != (screen == null));
 
   /// Whether its tiles can be taken off the home screen.
-  bool get removable => id != AppIds.settings && id != AppIds.store;
+  bool get removable => onHome;
 
   /// Its page as [layout] has it: the user's version, else the default.
   PageSpec? pageIn(Layout layout) => page == null ? null : layout.page(id) ?? page;
@@ -118,6 +119,10 @@ class AppSpec {
       if (s != TileSize.icon && widgets.any((w) => w.sizes.contains(s))) s,
   ];
 }
+
+/// The apps on the fixed page before the first home page, in order: always
+/// there, and only there.
+const systemPageApps = [AppIds.store, AppIds.settings, AppIds.dongles, ...defaultExtensionIds];
 
 abstract final class AppIds {
   static const keysMouse = 'keys_mouse';
@@ -182,6 +187,7 @@ AppSpec extensionApp(ExtensionManifest m) => AppSpec(
   kind: AppKind.extension,
   page: m.page,
   manifest: m,
+  onHome: !defaultExtensionIds.contains(m.id),
   widgets: [
     for (final w in m.widgets)
       AppWidgetSpec(
@@ -422,6 +428,7 @@ final builtInApps = <AppSpec>[
     accent: ThemeRole.tertiary,
     kind: AppKind.system,
     screen: (_) => const StoreScreen(),
+    onHome: false,
   ),
   AppSpec(
     id: AppIds.settings,
@@ -430,5 +437,6 @@ final builtInApps = <AppSpec>[
     accent: ThemeRole.neutral,
     kind: AppKind.system,
     screen: (_) => const SettingsScreen(),
+    onHome: false,
   ),
 ];

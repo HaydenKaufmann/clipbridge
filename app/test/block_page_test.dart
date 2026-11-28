@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:clipbridge/ble/clipbridge_device.dart';
 import 'package:clipbridge/history/clip_entry.dart';
 import 'package:clipbridge/home/app_screen.dart';
+import 'package:clipbridge/home/apps.dart';
 import 'package:clipbridge/home/home_edits.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/home_screen.dart';
@@ -280,8 +283,8 @@ void main() {
       // An open app holds its own field; home lets go of its one.
       await tester.tap(keyboard);
       await tester.pumpAndSettle();
-      await showHomePage(tester, 1);
-      await tester.tap(find.text('Remote').last);
+      // The Remote app (its icon isn't on the standard home pages).
+      unawaited(openApp(tester.element(find.byType(HomeScreen)), AppIds.keysMouse));
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse, reason: 'opening an app drops it');
       expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);

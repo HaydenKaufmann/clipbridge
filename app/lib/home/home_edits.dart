@@ -184,12 +184,16 @@ extension RetiredApps on Layout {
     );
   }
 
-  /// Dongles no longer goes on the home screen: the bar at the top of every
-  /// screen opens it. Its icon and Connection widget come off. Unchanged
-  /// (identical) if it had none.
-  Layout retireDonglesApp() {
-    const old = 'dongles';
-    if (!home.tiles.any((t) => t.app == old)) return this;
-    return copyWith(home: home.removeApp(old));
+  /// The system apps ([ids]: Store, Settings, Dongles, Computer Setup) live
+  /// on the fixed page before the first one, so their tiles come off the
+  /// editable pages. Unchanged (identical) if it had none.
+  Layout retireSystemApps(Iterable<String> ids) {
+    final gone = ids.toSet();
+    if (!home.tiles.any((t) => gone.contains(t.app))) return this;
+    var h = home;
+    for (final id in gone) {
+      h = h.removeApp(id);
+    }
+    return copyWith(home: h);
   }
 }

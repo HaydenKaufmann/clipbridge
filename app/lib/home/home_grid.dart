@@ -442,29 +442,44 @@ class _RemoveBadge extends StatelessWidget {
   }
 }
 
+/// The page dots under the grid: a hollow square for the fixed system page,
+/// then a dot per home page.
 class PageDots extends StatelessWidget {
   final int count;
   final int current;
 
-  const PageDots({super.key, required this.count, required this.current});
+  /// On the system page (then [current] is ignored).
+  final bool onSystem;
+
+  const PageDots({super.key, required this.count, required this.current, this.onSystem = false});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: 'Page ${current + 1} of $count',
+      label: onSystem ? 'System apps page' : 'Page ${current + 1} of $count',
       child: SizedBox(
         height: 22,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Container(
+              width: 7,
+              height: 7,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: onSystem ? scheme.primary : null,
+                border: Border.all(color: onSystem ? scheme.primary : scheme.outlineVariant),
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
             for (var i = 0; i < count; i++)
               Container(
                 width: 7,
                 height: 7,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
-                  color: i == current ? scheme.primary : scheme.outlineVariant,
+                  color: i == current && !onSystem ? scheme.primary : scheme.outlineVariant,
                   borderRadius: BorderRadius.circular(1),
                 ),
               ),

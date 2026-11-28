@@ -369,7 +369,8 @@ void main() {
     await typeName(tester, 'Talks');
     final talks = saved.values.last.$1;
     expect(talks.name, 'Talks');
-    expect(talks.home.tiles.map((t) => t.app), contains('store'));
+    expect(talks.home.tiles.map((t) => t.app), containsAll(['keys_mouse', 'library']));
+    expect(talks.home.tiles.map((t) => t.app), isNot(contains('store')), reason: 'on page 0');
     expect(talks.pages, isEmpty, reason: 'built-in apps keep their own pages');
   });
 

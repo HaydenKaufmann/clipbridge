@@ -226,7 +226,7 @@ void main() {
     expect(b.home.tiles.map((t) => t.id), ['c']);
   });
 
-  test('Dongles comes off the home screen: its icon and widget go', () {
+  test('system apps come off the editable pages: icons and widgets go', () {
     final l = Layout(
       name: 'd',
       pages: const [],
@@ -243,9 +243,9 @@ void main() {
         ],
       ),
     );
-    final done = l.retireDonglesApp();
+    final done = l.retireSystemApps(const ['store', 'dongles']);
     expect(done.home.tiles.map((t) => t.id), ['a']);
-    expect(done.retireDonglesApp(), same(done));
+    expect(done.retireSystemApps(const ['store', 'dongles']), same(done));
   });
 
   test('tiles round-trip, and bad sizes become icons', () {

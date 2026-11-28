@@ -260,12 +260,16 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
   Future<List<ExtensionManifest>> get _current async => state.value ?? await future;
 
   /// Installs [m] (or updates it to this version). A new install puts its
-  /// icon on every layout's home screen.
+  /// icon on every layout's home screen (a default one is on the system
+  /// page already).
   Future<void> install(ExtensionManifest m) async {
     final list = await _current;
     final had = list.any((e) => e.id == m.id);
     await _save([for (final e in list) e.id == m.id ? m : e, if (!had) m]);
-    if (!had) await _forEachLayout((l) => l.copyWith(home: l.home.addIcon(m.id)));
+    // Default ones live on the fixed system page instead.
+    if (!had && !defaultExtensionIds.contains(m.id)) {
+      await _forEachLayout((l) => l.copyWith(home: l.home.addIcon(m.id)));
+    }
   }
 
   /// Removes it, its tiles from every home screen and any changes made to its page.

@@ -265,7 +265,7 @@ void main() {
 
   testWidgets('makes a new app from another app\'s page', (tester) async {
     final c = await pump(tester);
-    await tester.longPress(find.text('Store').last);
+    await tester.longPress(find.text('REMOTE').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit Home Screen'));
     // Wiggle mode animates until it's left, so pump frames, not settle.

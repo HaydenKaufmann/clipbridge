@@ -14,6 +14,7 @@ import '../widgets/cb_widgets.dart';
 import '../workspace/edit/page_editor.dart';
 import '../workspace/layout_edits.dart';
 import '../workspace/layout_repository.dart';
+import '../workspace/model.dart';
 import '../workspace/modules/block_feedback.dart';
 import '../workspace/modules/key_bar.dart';
 import '../workspace/modules/live_keyboard.dart';
@@ -63,9 +64,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// goes down after typing stops.
   bool _padShown = false;
 
-  final _pages = PageController();
+  // Page view index 0 is the fixed system page; home page i is at i + 1.
+  final _pages = PageController(initialPage: 1);
   final _stackKey = GlobalKey();
   int _page = 0;
+
+  /// On the fixed system page, before the first home page.
+  bool _onSystem = false;
 
   late final _wiggle = AnimationController(
     vsync: this,
@@ -203,7 +208,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       _page = to;
     });
     unawaited(
-      _pages.animateToPage(to, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
+      _pages.animateToPage(
+        to + 1,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      ),
     );
     // Keep flipping while the finger stays at the edge.
     _edgeTimer = Timer(const Duration(milliseconds: 900), () {
@@ -343,6 +352,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     unawaited(openApp(context, app.id, from: from));
   }
 
+  /// The fixed page before the first one: the system apps, always there, in
+  /// the home screen's own grid. Tap to open; nothing to hold, drag or edit.
+  Widget _systemPage(TileGeometry geo, AppCatalog apps, Layout layout) => TileGrid(
+    key: const ValueKey('system-page'),
+    tiles: [
+      for (final id in systemPageApps)
+        if (apps[id] != null) HomeTile(id: 'system-$id', app: id),
+    ],
+    geo: geo,
+    apps: apps,
+    layout: layout,
+    editing: false,
+    wiggle: _wiggle,
+    hiddenId: null,
+    onOpen: (app, from) {
+      unawaited(HapticFeedback.selectionClick());
+      unawaited(openApp(context, app.id, from: from));
+    },
+    onPressStart: (_, _, _) {},
+    onPressMove: (_, _, _) {},
+    onPressEnd: (_) {},
+    onMenu: (_) {},
+    onRemove: (_) {},
+  );
+
   // Build -----------------------------------------------------------------
 
   @override
@@ -383,9 +417,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     // The trackpad is drawn over its own tile instead, shrinking only as far
     // as the keys need; it stays until the keyboard is all the way down, so
     // opening and closing follow the keyboard without a jump.
-    final pad = home.pages[page].tiles
-        .where((t) => t.app == AppIds.keysMouse && t.widget == 'trackpad')
-        .firstOrNull;
+    final pad = _onSystem
+        ? null
+        : home.pages[page].tiles
+              .where((t) => t.app == AppIds.keysMouse && t.widget == 'trackpad')
+              .firstOrNull;
     final padWhileTyping = pad != null && (typing || (_padShown && keyboardHeight > 0));
     _padShown = padWhileTyping;
     // A text field on home (the Chat widget, on the bottom row) has the
@@ -459,7 +495,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                         // Screen readers get there from a tile's menu instead.
                                         excludeFromSemantics: true,
                                         // Hold an empty spot for wiggle mode; tap one to leave it.
-                                        onLongPress: editing
+                                        // The system page can't be edited.
+                                        onLongPress: editing || _onSystem
                                             ? null
                                             : () {
                                                 unawaited(HapticFeedback.mediumImpact());
@@ -471,24 +508,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                           physics: _dragId != null
                                               ? const NeverScrollableScrollPhysics()
                                               : const PageScrollPhysics(),
-                                          itemCount: home.pages.length,
-                                          onPageChanged: (i) => setState(() => _page = i),
-                                          itemBuilder: (context, i) => TileGrid(
-                                            key: ValueKey(home.pages[i].id),
-                                            tiles: home.pages[i].tiles,
-                                            geo: geo,
-                                            apps: apps,
-                                            layout: stored.layout,
-                                            editing: editing,
-                                            wiggle: _wiggle,
-                                            hiddenId: _dragId ?? (padWhileTyping ? pad.id : null),
-                                            onOpen: _open,
-                                            onPressStart: _pressStart,
-                                            onPressMove: _pressMove,
-                                            onPressEnd: (t) => _pressEnd(t, stored),
-                                            onMenu: (t) => _tileMenu(t, stored),
-                                            onRemove: (t) => _remove(t, stored),
-                                          ),
+                                          itemCount: home.pages.length + 1,
+                                          onPageChanged: (i) => setState(() {
+                                            _onSystem = i == 0;
+                                            if (i > 0) _page = i - 1;
+                                          }),
+                                          itemBuilder: (context, i) => i == 0
+                                              ? _systemPage(geo, apps, stored.layout)
+                                              : TileGrid(
+                                                  key: ValueKey(home.pages[i - 1].id),
+                                                  tiles: home.pages[i - 1].tiles,
+                                                  geo: geo,
+                                                  apps: apps,
+                                                  layout: stored.layout,
+                                                  editing: editing,
+                                                  wiggle: _wiggle,
+                                                  hiddenId:
+                                                      _dragId ?? (padWhileTyping ? pad.id : null),
+                                                  onOpen: _open,
+                                                  onPressStart: _pressStart,
+                                                  onPressMove: _pressMove,
+                                                  onPressEnd: (t) => _pressEnd(t, stored),
+                                                  onMenu: (t) => _tileMenu(t, stored),
+                                                  onRemove: (t) => _remove(t, stored),
+                                                ),
                                         ),
                                       ),
                                       if (_dragId case final id?)
@@ -529,7 +572,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                             ),
                           ),
                         ),
-                        PageDots(count: home.pages.length, current: page),
+                        PageDots(count: home.pages.length, current: page, onSystem: _onSystem),
                       ],
                     ),
                   ),

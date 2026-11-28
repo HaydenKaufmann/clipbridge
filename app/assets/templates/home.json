@@ -16,9 +16,9 @@
             "size": "4x4"
           },
           {
-            "id": "t-ask",
-            "app": "chat",
-            "widget": "prompt",
+            "id": "t-clipboard",
+            "app": "clipboard",
+            "widget": "actions",
             "size": "4x2"
           }
         ]
@@ -27,28 +27,16 @@
         "id": "home-2",
         "tiles": [
           {
-            "id": "t-keys-mouse",
-            "app": "keys_mouse"
-          },
-          {
-            "id": "t-clipboard",
-            "app": "clipboard"
+            "id": "t-ask",
+            "app": "chat",
+            "widget": "prompt",
+            "size": "4x2"
           },
           {
             "id": "t-library",
-            "app": "library"
-          },
-          {
-            "id": "t-chat",
-            "app": "chat"
-          },
-          {
-            "id": "t-store",
-            "app": "store"
-          },
-          {
-            "id": "t-settings",
-            "app": "settings"
+            "app": "library",
+            "widget": "items",
+            "size": "4x4"
           }
         ]
       }
@@ -59,6 +47,7 @@
     "keys_mouse",
     "clipboard",
     "library",
+    "chat",
     "store",
     "settings"
   ]

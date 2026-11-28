@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:clipbridge/home/apps.dart';
 import 'package:clipbridge/ble/clipbridge_device.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
@@ -65,11 +66,12 @@ void main() {
       for (final m in await c.read(installedExtensionsProvider.future)) m.id,
     ];
 
-    test('are installed once, with an icon, and not put back after uninstalling', () async {
+    test('are installed once, on the system page, and not put back after uninstalling', () async {
       await c.read(defaultExtensionsProvider.future);
       expect(await installed(), ['computer-setup']);
       final layout = (await c.read(layoutsProvider.future)).layouts.first.layout;
-      expect(layout.home.hasIcon('computer-setup'), isTrue);
+      expect(layout.home.hasIcon('computer-setup'), isFalse, reason: 'it lives on the system page');
+      expect(systemPageApps, contains('computer-setup'));
 
       await c.read(installedExtensionsProvider.notifier).uninstall('computer-setup');
       c.invalidate(defaultExtensionsProvider);
