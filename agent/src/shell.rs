@@ -404,7 +404,9 @@ mod tests {
         serde_json::from_str(&jobs.handle(config, request.to_string().as_bytes())).unwrap()
     }
 
-    /// Polls a job until it's done, gathering its output.
+    /// Polls a job until it's done, gathering its output. Only the Unix
+    /// tests run real commands, so it's Unix-only too.
+    #[cfg(unix)]
     fn finish(jobs: &mut Jobs, config: &Config, id: &str) -> (String, Value) {
         let mut out = String::new();
         let mut from = 0;
