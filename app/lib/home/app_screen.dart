@@ -165,6 +165,8 @@ class AppScreen extends ConsumerWidget {
     }
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     void home() => unawaited(Navigator.of(context).maybePop());
+    // Opened from the welcome checklist, the pill goes back there, not home.
+    final fromWelcome = ref.watch(welcomeProvider).value == false;
 
     if (current.screen case final screen?) {
       return Material(
@@ -186,7 +188,7 @@ class AppScreen extends ConsumerWidget {
                 },
               ),
             ),
-            if (!keyboardUp) HomePill(onHome: home),
+            if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
           ],
         ),
       );
@@ -259,7 +261,7 @@ class AppScreen extends ConsumerWidget {
               ),
             ),
             if (editing && !keyboardUp) _EditToolbar(layoutId: stored.id, page: page),
-            if (!keyboardUp) HomePill(onHome: home),
+            if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
           ],
         ),
       ),

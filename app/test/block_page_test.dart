@@ -275,7 +275,7 @@ void main() {
       // An open app holds its own field; home lets go of its one.
       await tester.tap(find.text('TYPE ON COMPUTER'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Keys & Mouse').last);
+      await tester.tap(find.text('Remote').last);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse, reason: 'opening an app drops it');
       expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);

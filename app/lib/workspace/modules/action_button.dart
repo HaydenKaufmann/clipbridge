@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../home/app_screen.dart';
 import '../../home/apps.dart';
 import '../../library/library_item.dart';
+import '../../state/dongle_controller.dart';
 import '../../state/library_controller.dart';
 import '../../scripts/script_runner.dart';
 import '../../store/extension_store.dart';
@@ -265,6 +266,14 @@ class ActionButtonBlock extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final colors = roleColors(scheme, s.color);
     final dim = r.problem != null;
+    // Without a dongle to send to, a filled button stops looking like the
+    // thing to tap next. It still works: a tap explains what's missing.
+    final needsDongle = switch (s.action) {
+      Compose() || OpenPage() || UnknownAction() || null => false,
+      _ => true,
+    };
+    final offline = needsDongle && !ref.watch(dongleProvider.select((d) => d.canSend));
+    final filled = s.filled && !offline;
     final tooltip = [
       r.label,
       if (r.locked != null) 'locked',
@@ -281,8 +290,8 @@ class ActionButtonBlock extends ConsumerWidget {
       );
     }
 
-    final fg = dim ? scheme.onSurfaceVariant : (s.filled ? colors.onMain : colors.main);
-    final bg = s.filled && !dim ? colors.main : CbColors.card(scheme);
+    final fg = dim ? scheme.onSurfaceVariant : (filled ? colors.onMain : colors.main);
+    final bg = filled && !dim ? colors.main : CbColors.card(scheme);
     final tall = block.block.rows > 1;
 
     final hasInfo = s.info.isNotEmpty;
@@ -298,13 +307,13 @@ class ActionButtonBlock extends ConsumerWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(6),
-          boxShadow: s.filled && !dim && !spinning ? CbColors.glow(scheme) : null,
+          boxShadow: filled && !dim && !spinning ? CbColors.glow(scheme) : null,
         ),
         child: Material(
           color: bg,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(6),
-            side: BorderSide(color: s.filled && !dim ? colors.main : scheme.outlineVariant),
+            side: BorderSide(color: filled && !dim ? colors.main : scheme.outlineVariant),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

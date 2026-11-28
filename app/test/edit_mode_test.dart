@@ -281,10 +281,10 @@ void main() {
     await tester.tap(find.text('Start from an app'));
     await frames(tester);
     expect(find.text('START FROM AN APP'), findsOneWidget);
-    await tester.tap(find.text('Keys & Mouse'));
+    await tester.tap(find.text('Remote'));
     await tester.pumpAndSettle();
 
-    expect(savedTitles(), ['REMOTE', 'LIBRARY', 'CLIPBOARD', 'KEYS & MOUSE']);
+    expect(savedTitles(), ['REMOTE', 'LIBRARY', 'CLIPBOARD', 'REMOTE']);
     expect(saved.home.hasIcon(saved.pages.last.id), isTrue);
     expect(c.read(editModeProvider), isTrue, reason: 'it opens ready to change');
   });

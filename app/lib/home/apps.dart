@@ -17,7 +17,7 @@ enum AppKind {
   /// Comes with the app and can't be removed: Dongles, Settings, Store.
   system,
 
-  /// Comes with the app: Keys & Mouse, Clipboard, History.
+  /// Comes with the app: Remote, Clipboard, History.
   builtIn,
 
   /// Installed from the store.
@@ -188,12 +188,12 @@ PageSpec _page(Map<String, Object?> json) => PageSpec.fromJson(json);
 final builtInApps = <AppSpec>[
   AppSpec(
     id: AppIds.keysMouse,
-    name: 'Keys & Mouse',
+    name: 'Remote',
     icon: 'mouse',
     kind: AppKind.builtIn,
     page: _page({
       'id': AppIds.keysMouse,
-      'title': 'KEYS & MOUSE',
+      'title': 'REMOTE',
       'icon': 'remote',
       'actions': [
         {'id': 'km-keyboard', 'module': 'keyboard_toggle', 'span': 1},

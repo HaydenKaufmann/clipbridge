@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ble/clipbridge_device.dart';
 import '../state/dongle_controller.dart';
-import '../state/history_controller.dart';
 import '../theme/cb_theme.dart';
 import 'firmware_update_screen.dart';
 import '../widgets/cb_widgets.dart';
@@ -43,21 +42,6 @@ class DonglesScreen extends ConsumerWidget {
       ),
     );
     if (ok == true) await ref.read(dongleProvider.notifier).forget();
-  }
-
-  Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('CLEAR HISTORY?'),
-        content: const Text('Deletes everything in history. The library isn\'t touched.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CLEAR')),
-        ],
-      ),
-    );
-    if (ok == true) await ref.read(historyProvider.notifier).clear();
   }
 
   void _showHelp(BuildContext context) => showHelpSheet(
@@ -162,42 +146,6 @@ class DonglesScreen extends ConsumerWidget {
                     ],
                     const SizedBox(height: 18),
                     _RecentActivity(log: s.log),
-                    const SizedBox(height: 14),
-                    Material(
-                      color: CbColors.card(scheme),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        side: BorderSide(color: scheme.outlineVariant),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () => _confirmClear(context, ref),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'clear history (library stays)',
-                            style: CbType.mono(13, scheme.error),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: TextButton(
-                        style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
-                        onPressed: () => showLicensePage(
-                          context: context,
-                          applicationName: 'ClipBridge',
-                          applicationIcon: const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: GliderMark(size: 36),
-                          ),
-                        ),
-                        child: const Text('open-source licences'),
-                      ),
-                    ),
                   ],
                 ),
               ),

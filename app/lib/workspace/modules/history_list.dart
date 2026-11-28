@@ -126,7 +126,7 @@ class _HistorySearchFieldState extends ConsumerState<HistorySearchField> {
   Widget build(BuildContext context) {
     final query = ref.read(searchQueryProvider.notifier);
     return SearchField(
-      hint: 'grep history',
+      hint: 'search history',
       controller: _search,
       searching: ref.watch(searchQueryProvider).isNotEmpty,
       onChanged: query.set,

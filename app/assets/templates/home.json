@@ -42,10 +42,6 @@
             "app": "clipboard"
           },
           {
-            "id": "t-history",
-            "app": "history"
-          },
-          {
             "id": "t-store",
             "app": "store"
           },

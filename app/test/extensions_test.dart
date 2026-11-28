@@ -349,25 +349,25 @@ void main() {
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.text('History').last);
+      await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('4 by 2'));
       await tester.pumpAndSettle();
-      final grown = saved(tester).home.tiles.where((t) => t.app == 'history' && !t.isIcon);
+      final grown = saved(tester).home.tiles.where((t) => t.app == 'clipboard' && !t.isIcon);
       expect(grown.map((t) => t.size), contains(TileSize.medium));
       expect(saved(tester).home.pages, hasLength(2), reason: 'the bigger widget pushed tiles on');
     });
 
     testWidgets('remove from Home, then undo', (tester) async {
       await pump(tester);
-      await tester.longPress(find.text('History').last);
+      await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove from Home'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('history'), isFalse);
+      expect(saved(tester).home.hasIcon('clipboard'), isFalse);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('history'), isTrue);
+      expect(saved(tester).home.hasIcon('clipboard'), isTrue);
     });
 
     testWidgets('wiggle mode shows remove badges except on Settings and Store', (tester) async {

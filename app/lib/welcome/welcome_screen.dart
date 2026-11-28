@@ -166,23 +166,34 @@ class _Page extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (art case final a?) ...[Center(child: a), const SizedBox(height: 28)],
-          Semantics(
-            header: true,
-            child: Text(heading, style: CbType.heading(context, 20, scheme.onSurface)),
-          ),
-          if (lead case final l?) ...[
-            const SizedBox(height: 10),
-            Text(l, style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.45)),
+    // A long page scrolls; fade its bottom edge so text doesn't run
+    // straight into the buttons, and leave room to scroll it clear of them.
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (rect) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.black, Colors.black, Colors.transparent],
+        stops: [0, 0.94, 1],
+      ).createShader(rect),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (art case final a?) ...[Center(child: a), const SizedBox(height: 28)],
+            Semantics(
+              header: true,
+              child: Text(heading, style: CbType.heading(context, 20, scheme.onSurface)),
+            ),
+            if (lead case final l?) ...[
+              const SizedBox(height: 10),
+              Text(l, style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.45)),
+            ],
+            const SizedBox(height: 18),
+            ...children,
           ],
-          const SizedBox(height: 18),
-          ...children,
-        ],
+        ),
       ),
     );
   }
@@ -293,7 +304,7 @@ class _AppsPage extends StatelessWidget {
             ),
             _Row(
               icon: icon('mouse'),
-              title: 'Keys & Mouse',
+              title: 'Remote',
               text: 'A trackpad, mouse buttons and a live keyboard, also as home screen widgets.',
             ),
             _Row(
@@ -388,7 +399,7 @@ class _DataPage extends StatelessWidget {
               title: 'Phone to dongle',
               text:
                   'Encrypted (AES-256-GCM) with a key made when you pair, which you confirm with a '
-                  'code typed on your computer and the dongle\'s button. The dongle keeps the key, '
+                  'code typed on your computer and the dongle\'s BOOT button. The dongle keeps the key, '
                   'not what you send.',
             ),
             _Row(

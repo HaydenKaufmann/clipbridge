@@ -214,7 +214,7 @@ void main() {
       await frames(tester);
     }
 
-    await tester.longPress(find.text('Keys & Mouse').last);
+    await tester.longPress(find.text('Remote').last);
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'tile menu');
     await close();

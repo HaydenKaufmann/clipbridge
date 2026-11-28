@@ -209,7 +209,7 @@ class _LibrarySearchFieldState extends ConsumerState<LibrarySearchField> {
   Widget build(BuildContext context) {
     final query = ref.read(librarySearchProvider.notifier);
     return SearchField(
-      hint: 'grep library',
+      hint: 'search library',
       controller: _search,
       searching: ref.watch(librarySearchProvider).isNotEmpty,
       onChanged: query.set,

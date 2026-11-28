@@ -1,6 +1,6 @@
 # Extensions and the Store
 
-The app ships with Keys & Mouse, Clipboard and History. Everything else
+The app ships with Remote, Clipboard and History. Everything else
 comes from the **Store** as an *extension*: an app with its own page and,
 optionally, home screen widgets.
 
