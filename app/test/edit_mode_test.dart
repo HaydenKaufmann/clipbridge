@@ -244,6 +244,7 @@ void main() {
   ) async {
     await pump(tester, first: standardLayout());
     expect(saved.pages, isEmpty);
+    await showHomePage(tester, 1);
     await enterEditMode(tester, 'Clipboard');
     expect(savedTitles(), ['CLIPBOARD']);
 

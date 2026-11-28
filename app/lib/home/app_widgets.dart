@@ -63,20 +63,28 @@ class ClipboardActionsTile extends StatelessWidget {
   const ClipboardActionsTile({super.key, required this.size});
 
   @override
-  Widget build(BuildContext context) {
-    if (size.h == 1) return const Center(child: ClipboardActionRow());
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: SendClipboardButton()),
-        SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [FetchClipboardButton(), SizedBox(width: 10), ComposeButton()],
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      // While a tile grows or shrinks into this size it's briefly smaller
+      // than the full row needs: nothing while it's tiny, then just Send.
+      if (box.maxWidth < 120 || box.maxHeight < 32) return const SizedBox.expand();
+      if (box.maxWidth < 200 || box.maxHeight < 40) {
+        return const SizedBox.expand(child: SendClipboardButton());
+      }
+      if (size.h == 1 || box.maxHeight < 110) return const Center(child: ClipboardActionRow());
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: SendClipboardButton()),
+          SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [FetchClipboardButton(), SizedBox(width: 10), ComposeButton()],
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// Puts the phone keyboard up to type live on the computer, without leaving

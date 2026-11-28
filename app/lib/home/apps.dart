@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ai/chat_screen.dart';
+import '../ai/chat_widget.dart';
 import '../screens/dongles_screen.dart';
 import '../state/layout_controller.dart';
 import '../store/extension_manifest.dart';
@@ -396,6 +397,15 @@ final builtInApps = <AppSpec>[
     icon: 'chat',
     kind: AppKind.system,
     screen: (_) => const ChatsScreen(),
+    widgets: [
+      AppWidgetSpec(
+        id: 'prompt',
+        name: 'Ask AI',
+        description: 'Describe a tool and start a chat right from the home screen.',
+        sizes: const [TileSize.wide4],
+        build: (_, _) => const ChatPromptTile(),
+      ),
+    ],
   ),
   AppSpec(
     id: AppIds.dongles,

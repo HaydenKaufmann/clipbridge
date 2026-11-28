@@ -101,8 +101,13 @@ class ChatsScreen extends ConsumerWidget {
   }
 }
 
-Future<void> openChat(BuildContext context, int id) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(chatId: id)));
+/// Opens chat [id]; with [message], sends it as soon as the chat has loaded.
+Future<void> openChat(BuildContext context, int id, {String? message}) => Navigator.of(context)
+    .push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(chatId: id, message: message),
+      ),
+    );
 
 Future<void> openAiSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiSettingsScreen()));
@@ -176,7 +181,11 @@ class ChatScreen extends ConsumerStatefulWidget {
   /// chat made, to say what went wrong).
   final String? draft;
 
-  const ChatScreen({super.key, required this.chatId, this.draft});
+  /// A first message to send once the chat has loaded (from the home
+  /// screen's Chat widget).
+  final String? message;
+
+  const ChatScreen({super.key, required this.chatId, this.draft, this.message});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -185,9 +194,25 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   late final _input = TextEditingController(text: widget.draft);
   final _scroll = ScrollController();
+  ProviderSubscription<ChatState>? _first;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.message case final message?) {
+      // The session loads asynchronously; send once it has the chat.
+      _first = ref.listenManual(chatSessionProvider(widget.chatId), (_, s) {
+        if (s.chat == null || s.busy) return;
+        _first?.close();
+        _first = null;
+        unawaited(_session.send(message));
+      }, fireImmediately: true);
+    }
+  }
 
   @override
   void dispose() {
+    _first?.close();
     _input.dispose();
     _scroll.dispose();
     super.dispose();

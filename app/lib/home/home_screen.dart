@@ -20,6 +20,7 @@ import '../workspace/modules/live_keyboard.dart';
 import '../workspace/modules/remote_session.dart';
 import 'add_sheet.dart';
 import 'app_screen.dart';
+import 'app_widgets.dart';
 import 'apps.dart';
 import 'home_edits.dart';
 import 'home_header.dart';
@@ -52,6 +53,9 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProviderStateMixin {
+  /// Roughly the page dots' height, which the keyboard covers first.
+  static const _dotsHeight = 24.0;
+
   final _pages = PageController();
   final _stackKey = GlobalKey();
   int _page = 0;
@@ -364,6 +368,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final inFront = ModalRoute.of(context)?.isCurrent ?? true;
     final typing = inFront && ref.watch(liveKeyboardProvider);
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+    // Typing live from a page with a trackpad: the keyboard would cover it,
+    // so a full-width trackpad takes the space between the top and the keys.
+    final padWhileTyping =
+        typing &&
+        keyboardHeight > 0 &&
+        home.pages[page].tiles.any((t) => t.app == AppIds.keysMouse && t.widget == 'trackpad');
+    // A text field on home (the Chat widget, on the bottom row) has the
+    // keyboard: slide the grid up just enough to keep that row above it.
+    final lift = !typing && keyboardHeight > 0
+        ? (keyboardHeight - MediaQuery.paddingOf(context).bottom - _dotsHeight).clamp(
+            0.0,
+            double.infinity,
+          )
+        : 0.0;
 
     return PopScope(
       canPop: !editing,
@@ -398,82 +416,88 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                         ],
                       ),
                       Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, box) {
-                            final geo = TileGeometry(box.biggest);
-                            return Stack(
-                              key: _stackKey,
-                              children: [
-                                GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  // Screen readers get there from a tile's menu instead.
-                                  excludeFromSemantics: true,
-                                  // Hold an empty spot for wiggle mode; tap one to leave it.
-                                  onLongPress: editing
-                                      ? null
-                                      : () {
-                                          unawaited(HapticFeedback.mediumImpact());
-                                          _setEditing(true);
-                                        },
-                                  onTap: editing ? () => _setEditing(false) : null,
-                                  child: PageView.builder(
-                                    controller: _pages,
-                                    physics: _dragId != null
-                                        ? const NeverScrollableScrollPhysics()
-                                        : const PageScrollPhysics(),
-                                    itemCount: home.pages.length,
-                                    onPageChanged: (i) => setState(() => _page = i),
-                                    itemBuilder: (context, i) => TileGrid(
-                                      key: ValueKey(home.pages[i].id),
-                                      tiles: home.pages[i].tiles,
-                                      geo: geo,
-                                      apps: apps,
-                                      layout: stored.layout,
-                                      editing: editing,
-                                      wiggle: _wiggle,
-                                      hiddenId: _dragId,
-                                      onOpen: _open,
-                                      onPressStart: _pressStart,
-                                      onPressMove: _pressMove,
-                                      onPressEnd: (t) => _pressEnd(t, stored),
-                                      onMenu: (t) => _tileMenu(t, stored),
-                                      onRemove: (t) => _remove(t, stored),
+                        child: ClipRect(
+                          child: Transform.translate(
+                            offset: Offset(0, -lift),
+                            child: LayoutBuilder(
+                              builder: (context, box) {
+                                final geo = TileGeometry(box.biggest);
+                                return Stack(
+                                  key: _stackKey,
+                                  children: [
+                                    GestureDetector(
+                                      behavior: HitTestBehavior.translucent,
+                                      // Screen readers get there from a tile's menu instead.
+                                      excludeFromSemantics: true,
+                                      // Hold an empty spot for wiggle mode; tap one to leave it.
+                                      onLongPress: editing
+                                          ? null
+                                          : () {
+                                              unawaited(HapticFeedback.mediumImpact());
+                                              _setEditing(true);
+                                            },
+                                      onTap: editing ? () => _setEditing(false) : null,
+                                      child: PageView.builder(
+                                        controller: _pages,
+                                        physics: _dragId != null
+                                            ? const NeverScrollableScrollPhysics()
+                                            : const PageScrollPhysics(),
+                                        itemCount: home.pages.length,
+                                        onPageChanged: (i) => setState(() => _page = i),
+                                        itemBuilder: (context, i) => TileGrid(
+                                          key: ValueKey(home.pages[i].id),
+                                          tiles: home.pages[i].tiles,
+                                          geo: geo,
+                                          apps: apps,
+                                          layout: stored.layout,
+                                          editing: editing,
+                                          wiggle: _wiggle,
+                                          hiddenId: _dragId,
+                                          onOpen: _open,
+                                          onPressStart: _pressStart,
+                                          onPressMove: _pressMove,
+                                          onPressEnd: (t) => _pressEnd(t, stored),
+                                          onMenu: (t) => _tileMenu(t, stored),
+                                          onRemove: (t) => _remove(t, stored),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                                if (_dragId case final id?)
-                                  if (home.find(id) case (final p, final t))
-                                    Builder(
-                                      builder: (context) {
-                                        final stack =
-                                            _stackKey.currentContext?.findRenderObject()
-                                                as RenderBox?;
-                                        final at =
-                                            stack?.globalToLocal(_finger - _grab) ?? Offset.zero;
-                                        final tile = home.pages[p].tiles[t];
-                                        return Positioned(
-                                          left: at.dx,
-                                          top: at.dy,
-                                          width: _dragSize.width,
-                                          height: _dragSize.height,
-                                          child: IgnorePointer(
-                                            child: Transform.scale(
-                                              scale: 1.08,
-                                              child: TileView(
-                                                tile: tile,
-                                                app: apps[tile.app],
-                                                layout: stored.layout,
-                                                geo: geo,
-                                                lifted: true,
+                                    if (_dragId case final id?)
+                                      if (home.find(id) case (final p, final t))
+                                        Builder(
+                                          builder: (context) {
+                                            final stack =
+                                                _stackKey.currentContext?.findRenderObject()
+                                                    as RenderBox?;
+                                            final at =
+                                                stack?.globalToLocal(_finger - _grab) ??
+                                                Offset.zero;
+                                            final tile = home.pages[p].tiles[t];
+                                            return Positioned(
+                                              left: at.dx,
+                                              top: at.dy,
+                                              width: _dragSize.width,
+                                              height: _dragSize.height,
+                                              child: IgnorePointer(
+                                                child: Transform.scale(
+                                                  scale: 1.08,
+                                                  child: TileView(
+                                                    tile: tile,
+                                                    app: apps[tile.app],
+                                                    layout: stored.layout,
+                                                    geo: geo,
+                                                    lifted: true,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                              ],
-                            );
-                          },
+                                            );
+                                          },
+                                        ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
                         ),
                       ),
                       PageDots(count: home.pages.length, current: page),
@@ -483,7 +507,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               ),
             ),
             if (inFront) const Positioned(left: 0, top: 0, right: 0, child: LiveKeyboardCapture()),
-            if (typing)
+            if (padWhileTyping)
+              Positioned.fill(
+                child: Material(
+                  color: scheme.surface,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: MediaQuery.paddingOf(context).top + DongleHeader.height),
+                      const Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
+                          child: TrackpadTile(size: TileSize.large),
+                        ),
+                      ),
+                      const _TypingBar(keyboardUp: true),
+                      SizedBox(height: keyboardHeight),
+                    ],
+                  ),
+                ),
+              )
+            else if (typing)
               Positioned(
                 left: 0,
                 right: 0,

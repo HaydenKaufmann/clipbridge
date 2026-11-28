@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'package:clipbridge/state/layout_controller.dart';
@@ -28,3 +30,10 @@ Override activeLayout([Layout? layout]) => activeLayoutProvider.overrideWithValu
 Override templatesFromDisk() => templateLoaderProvider.overrideWithValue(
   (t) async => LayoutTemplate.parse(File(t.assetPath).readAsStringSync()),
 );
+
+/// Shows home screen page [index] (the standard layout keeps its app icons
+/// on the second page).
+Future<void> showHomePage(WidgetTester tester, int index) async {
+  tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(index);
+  await tester.pumpAndSettle();
+}

@@ -10,10 +10,10 @@
         "id": "home-1",
         "tiles": [
           {
-            "id": "t-send",
-            "app": "clipboard",
-            "widget": "send",
-            "size": "4x1"
+            "id": "t-trackpad",
+            "app": "keys_mouse",
+            "widget": "trackpad",
+            "size": "4x4"
           },
           {
             "id": "t-keyboard",
@@ -22,17 +22,16 @@
             "size": "4x1"
           },
           {
-            "id": "t-trackpad",
-            "app": "keys_mouse",
-            "widget": "trackpad",
-            "size": "2x2"
-          },
-          {
-            "id": "t-recent",
-            "app": "clipboard",
-            "widget": "recent",
-            "size": "2x2"
-          },
+            "id": "t-ask",
+            "app": "chat",
+            "widget": "prompt",
+            "size": "4x1"
+          }
+        ]
+      },
+      {
+        "id": "home-2",
+        "tiles": [
           {
             "id": "t-keys-mouse",
             "app": "keys_mouse"
@@ -46,12 +45,12 @@
             "app": "library"
           },
           {
-            "id": "t-store",
-            "app": "store"
+            "id": "t-chat",
+            "app": "chat"
           },
           {
-            "id": "t-dongles",
-            "app": "dongles"
+            "id": "t-store",
+            "app": "store"
           },
           {
             "id": "t-settings",
@@ -66,7 +65,6 @@
     "keys_mouse",
     "clipboard",
     "library",
-    "dongles",
     "store",
     "settings"
   ]

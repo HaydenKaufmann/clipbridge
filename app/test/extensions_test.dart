@@ -282,6 +282,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      // The apps are on the standard layout's second page.
+      await showHomePage(tester, 1);
     }
 
     Layout saved(WidgetTester tester) => repo.layouts.values.single.$1;

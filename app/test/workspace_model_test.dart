@@ -23,19 +23,28 @@ void main() {
     late Layout standard;
     setUpAll(() async => standard = await LayoutTemplate.standard.load());
 
-    test('is the built-in apps and their widgets, on one page', () {
+    test('is a trackpad, keyboard and Ask AI page, then the apps', () {
       expect(standard.legacy, isFalse);
       expect(standard.pages, isEmpty, reason: 'built-in apps bring their own pages');
-      expect(standard.home.pages, hasLength(1));
+      expect(standard.home.pages, hasLength(2));
       final apps = buildCatalog(layout: standard);
       for (final t in standard.home.tiles) {
         final app = apps[t.app];
         expect(app, isNotNull, reason: t.app);
+        expect(app!.onHome, isTrue, reason: '${t.app} can go on the home screen');
         if (t.widget case final w?) {
-          expect(app!.widget(w)?.sizes, contains(t.size), reason: '${t.app} $w');
+          expect(app.widget(w)?.sizes, contains(t.size), reason: '${t.app} $w');
         }
       }
-      expect(HomeGrid.pack(standard.home.pages.single.tiles).overflow, isEmpty);
+      final first = standard.home.pages.first.tiles;
+      expect(
+        [for (final t in first) '${t.app}/${t.widget} ${t.size.w}x${t.size.h}'],
+        ['keys_mouse/trackpad 4x4', 'keys_mouse/keyboard 4x1', 'chat/prompt 4x1'],
+      );
+      expect(standard.home.pages.last.tiles.every((t) => t.isIcon), isTrue);
+      for (final p in standard.home.pages) {
+        expect(HomeGrid.pack(p.tiles).overflow, isEmpty);
+      }
       expect(standard.theme.preset, ThemeSpec.defaultPreset);
     });
 
