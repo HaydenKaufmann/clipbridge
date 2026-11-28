@@ -7,10 +7,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../home/home_edits.dart';
+import '../scripts/script_runner.dart';
 import '../state/layout_controller.dart';
 import '../workspace/model.dart';
 import 'catalogue_signing.dart';
 import 'extension_manifest.dart';
+
+/// Extensions that are now built into the app under the same id. The store
+/// doesn't offer them, and an old install of one is dropped: the built-in
+/// app takes over its icon, widget and saved page.
+const builtInExtensionIds = {'library'};
 
 /// The store's list of extensions.
 class Catalogue {
@@ -122,21 +128,26 @@ class CatalogueController extends AsyncNotifier<CatalogueState> {
       final ms? => DateTime.fromMillisecondsSinceEpoch(ms),
       null => null,
     };
-    CatalogueState? shown;
+    // Whichever is newer: the copy saved from the store, or the one that
+    // came with the app (an app update can bring a newer one).
+    final bundled = await _bundled(keys, checked);
+    _bundledSequence = bundled.$2;
+    var shown = bundled.$1;
     if (prefs.getString(envelopeKey) case final saved?) {
       try {
         final verified = await openCatalogue(saved, keys);
-        shown = CatalogueState(
-          catalogue: Catalogue.parse(verified.index),
-          origin: CatalogueOrigin.saved,
-          checkedAt: checked,
-        );
+        if (verified.sequence >= bundled.$2) {
+          shown = CatalogueState(
+            catalogue: Catalogue.parse(verified.index),
+            origin: CatalogueOrigin.saved,
+            checkedAt: checked,
+          );
+        }
       } on Object catch (e) {
         debugPrint('Dropped the saved catalogue: $e');
         await prefs.remove(envelopeKey);
       }
     }
-    shown ??= await _bundled(keys, checked);
     if (checked == null || DateTime.now().difference(checked) > staleAfter) {
       // After build returns, so the saved list shows first.
       unawaited(Future.microtask(refresh));
@@ -144,20 +155,30 @@ class CatalogueController extends AsyncNotifier<CatalogueState> {
     return shown;
   }
 
-  Future<CatalogueState> _bundled(Map<String, String> keys, DateTime? checked) async {
+  /// The bundled snapshot's sequence; nothing older is accepted from the
+  /// store either, even on a fresh install.
+  int _bundledSequence = 0;
+
+  Future<(CatalogueState, int)> _bundled(Map<String, String> keys, DateTime? checked) async {
     try {
       final verified = await openCatalogue(await ref.read(catalogueBundleProvider)(), keys);
-      return CatalogueState(
-        catalogue: Catalogue.parse(verified.index),
-        origin: CatalogueOrigin.bundled,
-        checkedAt: checked,
+      return (
+        CatalogueState(
+          catalogue: Catalogue.parse(verified.index),
+          origin: CatalogueOrigin.bundled,
+          checkedAt: checked,
+        ),
+        verified.sequence,
       );
     } on Object catch (e) {
-      return CatalogueState(
-        catalogue: const Catalogue([]),
-        origin: CatalogueOrigin.bundled,
-        checkedAt: checked,
-        problem: '$e',
+      return (
+        CatalogueState(
+          catalogue: const Catalogue([]),
+          origin: CatalogueOrigin.bundled,
+          checkedAt: checked,
+          problem: '$e',
+        ),
+        0,
       );
     }
   }
@@ -172,7 +193,8 @@ class CatalogueController extends AsyncNotifier<CatalogueState> {
       final envelope = await ref.read(catalogueFetchProvider)();
       final verified = await openCatalogue(envelope, ref.read(catalogueKeysProvider));
       final prefs = await SharedPreferences.getInstance();
-      final newest = prefs.getInt(sequenceKey) ?? 0;
+      final seen = prefs.getInt(sequenceKey) ?? 0;
+      final newest = seen > _bundledSequence ? seen : _bundledSequence;
       if (verified.sequence < newest) {
         throw const CatalogueError(
           'The store sent an older catalogue than one already seen, so it was ignored.',
@@ -220,7 +242,8 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
     final out = <ExtensionManifest>[];
     for (final e in jsonDecode(raw) as List) {
       try {
-        out.add(ExtensionManifest.fromJson((e as Map).cast()));
+        final m = ExtensionManifest.fromJson((e as Map).cast());
+        if (!builtInExtensionIds.contains(m.id)) out.add(m);
       } on Object catch (err) {
         debugPrint('Dropped an unreadable installed extension: $err');
       }
@@ -247,6 +270,8 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
 
   /// Removes it, its tiles from every home screen and any changes made to its page.
   Future<void> uninstall(String id) async {
+    // Its cb.storage goes with it.
+    await (await SharedPreferences.getInstance()).remove(PrefsScriptStorage.keyFor(id));
     await _save([
       for (final e in await _current)
         if (e.id != id) e,
@@ -269,3 +294,33 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
     }
   }
 }
+
+/// Store extensions every phone gets: installed once, on a new install or
+/// the first launch of a version that adds one. Uninstalling one is
+/// remembered; it isn't put back.
+const defaultExtensionIds = ['computer-setup'];
+
+/// Installs [defaultExtensionIds] not offered yet, from the verified
+/// catalogue. One the catalogue doesn't have yet is tried again next time.
+final defaultExtensionsProvider = FutureProvider<void>((ref) async {
+  const key = 'default_extensions_offered_v1';
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final offered = {...?prefs.getStringList(key)};
+    final pending = defaultExtensionIds.where((id) => !offered.contains(id)).toList();
+    if (pending.isEmpty) return;
+    final catalogue = (await ref.read(catalogueProvider.future)).catalogue;
+    final installed = await ref.read(installedExtensionsProvider.future);
+    for (final id in pending) {
+      final m = catalogue.byId(id);
+      if (m == null) continue;
+      if (!installed.any((e) => e.id == id)) {
+        await ref.read(installedExtensionsProvider.notifier).install(m);
+      }
+      offered.add(id);
+    }
+    await prefs.setStringList(key, offered.toList());
+  } on Object catch (e) {
+    debugPrint('Couldn\'t install the default extensions: $e');
+  }
+});

@@ -11,8 +11,10 @@ import '../state/navigation.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/status_card.dart';
 import '../widgets/walkthrough.dart';
+import '../commands/output_view.dart';
 import 'model.dart';
 import 'modules/action_button.dart';
+import 'modules/agent_status.dart';
 import 'modules/action_button_settings.dart';
 import 'modules/block_settings_editors.dart';
 import 'modules/clipboard_buttons.dart';
@@ -23,6 +25,7 @@ import 'modules/library_list.dart';
 import 'modules/live_keyboard.dart';
 import 'modules/mouse_buttons.dart';
 import 'modules/not_connected_notice.dart';
+import 'modules/note_block.dart';
 import 'modules/trackpad.dart';
 
 /// Where a block can be put.
@@ -226,6 +229,17 @@ final builtInModules = ModuleRegistry([
     build: (_, _) => const KeyboardPad(),
   ),
   ModuleSpec(
+    id: 'agent_status',
+    name: 'Agent status',
+    description: 'Whether the desktop agent is running on the computer; tap it to test it.',
+    icon: Icons.lan_outlined,
+    group: ModuleGroup.page,
+    placements: const {Placement.grid},
+    spans: const [4, 2],
+    height: BlockHeight.cell,
+    build: (_, _) => const AgentStatus(),
+  ),
+  ModuleSpec(
     id: 'connect_notice',
     name: 'Not connected notice',
     description: 'A note that shows only while no dongle is connected.',
@@ -373,6 +387,30 @@ final builtInModules = ModuleRegistry([
     editSettings: editActionButton,
     setUpWhenAdded: true,
     build: (_, b) => ActionButtonBlock(block: b),
+  ),
+  ModuleSpec(
+    id: 'output',
+    name: 'Output',
+    description: 'What this app\'s commands printed: a tidy report, the raw output, earlier runs.',
+    icon: Icons.terminal,
+    group: ModuleGroup.page,
+    placements: const {Placement.grid},
+    build: (_, b) => OutputBlock(appId: b.page.id, appName: b.page.title),
+  ),
+  ModuleSpec(
+    id: 'note',
+    name: 'Note',
+    description: 'Text that explains: what a button does, its command, when to use it.',
+    icon: Icons.notes,
+    group: ModuleGroup.page,
+    placements: const {Placement.grid},
+    defaultSettings: const {'text': 'A note about this page.'},
+    editSettings: editNote,
+    build: (_, b) => NoteBlock(
+      title: b.settings.string('title', ''),
+      text: b.settings.string('text', ''),
+      code: b.settings.string('code', ''),
+    ),
   ),
   ModuleSpec(
     id: 'status_card',

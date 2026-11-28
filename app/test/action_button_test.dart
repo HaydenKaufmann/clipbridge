@@ -10,6 +10,7 @@ import 'package:clipbridge/library/macro_step.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/block_page.dart';
 import 'package:clipbridge/workspace/button_action.dart';
@@ -87,7 +88,11 @@ Future<ProviderContainer> pump(
   bool allowFaceId = true,
   Layout? layout,
 }) async {
-  SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+  SharedPreferences.setMockInitialValues({
+    Walkthrough.seenKey: true,
+    WelcomeController.seenKey: true,
+    HintsSeen.prefsKey: Hints.all,
+  });
   _library = _Library();
   _auth = _Auth(allowFaceId);
   final page = PageSpec(
@@ -279,12 +284,14 @@ void main() {
           find.widgetWithText(TextField, 'leave empty to name it after what it does'),
           'Status',
         );
-        final sheet = find
+        final sheetElement = find
             .ancestor(
               of: find.widgetWithText(TextField, 'leave empty to name it after what it does'),
               matching: find.byType(Scrollable),
             )
+            .evaluate()
             .first;
+        final sheet = find.byElementPredicate((e) => e == sheetElement);
         await tester.scrollUntilVisible(find.text('Solid'), 200, scrollable: sheet);
         await tester.tap(find.bySemanticsLabel('tertiary colour'));
         await tester.pumpAndSettle();

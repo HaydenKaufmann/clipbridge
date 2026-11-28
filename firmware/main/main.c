@@ -99,6 +99,8 @@ static const router_outputs_t s_router_out = {
     .hid_mouse = usb_hid_mouse,
     .set_name = store_name,
     .request_clipboard = agent_link_request_clip,
+    .request_ping = agent_link_request_ping,
+    .request_run = agent_link_request_run,
     .ota = ota_handle,
 };
 

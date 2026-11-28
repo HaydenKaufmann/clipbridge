@@ -31,6 +31,12 @@ static struct {
     int name_calls;
     uint8_t get_id[CB_REQ_ID_LEN];
     int get_calls;
+    uint8_t ping_id[CB_REQ_ID_LEN];
+    int ping_calls;
+    uint8_t run_id[CB_REQ_ID_LEN];
+    char run_json[64];
+    size_t run_len;
+    int run_calls;
     uint8_t ota_msg[8];
     size_t ota_len;
     int ota_calls;
@@ -95,6 +101,28 @@ static bool fake_request(const uint8_t id[CB_REQ_ID_LEN])
     return true;
 }
 
+static bool fake_ping(const uint8_t id[CB_REQ_ID_LEN])
+{
+    if (!f.agent_present) {
+        return false;
+    }
+    f.ping_calls++;
+    memcpy(f.ping_id, id, CB_REQ_ID_LEN);
+    return true;
+}
+
+static bool fake_run(const uint8_t id[CB_REQ_ID_LEN], const uint8_t *json, size_t len)
+{
+    if (!f.agent_present) {
+        return false;
+    }
+    f.run_calls++;
+    memcpy(f.run_id, id, CB_REQ_ID_LEN);
+    f.run_len = len;
+    memcpy(f.run_json, json, len < sizeof(f.run_json) - 1 ? len : sizeof(f.run_json) - 1);
+    return true;
+}
+
 static int fake_ota(const uint8_t *msg, size_t len)
 {
     f.ota_calls++;
@@ -112,6 +140,8 @@ static const router_outputs_t out = {
     .hid_mouse = fake_mouse,
     .set_name = fake_set_name,
     .request_clipboard = fake_request,
+    .request_ping = fake_ping,
+    .request_run = fake_run,
     .ota = fake_ota,
 };
 
@@ -126,7 +156,7 @@ void tearDown(void) {}
 
 static int deliver(const char *mime, const void *data, size_t len, router_result_t *r)
 {
-    static uint8_t payload[ROUTER_TYPE_LIMIT_BYTES + 128];
+    static uint8_t payload[ROUTER_TYPE_LIMIT_BYTES + CB_RUN_REQ_MAX + 128];
     size_t plen = encode_payload(mime, data, len, payload);
     return router_deliver(&out, payload, plen, r);
 }
@@ -421,6 +451,48 @@ static void test_get_needs_an_eight_byte_id(void)
     TEST_ASSERT_EQUAL_INT(0, f.get_calls);
 }
 
+static void test_ping_asks_the_agent_and_nothing_else(void)
+{
+    f.agent_present = true;
+    const uint8_t id[CB_REQ_ID_LEN] = { 9, 8, 7, 6, 5, 4, 3, 2 };
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_PING, id, sizeof(id), NULL));
+    TEST_ASSERT_EQUAL_INT(1, f.ping_calls);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(id, f.ping_id, CB_REQ_ID_LEN);
+    TEST_ASSERT_EQUAL_INT(0, f.get_calls + f.agent_calls + f.type_calls);
+}
+
+static void test_ping_needs_the_agent_and_an_eight_byte_id(void)
+{
+    const uint8_t id[CB_REQ_ID_LEN + 1] = { 0 };
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_NEEDS_AGENT, deliver(CB_MIME_PING, id, CB_REQ_ID_LEN, NULL));
+    f.agent_present = true;
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_PING, id, 9, NULL));
+    TEST_ASSERT_EQUAL_INT(0, f.ping_calls);
+}
+
+static void test_run_passes_the_request_to_the_agent(void)
+{
+    f.agent_present = true;
+    uint8_t msg[CB_REQ_ID_LEN + 15] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    memcpy(msg + CB_REQ_ID_LEN, "{\"op\":\"status\"}", 15);
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_RUN, msg, sizeof(msg), NULL));
+    TEST_ASSERT_EQUAL_INT(1, f.run_calls);
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(msg, f.run_id, CB_REQ_ID_LEN);
+    TEST_ASSERT_EQUAL_STRING("{\"op\":\"status\"}", f.run_json);
+    TEST_ASSERT_EQUAL_INT(0, f.get_calls + f.ping_calls + f.agent_calls + f.type_calls);
+}
+
+static void test_run_needs_the_agent_an_id_and_a_bounded_request(void)
+{
+    static uint8_t msg[CB_REQ_ID_LEN + CB_RUN_REQ_MAX + 1];
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_NEEDS_AGENT, deliver(CB_MIME_RUN, msg, 12, NULL));
+    f.agent_present = true;
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_RUN, msg, CB_REQ_ID_LEN, NULL));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, deliver(CB_MIME_RUN, msg, sizeof(msg), NULL));
+    TEST_ASSERT_EQUAL_INT(0, deliver(CB_MIME_RUN, msg, sizeof(msg) - 1, NULL));
+    TEST_ASSERT_EQUAL_INT(1, f.run_calls);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -450,5 +522,9 @@ int main(void)
     RUN_TEST(test_get_asks_the_agent_with_the_request_id);
     RUN_TEST(test_get_needs_the_agent);
     RUN_TEST(test_get_needs_an_eight_byte_id);
+    RUN_TEST(test_ping_asks_the_agent_and_nothing_else);
+    RUN_TEST(test_ping_needs_the_agent_and_an_eight_byte_id);
+    RUN_TEST(test_run_passes_the_request_to_the_agent);
+    RUN_TEST(test_run_needs_the_agent_an_id_and_a_bounded_request);
     return UNITY_END();
 }

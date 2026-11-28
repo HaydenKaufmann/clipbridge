@@ -29,7 +29,7 @@
           },
           {
             "id": "t-recent",
-            "app": "history",
+            "app": "clipboard",
             "widget": "recent",
             "size": "2x2"
           },
@@ -42,8 +42,8 @@
             "app": "clipboard"
           },
           {
-            "id": "t-history",
-            "app": "history"
+            "id": "t-library",
+            "app": "library"
           },
           {
             "id": "t-store",
@@ -65,7 +65,7 @@
   "seenApps": [
     "keys_mouse",
     "clipboard",
-    "history",
+    "library",
     "dongles",
     "store",
     "settings"

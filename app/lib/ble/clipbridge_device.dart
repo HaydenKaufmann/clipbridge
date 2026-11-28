@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../crypto/clipbridge_crypto.dart';
@@ -434,8 +434,9 @@ class ClipBridgeDevice {
   Future<void> _cancel(List<int> idBytes) async {
     try {
       await _control.write([_ctrlCancel, ...idBytes]);
-    } catch (_) {
+    } on Object catch (e) {
       // Best effort: the dongle also drops the transfer on disconnect.
+      debugPrint('Couldn\'t cancel a transfer: $e');
     }
   }
 
@@ -444,7 +445,27 @@ class ClipBridgeDevice {
 
   /// Asks for the computer's clipboard (needs the desktop agent). Throws
   /// [ClipBridgeWriteException] if the dongle can't provide it.
-  Future<ComputerClipboard> fetchClipboard({Duration timeout = const Duration(seconds: 10)}) async {
+  Future<ComputerClipboard> fetchClipboard({Duration timeout = const Duration(seconds: 10)}) =>
+      _ask('x-cb/get', timeout);
+
+  /// Asks the desktop agent to answer (firmware with `x-cb/ping`); the reply's
+  /// content type is `x-cb/pong` and its data the agent's identity. Throws
+  /// [ClipBridgeWriteException] if there's no agent or no answer.
+  Future<ComputerClipboard> pingAgent({Duration timeout = const Duration(seconds: 5)}) =>
+      _ask('x-cb/ping', timeout);
+
+  /// Sends a command request (JSON) to the desktop agent (agent 0.3.0+,
+  /// firmware with `x-cb/run`; docs/app-commands.md) and returns its reply,
+  /// whose content type is `x-cb/runout`. Throws [ClipBridgeWriteException]
+  /// if there's no agent or no answer.
+  Future<ComputerClipboard> runRequest(
+    List<int> json, {
+    Duration timeout = const Duration(seconds: 8),
+  }) => _ask('x-cb/run', timeout, body: json);
+
+  /// Sends a request [mime] with a fresh request id (then [body], if any)
+  /// and waits for the dongle's encrypted reply on Clipboard Read.
+  Future<ComputerClipboard> _ask(String mime, Duration timeout, {List<int>? body}) async {
     final read = _clipboardRead;
     final key = _sessionKey;
     if (read == null) throw StateError('firmware too old');
@@ -466,7 +487,8 @@ class ClipBridgeDevice {
     });
     try {
       // Listening first: the reply can start before the write's response arrives.
-      await _serial(() => _sendPayload('x-cb/get', requestId, null));
+      final payload = body == null ? requestId : [...requestId, ...body];
+      await _serial(() => _sendPayload(mime, payload, null));
       final msg = await done.future.timeout(
         timeout,
         onTimeout: () =>

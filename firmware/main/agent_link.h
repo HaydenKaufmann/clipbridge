@@ -16,6 +16,8 @@
  *   dongle -> agent   #CB1 GET <request id hex>       send me your clipboard
  *   agent -> dongle   #CB1 CLIPBOARD <request id hex> <mime> <base64>
  *                   | #CB1 NONE <request id hex> <reason>   (empty, unsupported, too big)
+ *   dongle -> agent   #CB1 PING <request id hex>      are you there?
+ *   agent -> dongle   #CB1 PONG <request id hex> <agent identity>
  *
  * The agent counts as present for 5 s after its last HELLO. CLIP lines can be
  * megabytes long (images); they're streamed, not buffered. CLIPBOARD replies are
@@ -49,3 +51,19 @@ bool agent_link_send_clip(const char *mime, const uint8_t *data, size_t len);
  * request replaces one still waiting. Returns false if no agent is present.
  */
 bool agent_link_request_clip(const uint8_t id[CB_REQ_ID_LEN]);
+
+/*
+ * Ask the agent to answer; the answer comes to the reply callback with content type
+ * CB_MIME_PONG. Shares the one pending request with agent_link_request_clip().
+ * Returns false if no agent is present.
+ */
+bool agent_link_request_ping(const uint8_t id[CB_REQ_ID_LEN]);
+
+/*
+ * Pass a command request (JSON) to the agent:
+ *   dongle -> agent   #CB1 RUN <request id hex> <base64 json>
+ *   agent -> dongle   #CB1 RUNOUT <request id hex> <base64 reply json>
+ * The answer comes to the reply callback with content type CB_MIME_RUNOUT. Shares the
+ * one pending request with agent_link_request_clip(). Returns false if no agent is present.
+ */
+bool agent_link_request_run(const uint8_t id[CB_REQ_ID_LEN], const uint8_t *json, size_t len);

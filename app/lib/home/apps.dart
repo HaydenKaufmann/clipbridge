@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ai/chat_screen.dart';
 import '../screens/dongles_screen.dart';
 import '../state/layout_controller.dart';
 import '../store/extension_manifest.dart';
@@ -16,7 +17,7 @@ enum AppKind {
   /// Comes with the app and can't be removed: Dongles, Settings, Store.
   system,
 
-  /// Comes with the app: Keys & Mouse, Clipboard, History.
+  /// Comes with the app: Remote, Clipboard, Library.
   builtIn,
 
   /// Installed from the store.
@@ -115,10 +116,17 @@ class AppSpec {
 abstract final class AppIds {
   static const keysMouse = 'keys_mouse';
   static const clipboard = 'clipboard';
+
+  /// Retired: History merged into Clipboard (see [RetiredApps]).
   static const history = 'history';
   static const dongles = 'dongles';
   static const settings = 'settings';
   static const store = 'store';
+  static const chat = 'chat';
+
+  /// Built in since it was the store's Library & Macros extension, under
+  /// the same id so its icon, widget and any saved page carry over.
+  static const library = 'library';
 }
 
 /// Every app the active layout can show: system and built-in apps,
@@ -183,15 +191,46 @@ AppSpec extensionApp(ExtensionManifest m) => AppSpec(
 
 PageSpec _page(Map<String, Object?> json) => PageSpec.fromJson(json);
 
+final _libraryPage = _page({
+  'id': AppIds.library,
+  'title': 'LIBRARY',
+  'icon': 'library',
+  'background': 'grid',
+  'actions': [
+    {'id': 'lib-new', 'module': 'library_new'},
+    {
+      'id': 'lib-help',
+      'module': 'help',
+      'settings': {'topic': 'library'},
+    },
+  ],
+  'sections': [
+    {
+      'id': 'lib-top',
+      'type': 'grid',
+      'blocks': [
+        {'id': 'lib-search', 'module': 'library_search'},
+        {'id': 'lib-chips', 'module': 'library_chips'},
+      ],
+    },
+    {
+      'id': 'lib-items',
+      'type': 'fill',
+      'flex': 1,
+      'block': {'id': 'lib-list', 'module': 'library_list'},
+    },
+  ],
+});
+
 final builtInApps = <AppSpec>[
   AppSpec(
     id: AppIds.keysMouse,
-    name: 'Keys & Mouse',
+    name: 'Remote',
     icon: 'mouse',
     kind: AppKind.builtIn,
     page: _page({
       'id': AppIds.keysMouse,
-      'title': 'KEYS & MOUSE',
+      'title': 'REMOTE',
       'icon': 'remote',
       'actions': [
         {'id': 'km-keyboard', 'module': 'keyboard_toggle', 'span': 1},
@@ -315,35 +354,6 @@ final builtInApps = <AppSpec>[
         sizes: const [TileSize.wide4, TileSize.medium],
         build: (_, t) => ClipboardActionsTile(size: t.size),
       ),
-    ],
-  ),
-  AppSpec(
-    id: AppIds.history,
-    name: 'History',
-    icon: 'history',
-    kind: AppKind.builtIn,
-    page: _page({
-      'id': AppIds.history,
-      'title': 'HISTORY',
-      'icon': 'clipboard',
-      'background': 'grid',
-      'sections': [
-        {
-          'id': 'hi-top',
-          'type': 'grid',
-          'blocks': [
-            {'id': 'hi-search', 'module': 'history_search'},
-          ],
-        },
-        {
-          'id': 'hi-list',
-          'type': 'fill',
-          'flex': 1,
-          'block': {'id': 'hi-entries', 'module': 'history_list'},
-        },
-      ],
-    }),
-    widgets: [
       AppWidgetSpec(
         id: 'recent',
         name: 'Recent',
@@ -352,6 +362,35 @@ final builtInApps = <AppSpec>[
         build: (_, t) => RecentClipsTile(size: t.size),
       ),
     ],
+  ),
+  AppSpec(
+    id: AppIds.library,
+    name: 'Library',
+    icon: 'bookmark',
+    kind: AppKind.builtIn,
+    page: _libraryPage,
+    widgets: [
+      AppWidgetSpec(
+        id: 'items',
+        name: 'Library',
+        description: 'Your saved snippets, shortcuts and macros; tap to send.',
+        sizes: const [TileSize.medium, TileSize.large],
+        build: (_, t) => BlocksTile(
+          blocks: [
+            BlockSpec.fromJson(const {'id': 'w-lib', 'module': 'library_list'}),
+          ],
+          page: t.page ?? _libraryPage,
+          size: t.size,
+        ),
+      ),
+    ],
+  ),
+  AppSpec(
+    id: AppIds.chat,
+    name: 'Chat',
+    icon: 'chat',
+    kind: AppKind.system,
+    screen: (_) => const ChatsScreen(),
   ),
   AppSpec(
     id: AppIds.dongles,

@@ -45,6 +45,7 @@ dependencies:
   sqflite_sqlcipher: ^3.4.1
   local_auth: ^3.0.2
   file_selector: ^1.1.0
+  flutter_js: ^0.8.7
 
 dev_dependencies:
   flutter_test:

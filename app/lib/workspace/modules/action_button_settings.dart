@@ -46,7 +46,7 @@ enum _Kind {
     FetchClipboard() => fetch,
     Compose() => compose,
     OpenPage() => page,
-    UnknownAction() || null => null,
+    RunScript() || UnknownAction() || null => null,
   };
 }
 
@@ -75,6 +75,7 @@ class _SheetState extends ConsumerState<ActionButtonSettingsSheet> {
       for (final s in steps) MacroStepRow(s),
   ];
   late final _label = TextEditingController(text: _initial.label)..addListener(_changed);
+  late final _info = TextEditingController(text: _initial.info);
   late String _icon = _initial.icon;
   late ThemeRole _color = _initial.color;
   late bool _filled = _initial.filled;
@@ -84,6 +85,7 @@ class _SheetState extends ConsumerState<ActionButtonSettingsSheet> {
   @override
   void dispose() {
     _label.dispose();
+    _info.dispose();
     for (final r in _steps) {
       r.dispose();
     }
@@ -108,6 +110,7 @@ class _SheetState extends ConsumerState<ActionButtonSettingsSheet> {
   ActionButtonSettings get _settings => ActionButtonSettings(
     action: _action,
     label: _label.text.trim(),
+    info: _info.text.trim(),
     icon: _icon,
     color: _color,
     filled: _filled,
@@ -200,6 +203,17 @@ class _SheetState extends ConsumerState<ActionButtonSettingsSheet> {
                 controller: _label,
                 decoration: const InputDecoration(
                   hintText: 'leave empty to name it after what it does',
+                ),
+              ),
+              const SizedBox(height: 20),
+              const SectionLabel('Explanation'),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _info,
+                maxLines: 4,
+                minLines: 1,
+                decoration: const InputDecoration(
+                  hintText: 'optional: shown when the button is held',
                 ),
               ),
               const SizedBox(height: 20),

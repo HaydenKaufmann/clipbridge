@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'package:clipbridge/store/extension_manifest.dart';
 import 'package:clipbridge/store/extension_store.dart';
 import 'package:clipbridge/store/store_screen.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 
@@ -31,6 +33,11 @@ class _NoDongle extends DongleController {
 }
 
 final _catalogue = Catalogue.parse(bundledIndex);
+
+/// Extensions taken out of the Store for now, kept as fixtures for the model tests.
+ExtensionManifest _fixture(String id) => ExtensionManifest.fromJson(
+  (jsonDecode(File('test/support/extensions/$id.json').readAsStringSync()) as Map).cast(),
+);
 
 Map<String, Object?> _manifest({
   String id = 'demo',
@@ -132,7 +139,7 @@ void main() {
     });
 
     test('an extension becomes an app with its widgets', () {
-      final m = _catalogue.byId('media-presenter')!;
+      final m = _fixture('media-presenter');
       final app = extensionApp(m);
       expect(app.kind, AppKind.extension);
       expect(app.removable, isTrue);
@@ -167,7 +174,7 @@ void main() {
 
     test('puts its icon on every layout\'s home screen, and is kept', () async {
       final c = await container();
-      final m = _catalogue.byId('shortcut-deck')!;
+      final m = _fixture('shortcut-deck');
       await c.read(installedExtensionsProvider.notifier).install(m);
       for (final (layout, _) in repo.layouts.values) {
         expect(layout.home.hasIcon('shortcut-deck'), isTrue, reason: layout.name);
@@ -179,7 +186,7 @@ void main() {
 
     test('uninstalling takes its tiles and page changes off every layout', () async {
       final c = await container();
-      final m = _catalogue.byId('calls')!;
+      final m = _fixture('calls');
       final installed = c.read(installedExtensionsProvider.notifier);
       await installed.install(m);
       final id = repo.layouts.keys.first;
@@ -205,7 +212,7 @@ void main() {
 
     test('an older installed version shows as an update', () async {
       final c = await container();
-      final newer = _catalogue.byId('media-presenter')!;
+      final newer = _catalogue.byId('library')!;
       final older = ExtensionManifest.fromJson({...newer.toJson(), 'version': '1.0.0'});
       await c.read(installedExtensionsProvider.notifier).install(older);
       expect(c.read(storeUpdatesProvider).map((u) => u.$2.version), [newer.version]);
@@ -254,7 +261,11 @@ void main() {
     late MemoryLayoutRepository repo;
 
     Future<void> pump(WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+      SharedPreferences.setMockInitialValues({
+        Walkthrough.seenKey: true,
+        WelcomeController.seenKey: true,
+        HintsSeen.prefsKey: Hints.all,
+      });
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -285,40 +296,59 @@ void main() {
       await pump(tester);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
-      await tester.tap(button('Shortcut Deck'));
+      // Rows are built as they scroll into view.
+      await tester.scrollUntilVisible(
+        button('DuckyScript Runner'),
+        200,
+        scrollable: find
+            .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+            .first,
+      );
       await tester.pumpAndSettle();
-      expect(find.text('GET SHORTCUT DECK?'), findsOneWidget);
-      expect(find.text('Presses keys and shortcuts'), findsOneWidget);
+      await tester.tap(button('DuckyScript Runner'));
+      await tester.pumpAndSettle();
+      expect(find.text('GET DUCKYSCRIPT RUNNER?'), findsOneWidget);
+      expect(find.text('Runs DuckyScript'), findsOneWidget);
       await tester.tap(find.text('INSTALL'));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: button('Shortcut Deck'), matching: find.text('OPEN')),
+        find.descendant(of: button('DuckyScript Runner'), matching: find.text('OPEN')),
         findsOneWidget,
       );
-      expect(saved(tester).home.hasIcon('shortcut-deck'), isTrue);
+      expect(saved(tester).home.hasIcon('ducky'), isTrue);
     });
 
     testWidgets('"not now" installs nothing; search and categories filter', (tester) async {
       await pump(tester);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
-      await tester.tap(button('Call Controls'));
+      expect(find.text('Library & Macros'), findsNothing, reason: 'built in now');
+      await tester.tap(button('DuckyScript Runner'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('not now'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('calls'), isFalse);
+      expect(saved(tester).home.hasIcon('ducky'), isFalse);
 
       await tester.enterText(find.byType(TextField), 'ducky');
       await tester.pumpAndSettle();
       expect(find.text('DuckyScript Runner'), findsOneWidget);
-      expect(find.text('Call Controls'), findsNothing);
+      expect(find.text('Computer Setup'), findsNothing);
 
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Productivity'));
+      // The category chips scroll sideways; Utilities is off to the right.
+      final chips = find.byWidgetPredicate(
+        (w) => w is ListView && w.scrollDirection == Axis.horizontal,
+      );
+      final row = tester.state<ScrollableState>(
+        find.descendant(of: chips, matching: find.byType(Scrollable)),
+      );
+      row.position.jumpTo(row.position.maxScrollExtent);
       await tester.pumpAndSettle();
-      expect(find.text('Call Controls'), findsOneWidget);
-      expect(find.text('Shortcut Deck'), findsNothing);
+      await tester.tap(find.text('Utilities'));
+      await tester.pumpAndSettle();
+      expect(find.text('Computer Setup'), findsOneWidget);
+      expect(find.text('DuckyScript Runner'), findsNothing);
     });
 
     testWidgets('a tile\'s menu turns an icon into a widget, and back', (tester) async {
@@ -329,25 +359,25 @@ void main() {
       await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
 
-      await tester.longPress(find.text('History').last);
+      await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('4 by 2'));
+      await tester.tap(find.bySemanticsLabel('4 by 2').first);
       await tester.pumpAndSettle();
-      final grown = saved(tester).home.tiles.where((t) => t.app == 'history' && !t.isIcon);
+      final grown = saved(tester).home.tiles.where((t) => t.app == 'clipboard' && !t.isIcon);
       expect(grown.map((t) => t.size), contains(TileSize.medium));
       expect(saved(tester).home.pages, hasLength(2), reason: 'the bigger widget pushed tiles on');
     });
 
     testWidgets('remove from Home, then undo', (tester) async {
       await pump(tester);
-      await tester.longPress(find.text('History').last);
+      await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove from Home'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('history'), isFalse);
+      expect(saved(tester).home.hasIcon('clipboard'), isFalse);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('history'), isTrue);
+      expect(saved(tester).home.hasIcon('clipboard'), isTrue);
     });
 
     testWidgets('wiggle mode shows remove badges except on Settings and Store', (tester) async {
@@ -355,7 +385,7 @@ void main() {
       final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
       c.read(homeEditingProvider.notifier).set(true);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.bySemanticsLabel('Remove History from Home'), findsWidgets);
+      expect(find.bySemanticsLabel('Remove Clipboard from Home'), findsWidgets);
       expect(find.bySemanticsLabel('Remove Settings from Home'), findsNothing);
       expect(find.bySemanticsLabel('Remove Store from Home'), findsNothing);
       await tester.tap(find.text('DONE'));

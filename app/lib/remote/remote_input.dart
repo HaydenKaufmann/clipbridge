@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'input_ops.dart';
 
@@ -115,8 +116,10 @@ class RemoteInput {
     _inFlight = true;
     try {
       await _send(_pending.take());
-    } catch (_) {
-      // Input is best effort; a dropped frame isn't worth surfacing.
+    } on Object catch (e) {
+      // Input is best effort; a dropped frame isn't worth surfacing to the
+      // user, but it's worth a line in the log.
+      debugPrint('Dropped a remote input frame: $e');
     } finally {
       _inFlight = false;
     }

@@ -57,7 +57,7 @@ class Layout {
 
   /// What a layout from before [seenApps] existed has seen: the first
   /// home screen's built-in apps.
-  static const firstApps = {'keys_mouse', 'clipboard', 'history', 'dongles', 'store', 'settings'};
+  static const firstApps = {'keys_mouse', 'clipboard', 'library', 'dongles', 'store', 'settings'};
 
   Layout({
     required this.name,
@@ -115,6 +115,26 @@ class Layout {
   );
 }
 
+/// One of a page's tabs: a named set of its sections. A page with tabs shows
+/// a row of them under its header and one tab's sections at a time.
+class PageTab {
+  final String id;
+  final String title;
+
+  /// A name from the icon catalogue (`icons.dart`); empty for none.
+  final String icon;
+
+  const PageTab({required this.id, required this.title, this.icon = ''});
+
+  factory PageTab.fromJson(Map<String, Object?> j) => PageTab(
+    id: _get(j, 'id', '') == '' ? newId() : j['id']! as String,
+    title: _get(j, 'title', 'TAB'),
+    icon: _get(j, 'icon', ''),
+  );
+
+  Map<String, Object?> toJson() => {'id': id, 'title': title, if (icon.isNotEmpty) 'icon': icon};
+}
+
 /// The background drawn behind a page.
 enum PageBackground { plain, grid }
 
@@ -143,6 +163,10 @@ class PageSpec {
 
   /// Overrides the theme's accent on this page; null keeps it.
   final ThemeRole? accent;
+
+  /// Tabs, each showing the sections whose [Section.tab] names it; sections
+  /// naming no tab (or one that's gone) show on the first. Empty: no tabs.
+  final List<PageTab> tabs;
   final List<Section> sections;
 
   const PageSpec({
@@ -155,6 +179,7 @@ class PageSpec {
     this.headerActions = const [],
     this.background = PageBackground.plain,
     this.accent,
+    this.tabs = const [],
     required this.sections,
   });
 
@@ -168,6 +193,7 @@ class PageSpec {
     headerActions: [for (final b in _maps(j['actions'])) BlockSpec.fromJson(b)],
     background: PageBackground.values.asNameMap()[j['background']] ?? PageBackground.plain,
     accent: ThemeRole.values.asNameMap()[j['accent']],
+    tabs: [for (final t in _maps(j['tabs'])) PageTab.fromJson(t)],
     sections: [for (final s in _maps(j['sections'])) Section.fromJson(s)],
   );
 
@@ -181,10 +207,25 @@ class PageSpec {
     if (headerActions.isNotEmpty) 'actions': [for (final b in headerActions) b.toJson()],
     if (background != PageBackground.plain) 'background': background.name,
     'accent': ?accent?.name,
+    if (tabs.isNotEmpty) 'tabs': [for (final t in tabs) t.toJson()],
     'sections': [for (final s in sections) s.toJson()],
   };
 
   String get headingText => heading ?? title;
+
+  /// The tab section [s] shows on: the one it names, else the first.
+  String? tabOf(Section s) {
+    if (tabs.isEmpty) return null;
+    return tabs.any((t) => t.id == s.tab) ? s.tab : tabs.first.id;
+  }
+
+  /// The sections on tab [tabId], in order; every section when there are no tabs.
+  List<Section> sectionsOn(String? tabId) => tabs.isEmpty
+      ? sections
+      : [
+          for (final s in sections)
+            if (tabOf(s) == tabId) s,
+        ];
 
   /// Every block on the page, header actions first.
   Iterable<BlockSpec> get blocks => [...headerActions, for (final s in sections) ...s.blocks];
@@ -198,6 +239,7 @@ class PageSpec {
     List<BlockSpec>? headerActions,
     PageBackground? background,
     ThemeRole? Function()? accent,
+    List<PageTab>? tabs,
     List<Section>? sections,
   }) => PageSpec(
     id: id,
@@ -209,6 +251,7 @@ class PageSpec {
     headerActions: headerActions ?? this.headerActions,
     background: background ?? this.background,
     accent: accent != null ? accent() : this.accent,
+    tabs: tabs ?? this.tabs,
     sections: sections ?? this.sections,
   );
 }
@@ -217,25 +260,31 @@ class PageSpec {
 sealed class Section {
   final String id;
 
-  const Section(this.id);
+  /// The id of the [PageTab] it's on, for a page with tabs.
+  final String? tab;
+
+  const Section(this.id, {this.tab});
 
   factory Section.fromJson(Map<String, Object?> j) {
     final id = _get(j, 'id', '') == '' ? newId() : j['id']! as String;
+    final tab = _get<String?>(j, 'tab', null);
     return switch (j['type']) {
       'grid' => GridSection(
         id: id,
         blocks: [for (final b in _maps(j['blocks'])) BlockSpec.fromJson(b)],
         docked: _get(j, 'dock', false),
+        tab: tab,
       ),
       'fill' => switch (j['block']) {
         final Map<Object?, Object?> b => FillSection(
           id: id,
           block: BlockSpec.fromJson(b.cast()),
           flex: _get<int>(j, 'flex', 1).clamp(1, 10),
+          tab: tab,
         ),
-        _ => UnknownSection(id, j),
+        _ => UnknownSection(id, j, tab: tab),
       },
-      _ => UnknownSection(id, j),
+      _ => UnknownSection(id, j, tab: tab),
     };
   }
 
@@ -256,11 +305,13 @@ class GridSection extends Section {
   /// page's send row). Only a page's last sections can be docked.
   final bool docked;
 
-  const GridSection({required String id, required this.blocks, this.docked = false}) : super(id);
+  const GridSection({required String id, required this.blocks, this.docked = false, String? tab})
+    : super(id, tab: tab);
 
   @override
   Map<String, Object?> toJson() => {
     'id': id,
+    'tab': ?tab,
     'type': 'grid',
     if (docked) 'dock': true,
     'blocks': [for (final b in blocks) b.toJson()],
@@ -273,7 +324,8 @@ class FillSection extends Section {
   final BlockSpec block;
   final int flex;
 
-  const FillSection({required String id, required this.block, this.flex = 1}) : super(id);
+  const FillSection({required String id, required this.block, this.flex = 1, String? tab})
+    : super(id, tab: tab);
 
   @override
   List<BlockSpec> get blocks => [block];
@@ -281,6 +333,7 @@ class FillSection extends Section {
   @override
   Map<String, Object?> toJson() => {
     'id': id,
+    'tab': ?tab,
     'type': 'fill',
     'flex': flex,
     'block': block.toJson(),
@@ -291,7 +344,7 @@ class FillSection extends Section {
 class UnknownSection extends Section {
   final Map<String, Object?> raw;
 
-  const UnknownSection(super.id, this.raw);
+  const UnknownSection(super.id, this.raw, {super.tab});
 
   @override
   List<BlockSpec> get blocks => const [];

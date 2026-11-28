@@ -13,7 +13,12 @@ enum ExtensionPermission {
     'Reads your computer\'s clipboard',
     'Can copy what\'s on your computer\'s clipboard onto this phone.',
   ),
-  runScript('Runs its own script', 'Comes with JavaScript that decides what to send.');
+  runScript('Runs its own script', 'Comes with JavaScript that decides what to send.'),
+  runCommands(
+    'Runs commands on your computer',
+    'Can run the commands listed below in your computer\'s shell and read what they print. '
+        'Anything else it asks you first, every time.',
+  );
 
   final String title;
   final String detail;
@@ -29,6 +34,53 @@ enum ExtensionCategory {
 
   final String label;
   const ExtensionCategory(this.label);
+}
+
+/// A command an extension can run on the computer (docs/app-commands.md).
+/// [run] is the exact text, with `{name}` placeholders filled (quoted for the
+/// computer's shell) from what the script passes.
+class CommandSpec {
+  final String id;
+  final String title;
+  final String run;
+
+  /// Where it starts (`~/code/web`); the agent's first allowed folder if empty.
+  final String cwd;
+
+  /// Seconds before it's stopped.
+  final int timeout;
+
+  const CommandSpec({
+    required this.id,
+    required this.title,
+    required this.run,
+    this.cwd = '',
+    this.timeout = 300,
+  });
+
+  static final placeholder = RegExp(r'\{([A-Za-z_][A-Za-z0-9_]{0,31})\}');
+
+  /// The placeholder names in [run], in order.
+  List<String> get placeholders => [for (final m in placeholder.allMatches(run)) m.group(1)!];
+
+  factory CommandSpec.fromJson(Map<String, Object?> j) => CommandSpec(
+    id: _str(j, 'id', ''),
+    title: _str(j, 'title', _str(j, 'id', 'Command')),
+    run: _str(j, 'run', ''),
+    cwd: _str(j, 'cwd', ''),
+    timeout: switch (j['timeout']) {
+      final num n => n.round().clamp(1, 3600),
+      _ => 300,
+    },
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'run': run,
+    if (cwd.isNotEmpty) 'cwd': cwd,
+    if (timeout != 300) 'timeout': timeout,
+  };
 }
 
 /// A widget an extension puts on the home screen: [blocks] (the same blocks
@@ -80,7 +132,7 @@ class ChangelogEntry {
 
 /// An extension, as published in the store's catalogue and kept once
 /// installed. Declarative: an app [page] and home [widgets] built from the
-/// app's blocks, plus (later) an optional sandboxed [script]. The format is
+/// app's blocks, plus an optional sandboxed [script] (`lib/scripts/`). The format is
 /// small and plain JSON on purpose, so people (and, later, an assistant in
 /// the app) can write one by hand. See `docs/extensions.md`.
 class ExtensionManifest {
@@ -102,9 +154,11 @@ class ExtensionManifest {
   final PageSpec page;
   final List<ExtensionWidget> widgets;
 
-  /// JavaScript run in a sandbox. Not run yet: kept so the format is
-  /// settled before the runtime lands.
+  /// JavaScript run in a sandbox when a `script` button is tapped.
   final String? script;
+
+  /// Commands it can run on the computer, approved at install.
+  final List<CommandSpec> commands;
 
   const ExtensionManifest({
     required this.id,
@@ -121,7 +175,10 @@ class ExtensionManifest {
     required this.page,
     this.widgets = const [],
     this.script,
+    this.commands = const [],
   });
+
+  CommandSpec? command(String id) => commands.where((c) => c.id == id).firstOrNull;
 
   factory ExtensionManifest.fromJson(Map<String, Object?> j) {
     final id = _str(j, 'id', '');
@@ -155,6 +212,10 @@ class ExtensionManifest {
           if (w is Map) ExtensionWidget.fromJson(w.cast()),
       ],
       script: j['script'] is String ? j['script']! as String : null,
+      commands: [
+        for (final c in _list(j['commands']))
+          if (c is Map) CommandSpec.fromJson(c.cast()),
+      ],
     );
   }
 
@@ -175,6 +236,7 @@ class ExtensionManifest {
     'page': page.toJson(),
     'widgets': [for (final w in widgets) w.toJson()],
     'script': ?script,
+    if (commands.isNotEmpty) 'commands': [for (final c in commands) c.toJson()],
   };
 
   /// Everything it can do: what it declares plus what its blocks show it
@@ -182,8 +244,25 @@ class ExtensionManifest {
   Set<ExtensionPermission> get permissions => {
     ...declaredPermissions,
     for (final b in [...page.blocks, for (final w in widgets) ...w.blocks]) ..._blockPermissions(b),
-    if (script != null) ExtensionPermission.runScript,
+    if (script case final s?) ...scriptPermissions(s),
+    if (commands.isNotEmpty) ExtensionPermission.runCommands,
   };
+
+  /// What a script shows it does by the `cb` methods it mentions. The app
+  /// also checks every call as the script runs, against [permissions], so a
+  /// script that hides a call (`cb['ty' + 'pe']`) is refused rather than
+  /// let through.
+  static Set<ExtensionPermission> scriptPermissions(String script) {
+    bool uses(String method) => RegExp(r'\bcb\s*\.\s*' + method + r'\b').hasMatch(script);
+    return {
+      ExtensionPermission.runScript,
+      if (uses('type')) ExtensionPermission.typeText,
+      if (uses('keys')) ExtensionPermission.pressKeys,
+      if (uses('mouse')) ExtensionPermission.mouse,
+      if (uses('ducky')) ExtensionPermission.runDucky,
+      if (uses('run') || uses('shell')) ExtensionPermission.runCommands,
+    };
+  }
 
   static Iterable<ExtensionPermission> _blockPermissions(BlockSpec b) sync* {
     switch (b.module) {

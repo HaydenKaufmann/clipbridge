@@ -8,6 +8,8 @@ import '../state/layout_controller.dart';
 import '../store/extension_store.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
+import '../welcome/welcome.dart';
+import '../welcome/welcome_screen.dart';
 import '../widgets/walkthrough.dart';
 import '../workspace/edit/layouts_screen.dart';
 import '../workspace/edit/theme_picker.dart';
@@ -98,6 +100,13 @@ class SettingsScreen extends ConsumerWidget {
                     installed == 0 ? 'nothing installed yet' : '$installed installed',
                     () => openApp(context, AppIds.store),
                   ),
+                  label('Help'),
+                  item(
+                    Icons.waving_hand_outlined,
+                    'Welcome tour',
+                    'what ClipBridge does, the agent, and where your data goes',
+                    () => replayWelcome(context, ref),
+                  ),
                   label('Clipboard'),
                   item(Icons.school_outlined, 'Replay the walkthrough', null, () {
                     ref.read(walkthroughProvider.notifier).start();
@@ -140,4 +149,16 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Shows the welcome again, and its one-off hints.
+Future<void> replayWelcome(BuildContext context, WidgetRef ref) async {
+  await ref.read(hintsSeenProvider.notifier).reset();
+  if (!context.mounted) return;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (ctx) => WelcomeScreen(onDone: () => Navigator.pop(ctx)),
+    ),
+  );
 }

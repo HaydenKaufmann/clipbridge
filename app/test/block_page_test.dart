@@ -16,6 +16,7 @@ import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/block_page.dart';
 import 'package:clipbridge/workspace/layout_repository.dart';
@@ -72,7 +73,11 @@ Future<ProviderContainer> pump(
   Layout? layout,
   bool connected = false,
 }) async {
-  SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+  SharedPreferences.setMockInitialValues({
+    Walkthrough.seenKey: true,
+    WelcomeController.seenKey: true,
+    HintsSeen.prefsKey: Hints.all,
+  });
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -270,7 +275,7 @@ void main() {
       // An open app holds its own field; home lets go of its one.
       await tester.tap(find.text('TYPE ON COMPUTER'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Keys & Mouse').last);
+      await tester.tap(find.text('Remote').last);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse, reason: 'opening an app drops it');
       expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);

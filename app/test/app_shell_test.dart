@@ -12,7 +12,9 @@ import 'package:clipbridge/screens/app_root.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/library_controller.dart';
+import 'package:clipbridge/store/extension_store.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 
 import 'support/layouts.dart';
@@ -67,6 +69,7 @@ Future<ProviderContainer> _pump(
   WidgetTester tester, {
   _FakeDongle? dongle,
   Brightness brightness = Brightness.light,
+  VoidCallback? onDefaultExtensions,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532);
   tester.view.devicePixelRatio = 3;
@@ -78,6 +81,8 @@ Future<ProviderContainer> _pump(
         historyProvider.overrideWith(_EmptyHistory.new),
         libraryProvider.overrideWith(_EmptyLibrary.new),
         activeLayout(),
+        if (onDefaultExtensions != null)
+          defaultExtensionsProvider.overrideWith((_) async => onDefaultExtensions()),
       ],
       child: MaterialApp(
         theme: brightness == Brightness.light ? CbTheme.light() : CbTheme.dark(),
@@ -104,12 +109,18 @@ Future<void> _goHome(WidgetTester tester) async {
 Future<void> _openClipboard(WidgetTester tester) => _openApp(tester, 'Clipboard');
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true}));
+  setUp(
+    () => SharedPreferences.setMockInitialValues({
+      Walkthrough.seenKey: true,
+      WelcomeController.seenKey: true,
+      HintsSeen.prefsKey: Hints.all,
+    }),
+  );
 
   testWidgets('opens on the home screen: the dongle bar, then app icons', (tester) async {
     await _pump(tester);
     expect(find.text('NO DONGLE'), findsOneWidget);
-    for (final name in ['REMOTE', 'LIBRARY', 'Clipboard', 'Store', 'Settings', 'Dongles']) {
+    for (final name in ['REMOTE', 'Library', 'Clipboard', 'Store', 'Settings', 'Dongles']) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
     expect(find.bySemanticsLabel('Page 1 of 1'), findsOneWidget);
@@ -185,9 +196,29 @@ void main() {
     expect(find.text('YOUR DONGLES'), findsOneWidget);
   });
 
-  testWidgets('first launch shows the walkthrough, and finishing it is remembered', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+  testWidgets('first launch shows the welcome, then the walkthrough; both are remembered', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({HintsSeen.prefsKey: Hints.all});
     await _pump(tester);
+
+    expect(find.text('WELCOME TO CLIPBRIDGE'), findsOneWidget);
+    await tester.tap(find.text('SHOW ME'));
+    await _settle(tester);
+    expect(find.text('HOW IT WORKS'), findsOneWidget);
+    for (final heading in ['WHAT YOU CAN DO', 'THE AGENT (OPTIONAL)', 'YOUR DATA']) {
+      await tester.tap(find.text('NEXT'));
+      await _settle(tester);
+      expect(find.text(heading), findsOneWidget);
+    }
+    await tester.tap(find.text('NEXT'));
+    await _settle(tester);
+    expect(find.text('SET UP'), findsOneWidget);
+    await tester.tap(find.text('DONE'));
+    await _settle(tester);
+    expect(find.text('WELCOME TO CLIPBRIDGE'), findsNothing);
+    expect((await SharedPreferences.getInstance()).getBool(WelcomeController.seenKey), isTrue);
+
     await _openClipboard(tester);
 
     expect(find.text('GETTING STARTED · 1/3'), findsOneWidget);
@@ -202,6 +233,24 @@ void main() {
     expect(find.textContaining('GETTING STARTED'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(Walkthrough.seenKey), isTrue);
+  });
+
+  testWidgets('the default extensions install while the welcome shows', (tester) async {
+    // Its checklist opens Computer Setup, so it must be there before home.
+    SharedPreferences.setMockInitialValues({});
+    var installs = 0;
+    await _pump(tester, onDefaultExtensions: () => installs++);
+    expect(find.text('WELCOME TO CLIPBRIDGE'), findsOneWidget);
+    expect(installs, 1);
+  });
+
+  testWidgets('skipping the welcome goes home and is remembered', (tester) async {
+    SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+    await _pump(tester);
+    await tester.tap(find.text('SKIP'));
+    await tester.pumpAndSettle();
+    expect(find.text('WELCOME TO CLIPBRIDGE'), findsNothing);
+    expect((await SharedPreferences.getInstance()).getBool(WelcomeController.seenKey), isTrue);
   });
 
   testWidgets('a returning user goes straight to the clipboard', (tester) async {
@@ -219,7 +268,7 @@ void main() {
     expect(find.text('Connect to a paired dongle to use the trackpad.'), findsOneWidget);
     await _goHome(tester);
 
-    await _openApp(tester, 'LIBRARY');
+    await _openApp(tester, 'Library');
     expect(find.textContaining('Save text, shortcuts and macros'), findsOneWidget);
     await _goHome(tester);
 
@@ -240,4 +289,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('GETTING STARTED · 1/3'), findsOneWidget);
   });
+}
+
+/// A second of frames: the welcome's animations loop, so they never settle.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }

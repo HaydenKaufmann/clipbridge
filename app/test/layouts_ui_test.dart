@@ -15,6 +15,7 @@ import 'package:clipbridge/state/library_controller.dart';
 import 'package:clipbridge/state/navigation.dart';
 import 'package:clipbridge/state/theme_controller.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/layout_io.dart';
 import 'package:clipbridge/workspace/model.dart';
@@ -51,7 +52,11 @@ late MemoryLayoutRepository repo;
 _Dongle _dongle = _Dongle();
 
 Future<ProviderContainer> pump(WidgetTester tester, {double width = 390}) async {
-  SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
+  SharedPreferences.setMockInitialValues({
+    Walkthrough.seenKey: true,
+    WelcomeController.seenKey: true,
+    HintsSeen.prefsKey: Hints.all,
+  });
   tester.view.physicalSize = Size(width * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);

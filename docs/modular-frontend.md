@@ -315,12 +315,12 @@ tab bar (`app/lib/home/`):
 - **Tiles.** A 1×1 tile is an app's icon (tap opens the app). Bigger tiles
   are the app's widgets, used in place: 2×1, 3×1, 4×1, 2×2, 4×2 and 4×4.
   Each widget lists the sizes it comes in.
-- **Apps.** Built in: Keys & Mouse, Clipboard, History (pages of blocks) and
+- **Apps.** Built in: Remote, Clipboard and Library (pages of blocks; Clipboard holds the history) and
   the system apps Dongles, Store and Settings (screens of their own; Store
   and Settings can't be removed from Home). Store extensions add more (see
   `docs/extensions.md`), and the user can make their own app: a page of
   blocks, blank or copied from another app.
-- **Keyboard widget** (Keys & Mouse, 2×1 to 4×1). Tapping it types live on
+- **Keyboard widget** (Remote, 2×1 to 4×1). Tapping it types live on
   the computer from the home screen itself: home holds a hidden keyboard
   field while it's in front (an open app holds its own, so they never both
   do), the keyboard covers the bottom of the grid rather than squashing it,

@@ -74,15 +74,13 @@ class WalkthroughCard extends ConsumerWidget {
         label: 'Getting started, step ${step + 1} of ${Walkthrough.steps.length}',
         child: Material(
           color: scheme.inverseSurface,
-          borderRadius: BorderRadius.circular(8),
           elevation: 8,
           shadowColor: Colors.black,
-          shape: dark
-              ? RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: scheme.primary),
-                )
-              : null,
+          // Material takes a shape or a borderRadius, never both.
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: dark ? BorderSide(color: scheme.primary) : BorderSide.none,
+          ),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(

@@ -25,10 +25,12 @@ import 'package:clipbridge/state/theme_controller.dart';
 import 'package:clipbridge/store/extension_store.dart';
 import 'package:clipbridge/store/store_screen.dart';
 import 'package:clipbridge/theme/cb_theme.dart';
+import 'package:clipbridge/welcome/welcome.dart';
 import 'package:clipbridge/widgets/walkthrough.dart';
 import 'package:clipbridge/workspace/model.dart';
 
 import 'support/catalogue.dart';
+import 'support/chat.dart';
 import 'support/layouts.dart';
 import 'support/memory_layouts.dart';
 
@@ -86,6 +88,8 @@ Future<ProviderContainer> pump(
 }) async {
   SharedPreferences.setMockInitialValues({
     Walkthrough.seenKey: true,
+    WelcomeController.seenKey: true,
+    HintsSeen.prefsKey: Hints.all,
     if (installAll)
       InstalledExtensions.prefsKey: jsonEncode((jsonDecode(bundledIndex) as Map)['extensions']),
   });
@@ -105,6 +109,7 @@ Future<ProviderContainer> pump(
         layoutRepositoryProvider.overrideWith((_) async => repo),
         templatesFromDisk(),
         ...offlineStore(),
+        ...offlineChat(),
       ],
       child: Consumer(
         builder: (_, ref, _) {
@@ -209,7 +214,7 @@ void main() {
       await frames(tester);
     }
 
-    await tester.longPress(find.text('Keys & Mouse').last);
+    await tester.longPress(find.text('Remote').last);
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'tile menu');
     await close();
@@ -232,7 +237,12 @@ void main() {
     unawaited(openApp(homeContext(tester), AppIds.store));
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'store');
-    await tester.tap(find.text('Media & Presenter'));
+    await tester.scrollUntilVisible(
+      find.text('DuckyScript Runner'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('DuckyScript Runner'));
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'extension page');
     await tester.tap(find.byType(InstallButton).first);

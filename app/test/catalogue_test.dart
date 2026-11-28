@@ -15,7 +15,9 @@ import 'support/catalogue.dart';
 /// Swaps one character in the middle of the payload.
 String tamper(String envelope) {
   final m = (jsonDecode(envelope) as Map).cast<String, Object?>();
-  final payload = utf8.decode(base64Decode(m['payload']! as String)).replaceFirst('Call', 'Ca11');
+  final payload = utf8
+      .decode(base64Decode(m['payload']! as String))
+      .replaceFirst('Library', 'L1brary');
   return jsonEncode({...m, 'payload': base64Encode(utf8.encode(payload))});
 }
 
@@ -143,6 +145,33 @@ void main() {
       expect(s.problem, contains('older catalogue'));
     });
 
+    test('a newer bundled snapshot (after an app update) beats an older saved copy', () async {
+      final saved = await signWithTestKey(indexWith(sequence: 5));
+      online = () => throw StateError('should not fetch');
+      final c = await container(
+        prefs: {
+          CatalogueController.envelopeKey: saved,
+          CatalogueController.sequenceKey: 5,
+          CatalogueController.checkedKey: DateTime.now().millisecondsSinceEpoch,
+        },
+      );
+      expect((await settled(c)).origin, CatalogueOrigin.bundled);
+    });
+
+    test('even on a fresh install, nothing older than the bundled snapshot is accepted', () async {
+      final older = await signWithTestKey(indexWith(sequence: 9));
+      online = () => older;
+      final c = await container();
+      final s = await settled(c);
+      expect(s.origin, CatalogueOrigin.bundled);
+      expect(s.problem, contains('older catalogue'));
+      // The same sequence as the bundle is fine: it's what a release ships.
+      final same = await signWithTestKey(indexWith(sequence: 10));
+      online = () => same;
+      await c.read(catalogueProvider.notifier).refresh();
+      expect(c.read(catalogueProvider).value!.origin, CatalogueOrigin.online);
+    });
+
     test('a tampered download is refused; a tampered saved copy is dropped', () async {
       final good = await signWithTestKey(indexWith(sequence: 60));
       online = () => tamper(good);
@@ -184,13 +213,13 @@ void main() {
       final live = (await tester.runAsync(() => signWithTestKey(indexWith(sequence: 2))))!;
       await pump(tester, () async => live);
       expect(find.textContaining('Up to date'), findsOneWidget);
-      expect(find.text('Call Controls'), findsOneWidget);
+      expect(find.text('DuckyScript Runner'), findsOneWidget);
     });
 
     testWidgets('offline, it shows the list that came with the app and says so', (tester) async {
       await pump(tester, () async => throw const CatalogueError('Couldn\'t reach the store.'));
       expect(find.textContaining('Showing the list that came with the app'), findsOneWidget);
-      expect(find.text('Call Controls'), findsOneWidget);
+      expect(find.text('DuckyScript Runner'), findsOneWidget);
     });
   });
 }

@@ -272,7 +272,12 @@ Future<void> _add(BuildContext context, WidgetRef ref, AddTarget target, _Edit e
     _ => Placement.fill,
   };
   await edit(
-    (p) => p.addBlock(block, where, sectionId: target is AddToSection ? target.sectionId : null),
+    (p) => p.addBlock(
+      block,
+      where,
+      sectionId: target is AddToSection ? target.sectionId : null,
+      tab: target is AddSection ? target.tab : null,
+    ),
   );
 }
 

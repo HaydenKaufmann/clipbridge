@@ -23,6 +23,11 @@ sealed class ButtonAction {
         'send_clipboard' => const SendClipboard(),
         'fetch_clipboard' => const FetchClipboard(),
         'compose' => const Compose(),
+        'script' => switch ((j['call'], j['args'])) {
+          (final String call, null) => RunScript(call),
+          (final String call, final List<Object?> args) => RunScript(call, args: args),
+          _ => UnknownAction(j),
+        },
         'open_page' => switch (j['page']) {
           final String page => OpenPage(page),
           _ => UnknownAction(j),
@@ -93,6 +98,22 @@ class OpenPage extends ButtonAction {
 
   @override
   Map<String, Object?> toJson() => {'type': 'open_page', 'page': pageId};
+}
+
+/// Calls a function in the script of the extension whose page or widget the
+/// button is on (see `lib/scripts/`). [args] are JSON values.
+class RunScript extends ButtonAction {
+  final String call;
+  final List<Object?> args;
+
+  const RunScript(this.call, {this.args = const []});
+
+  @override
+  Map<String, Object?> toJson() => {
+    'type': 'script',
+    'call': call,
+    if (args.isNotEmpty) 'args': args,
+  };
 }
 
 /// An action this version doesn't know; the button shows as unsupported.

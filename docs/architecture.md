@@ -275,9 +275,8 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **One dongle connected at a time** | A phone can pair with several dongles and switch between them, but stays connected to one. Dongles that aren't connected show when they were last seen, not whether they're in range. |
 | **Images aren't saved to history** | History stores text only. |
 | **iOS only tested** | Android permissions are declared but the app hasn't been run on Android. |
-| **Agent start-at-login is macOS-only** | The agent itself should run on Linux and Windows; launchd install is macOS. |
 | **No NVS encryption or secure boot** | Someone with the dongle in hand can read its keys over USB. See [security.md](security.md#physical-access-to-the-dongle). |
-| **No firmware updates over the air** | Reflash over USB with `flash.sh`. |
+| **First update needs USB** | A dongle flashed before signed updates existed needs one USB flash with `flash.sh`; after that, updates come over Bluetooth. |
 | **Foreground only** | By design; the app connects when opened. |
 | **Layouts stay on the phone** | No sync; copy a layout as text to move or back it up. Library items aren't included. |
 | **Only the layout on screen can be edited** | Use a layout on a dongle to change its pages. Blocks move with earlier/later buttons, not drag and drop. |

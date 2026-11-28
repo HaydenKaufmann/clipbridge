@@ -49,8 +49,9 @@ class _DongleListState extends ConsumerState<DongleList> {
     var found = const <NearbyDongle>[];
     try {
       found = await ref.read(dongleProvider.notifier).scanNearby();
-    } catch (_) {
+    } on Object catch (e) {
       // Bluetooth is off or not allowed; the connection card says so.
+      debugPrint('Scan for nearby dongles failed: $e');
     }
     if (mounted) {
       setState(() {
@@ -191,8 +192,11 @@ class _DongleListState extends ConsumerState<DongleList> {
           Text(
             _scanning
                 ? 'looking for dongles in range…'
-                : 'no new dongles in range · plug one into a computer',
-            style: CbType.mono(12, scheme.onSurfaceVariant),
+                : 'no new dongles in range\n'
+                      '· plug the dongle into a computer (any USB port)\n'
+                      '· keep your phone within a few metres of it\n'
+                      '· still nothing? unplug it, plug it back in, then scan again',
+            style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.5),
           ),
         for (final d in strangers)
           if (stranger(d) case (final label, final tone, final action))

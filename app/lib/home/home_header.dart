@@ -87,17 +87,19 @@ class DongleHeader extends ConsumerWidget {
 }
 
 /// The bar at the bottom of an app: swipe up on it, or tap it, to go home.
+/// [back] says it returns somewhere else (the welcome checklist) instead.
 class HomePill extends StatelessWidget {
   final VoidCallback onHome;
+  final bool back;
 
-  const HomePill({super.key, required this.onHome});
+  const HomePill({super.key, required this.onHome, this.back = false});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
-      label: 'Home',
+      label: back ? 'Back' : 'Home',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -121,9 +123,16 @@ class HomePill extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.keyboard_arrow_up, size: 16, color: scheme.onSurfaceVariant),
+                    Icon(
+                      back ? Icons.keyboard_arrow_left : Icons.keyboard_arrow_up,
+                      size: 16,
+                      color: scheme.onSurfaceVariant,
+                    ),
                     const SizedBox(width: 4),
-                    Text('HOME', style: CbType.heading(context, 10, scheme.onSurfaceVariant)),
+                    Text(
+                      back ? 'BACK' : 'HOME',
+                      style: CbType.heading(context, 10, scheme.onSurfaceVariant),
+                    ),
                   ],
                 ),
               ),

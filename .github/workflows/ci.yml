@@ -35,11 +35,31 @@ jobs:
       - name: Analyze
         run: flutter analyze --fatal-infos
       - name: Test
-        run: flutter test --coverage
+        # Tests tagged js run extension scripts and need macOS: see app-scripts.
+        run: flutter test --coverage --exclude-tags js
       - uses: actions/upload-artifact@v7
         with:
           name: app-coverage
           path: app/coverage/lcov.info
+
+  app-scripts:
+    name: App scripts (Flutter, macOS)
+    # The JavaScript engine flutter_js loads under `flutter test` is
+    # JavaScriptCore on macOS; on Linux its QuickJS library isn't built.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Test
+        run: flutter test --tags js
 
   agent:
     name: Agent (Rust, ${{ matrix.os }})

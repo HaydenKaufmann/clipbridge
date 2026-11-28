@@ -16,6 +16,20 @@ with **no software installed**: text you send from your phone is typed out. Inst
 small **desktop agent** and the dongle hands content to it instead, so text lands on the
 clipboard instantly — and images work too.
 
+<p align="center">
+  <img src="docs/images/app-home.png" width="250" alt="The home screen: send clipboard, type, trackpad and recent clips, with the apps below">
+  <img src="docs/images/app-remote.png" width="250" alt="Remote: a trackpad, modifier keys and mouse buttons">
+  <img src="docs/images/app-how.png" width="250" alt="The welcome tour: phone to dongle over encrypted Bluetooth, dongle to computer over USB">
+</p>
+
+<!-- Demo: add a short clip here (copy on the phone, paste on the computer, then the
+     trackpad), e.g. docs/images/demo.gif at width 600. -->
+
+**For reviewers:** the most interesting problems (pairing a device with no screen, replay
+protection without wearing out flash, signed firmware updates, two crypto stacks that must
+agree byte for byte) are written up in
+**[docs/engineering-highlights.md](docs/engineering-highlights.md)**.
+
 ## Features
 
 | | Without the agent | With the agent |
@@ -82,7 +96,7 @@ More detail in [docs/architecture.md](docs/architecture.md).
 | [`agent/`](agent/) | Desktop agent that sets the computer's clipboard (Rust) |
 | [`docs/`](docs/) | Architecture, wire protocol, security, setup, development, troubleshooting |
 | [`tools/`](tools/) | Reference crypto implementation and shared test vectors (Python) |
-| `clipboard_bridge_requirements.xlsx` | The original requirements and design decisions |
+| [`docs/requirements.xlsx`](docs/requirements.xlsx) | The original requirements and design decisions |
 
 ## Quick start
 
@@ -113,6 +127,7 @@ computer, press **BOOT** once more and tap **Codes match**.
 
 | Doc | Read it for |
 |---|---|
+| [Engineering highlights](docs/engineering-highlights.md) | The hardest problems, what was chosen and what it cost |
 | [Getting started](docs/getting-started.md) | Installing toolchains, building, flashing, installing, pairing, first use |
 | [Architecture](docs/architecture.md) | Components, data flow, tasks and threads, design decisions |
 | [Protocol](docs/protocol.md) | Byte-level reference: GATT, pairing, messages, chunking, input ops, agent lines |
@@ -123,7 +138,7 @@ computer, press **BOOT** once more and tap **Codes match**.
 
 ## Status
 
-All seven phases of the original plan are done, plus remote control:
+All seven phases of the original plan are done, plus remote control and more since:
 
 1. BLE advertising and GATT service
 2. Flutter app connects and writes
@@ -133,6 +148,11 @@ All seven phases of the original plan are done, plus remote control:
 6. USB CDC desktop agent (clipboard mode)
 7. Chunked transfers for long text and images
 8. Trackpad and live keyboard
+
+Since then: signed firmware updates over Bluetooth, several dongles per phone, a library of
+snippets and macros, a home screen of apps and widgets, a signed extension store, an
+optional AI chat that builds extensions with your own key, and installing the agent from
+the phone.
 
 Known limitations and ideas for what's next are listed in
 [docs/architecture.md](docs/architecture.md#limitations-and-future-work).
