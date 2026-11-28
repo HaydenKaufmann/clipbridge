@@ -82,6 +82,10 @@ class AppSpec {
   /// Set for store apps.
   final ExtensionManifest? manifest;
 
+  /// Whether it can have tiles on the home screen. Dongles can't: the bar at
+  /// the top of every screen opens it.
+  final bool onHome;
+
   const AppSpec({
     required this.id,
     required this.name,
@@ -92,6 +96,7 @@ class AppSpec {
     this.screen,
     this.widgets = const [],
     this.manifest,
+    this.onHome = true,
   }) : assert((page == null) != (screen == null));
 
   /// Whether its tiles can be taken off the home screen.
@@ -399,15 +404,7 @@ final builtInApps = <AppSpec>[
     accent: ThemeRole.secondary,
     kind: AppKind.system,
     screen: (_) => const DonglesScreen(),
-    widgets: [
-      AppWidgetSpec(
-        id: 'connection',
-        name: 'Connection',
-        description: 'Which dongle is connected; tap to switch.',
-        sizes: const [TileSize.wide2, TileSize.wide4, TileSize.small],
-        build: (_, t) => ConnectionTile(size: t.size),
-      ),
-    ],
+    onHome: false,
   ),
   AppSpec(
     id: AppIds.store,

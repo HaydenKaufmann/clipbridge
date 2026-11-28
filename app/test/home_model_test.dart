@@ -52,16 +52,24 @@ void main() {
       expect(order.first.id, 'm');
       final later = HomeGrid.insertNear(others, moving, 2, 1)!;
       expect(where(later), contains('m@2,1'));
-      // A 4x4 can't go on a page already holding a 4x4 and a 4x2.
-      expect(
-        HomeGrid.insertNear(
-          [widget('a', TileSize.large), widget('b', TileSize.medium)],
-          widget('c', TileSize.large),
-          0,
-          0,
-        ),
-        isNull,
-      );
+    });
+
+    test('a tile dragged onto a full page goes in and pushes the last one off', () {
+      // Dragging an icon from page 2 onto a full page 1 used to find no spot.
+      final full = [for (var i = 0; i < 24; i++) icon('$i')];
+      final order = HomeGrid.insertNear(full, icon('m'), 1, 0)!;
+      final packed = HomeGrid.pack(order);
+      expect(where(order), contains('m@1,0'));
+      expect(packed.overflow.map((t) => t.id), ['23'], reason: 'only the last tile moves on');
+
+      // A big widget pushes off as many as it needs to, and still lands.
+      final big = HomeGrid.insertNear(
+        [widget('a', TileSize.large), widget('b', TileSize.medium)],
+        widget('c', TileSize.large),
+        0,
+        0,
+      )!;
+      expect(HomeGrid.pack(big).of('c'), isNotNull);
     });
   });
 
@@ -216,6 +224,28 @@ void main() {
       const HomeTile(id: 'h', app: 'history'),
     ]).retireHistoryApp();
     expect(b.home.tiles.map((t) => t.id), ['c']);
+  });
+
+  test('Dongles comes off the home screen: its icon and widget go', () {
+    final l = Layout(
+      name: 'd',
+      pages: const [],
+      home: HomeSpec(
+        pages: [
+          HomePage(
+            id: 'p',
+            tiles: [
+              icon('a'),
+              const HomeTile(id: 'd', app: 'dongles'),
+              const HomeTile(id: 'w', app: 'dongles', widget: 'connection', size: TileSize.wide4),
+            ],
+          ),
+        ],
+      ),
+    );
+    final done = l.retireDonglesApp();
+    expect(done.home.tiles.map((t) => t.id), ['a']);
+    expect(done.retireDonglesApp(), same(done));
   });
 
   test('tiles round-trip, and bad sizes become icons', () {

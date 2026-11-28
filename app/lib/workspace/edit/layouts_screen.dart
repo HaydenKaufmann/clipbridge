@@ -298,16 +298,13 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
             ListTile(
               leading: const Icon(Icons.add_box_outlined),
               title: const Text('Blank'),
-              subtitle: const Text('only Dongles, Store and Settings'),
+              subtitle: const Text('only Store and Settings'),
               onTap: () => Navigator.pop(
                 ctx,
                 () => named(
                   () async => Layout(
                     name: '',
-                    home: HomeSpec.empty
-                        .addIcon(AppIds.dongles)
-                        .addIcon(AppIds.store)
-                        .addIcon(AppIds.settings),
+                    home: HomeSpec.empty.addIcon(AppIds.store).addIcon(AppIds.settings),
                     pages: const [],
                     seenApps: {for (final a in builtInApps) a.id},
                   ),

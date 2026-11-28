@@ -426,8 +426,9 @@ Future<void> confirmForgetDongle(BuildContext context, WidgetRef ref, KnownDongl
   if (ok == true) await ref.read(dongleProvider.notifier).forgetDongle(d);
 }
 
-/// Picks which paired dongle to send to (from the status card).
-Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref) {
+/// Picks which paired dongle to send to (from the status card). With
+/// [onManage], a last row opens the full Dongles screen.
+Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref, {VoidCallback? onManage}) {
   return showModalBottomSheet<void>(
     context: context,
     builder: (ctx) => Consumer(
@@ -459,6 +460,23 @@ Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref) {
                       unawaited(ref.read(dongleProvider.notifier).switchTo(d.id));
                     },
                   ),
+                if (onManage != null) ...[
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.settings_bluetooth),
+                    title: Text('Manage dongles', style: CbType.mono(14, scheme.onSurface)),
+                    subtitle: Text(
+                      'pair, rename, update firmware',
+                      style: CbType.mono(12, scheme.onSurfaceVariant),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onManage();
+                    },
+                  ),
+                ],
               ],
             ),
           ),

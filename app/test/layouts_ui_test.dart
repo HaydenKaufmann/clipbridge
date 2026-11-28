@@ -91,9 +91,19 @@ Future<ProviderContainer> pump(WidgetTester tester, {double width = 390}) async 
 
 Map<int, (Layout, bool)> get saved => repo.layouts;
 
-Future<void> openLayoutsScreen(WidgetTester tester) async {
-  await tester.tap(find.text('Dongles').last);
+/// Through the dongle button at the top of home: with several paired
+/// dongles it offers them, and Manage dongles opens the screen.
+Future<void> openDongles(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel(RegExp('Switch dongle|Open dongles')).first);
   await tester.pumpAndSettle();
+  if (find.text('Manage dongles').evaluate().isNotEmpty) {
+    await tester.tap(find.text('Manage dongles'));
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<void> openLayoutsScreen(WidgetTester tester) async {
+  await openDongles(tester);
   await tester.tap(find.byTooltip('Layouts and themes'));
   await tester.pumpAndSettle();
 }
@@ -168,8 +178,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await tester.tap(find.text('Dongles').last);
-    await tester.pumpAndSettle();
+    await openDongles(tester);
     await tester.tap(find.byTooltip('Rename, layout or forget Work Mac'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Layout'));

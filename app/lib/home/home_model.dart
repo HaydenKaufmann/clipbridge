@@ -206,21 +206,24 @@ abstract final class HomeGrid {
   static bool fits(List<HomeTile> tiles) => pack(tiles).overflow.isEmpty;
 
   /// The order of [tiles] (which mustn't include [moving]) with [moving]
-  /// inserted where it lands closest to cell ([col], [row]). Null if it
-  /// can't go on this page at all.
+  /// inserted where it lands closest to cell ([col], [row]). On a full page
+  /// it still goes in, as on iOS: the tiles that no longer fit overflow, and
+  /// [HomeEdits.normalized] carries them to the next page on drop. Orders
+  /// that push fewer tiles off win. Null only if [moving] can't be placed
+  /// even then.
   static List<HomeTile>? insertNear(List<HomeTile> tiles, HomeTile moving, int col, int row) {
     List<HomeTile>? best;
-    var bestDistance = double.infinity;
+    var bestScore = double.infinity;
     for (var i = 0; i <= tiles.length; i++) {
       final order = [...tiles]..insert(i, moving);
       final packed = pack(order);
-      if (packed.overflow.isNotEmpty) continue;
-      final at = packed.of(moving.id)!;
+      final at = packed.of(moving.id);
+      if (at == null) continue;
       final dx = (at.col - col).toDouble(), dy = (at.row - row).toDouble();
       // Rows count more than columns, so a tile stays on the row it's dragged to.
-      final d = dx * dx + dy * dy * 4;
-      if (d < bestDistance) {
-        bestDistance = d;
+      final score = packed.overflow.length * 1000 + dx * dx + dy * dy * 4;
+      if (score < bestScore) {
+        bestScore = score;
         best = order;
       }
     }

@@ -57,7 +57,7 @@ class Layout {
 
   /// What a layout from before [seenApps] existed has seen: the first
   /// home screen's built-in apps.
-  static const firstApps = {'keys_mouse', 'clipboard', 'library', 'dongles', 'store', 'settings'};
+  static const firstApps = {'keys_mouse', 'clipboard', 'library', 'store', 'settings'};
 
   Layout({
     required this.name,

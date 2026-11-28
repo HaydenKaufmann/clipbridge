@@ -183,4 +183,13 @@ extension RetiredApps on Layout {
       ],
     );
   }
+
+  /// Dongles no longer goes on the home screen: the bar at the top of every
+  /// screen opens it. Its icon and Connection widget come off. Unchanged
+  /// (identical) if it had none.
+  Layout retireDonglesApp() {
+    const old = 'dongles';
+    if (!home.tiles.any((t) => t.app == old)) return this;
+    return copyWith(home: home.removeApp(old));
+  }
 }
