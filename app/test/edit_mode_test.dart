@@ -244,14 +244,14 @@ void main() {
   ) async {
     await pump(tester, first: standardLayout());
     expect(saved.pages, isEmpty);
-    await enterEditMode(tester, 'History');
-    expect(savedTitles(), ['HISTORY']);
+    await enterEditMode(tester, 'Clipboard');
+    expect(savedTitles(), ['CLIPBOARD']);
 
     await tester.tap(find.bySemanticsLabel('Edit History search'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
-    expect(saved.page('history')!.blocks.map((b) => b.module), isNot(contains('history_search')));
+    expect(saved.page('clipboard')!.blocks.map((b) => b.module), isNot(contains('history_search')));
 
     await tester.tap(find.byTooltip('App settings'));
     await tester.pumpAndSettle();

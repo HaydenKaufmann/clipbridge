@@ -188,6 +188,36 @@ void main() {
     expect(full.home.tiles.singleWhere((t) => t.id == 'k').size, TileSize.wide2);
   });
 
+  test('History folds into Clipboard: its widget moves, its icon goes or becomes Clipboard', () {
+    Layout withTiles(List<HomeTile> tiles) => Layout(
+      name: 'h',
+      pages: [PageSpec(id: 'history', title: 'HISTORY', sections: const [])],
+      home: HomeSpec(
+        pages: [HomePage(id: 'p', tiles: tiles)],
+      ),
+    );
+    const recent = HomeTile(id: 'r', app: 'history', widget: 'recent', size: TileSize.medium);
+
+    // Without a Clipboard icon, History's icon becomes one where it was.
+    final a = withTiles([icon('a'), const HomeTile(id: 'h', app: 'history'), recent]);
+    final doneA = a.retireHistoryApp();
+    expect(doneA.page('history'), isNull);
+    expect(doneA.home.tiles.map((t) => (t.id, t.app, t.widget)), [
+      ('a', 'a', null),
+      ('h', 'clipboard', null),
+      ('r', 'clipboard', 'recent'),
+    ]);
+    expect(doneA.home.tiles.last.size, TileSize.medium);
+    expect(doneA.retireHistoryApp(), same(doneA));
+
+    // With one already, History's icon just goes.
+    final b = withTiles([
+      const HomeTile(id: 'c', app: 'clipboard'),
+      const HomeTile(id: 'h', app: 'history'),
+    ]).retireHistoryApp();
+    expect(b.home.tiles.map((t) => t.id), ['c']);
+  });
+
   test('tiles round-trip, and bad sizes become icons', () {
     final h = HomeSpec(
       pages: [

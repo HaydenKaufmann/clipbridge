@@ -300,7 +300,9 @@ class _AppsPage extends StatelessWidget {
             _Row(
               icon: icon('clipboard'),
               title: 'Clipboard',
-              text: 'Send what you copied to the computer, or get the computer\'s clipboard back.',
+              text:
+                  'Send what you copied to the computer, or get the computer\'s clipboard back. '
+                  'Everything you send is kept here, searchable.',
             ),
             _Row(
               icon: icon('mouse'),

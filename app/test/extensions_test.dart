@@ -351,7 +351,7 @@ void main() {
 
       await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('4 by 2'));
+      await tester.tap(find.bySemanticsLabel('4 by 2').first);
       await tester.pumpAndSettle();
       final grown = saved(tester).home.tiles.where((t) => t.app == 'clipboard' && !t.isIcon);
       expect(grown.map((t) => t.size), contains(TileSize.medium));
@@ -375,7 +375,7 @@ void main() {
       final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
       c.read(homeEditingProvider.notifier).set(true);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.bySemanticsLabel('Remove History from Home'), findsWidgets);
+      expect(find.bySemanticsLabel('Remove Clipboard from Home'), findsWidgets);
       expect(find.bySemanticsLabel('Remove Settings from Home'), findsNothing);
       expect(find.bySemanticsLabel('Remove Store from Home'), findsNothing);
       await tester.tap(find.text('DONE'));

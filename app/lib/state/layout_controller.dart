@@ -80,11 +80,12 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
       layouts = await repo.all();
     }
     // Built-in apps added since a layout was made get their icon, once; the
-    // short-lived Keyboard app becomes the Keyboard widget.
+    // short-lived Keyboard app becomes the Keyboard widget, and History folds
+    // into Clipboard.
     final builtIn = [for (final a in builtInApps) a.id];
     for (final l in layouts) {
       if (l.unreadable) continue;
-      final offered = l.layout.retireKeyboardApp().offerNewApps(builtIn);
+      final offered = l.layout.retireKeyboardApp().retireHistoryApp().offerNewApps(builtIn);
       if (!identical(offered, l.layout)) await repo.update(l.id, offered);
     }
     layouts = await repo.all();

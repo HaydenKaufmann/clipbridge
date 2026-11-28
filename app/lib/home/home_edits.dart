@@ -149,4 +149,38 @@ extension RetiredApps on Layout {
       ],
     );
   }
+
+  /// History merged into Clipboard, whose page already lists it: a History
+  /// icon becomes a Clipboard icon (or goes, if Clipboard has one already),
+  /// the Recent widget moves to Clipboard where it was, and any saved copy
+  /// of History's page goes. Unchanged (identical) if it had none.
+  Layout retireHistoryApp() {
+    const old = 'history';
+    const into = 'clipboard';
+    if (!home.tiles.any((t) => t.app == old) && page(old) == null) return this;
+
+    var hasIcon = home.tiles.any((t) => t.app == into && t.isIcon);
+    List<HomeTile> swap(List<HomeTile> tiles) {
+      final out = <HomeTile>[];
+      for (final t in tiles) {
+        if (t.app != old) {
+          out.add(t);
+        } else if (!t.isIcon) {
+          out.add(HomeTile(id: t.id, app: into, widget: t.widget, size: t.size));
+        } else if (!hasIcon) {
+          out.add(HomeTile(id: t.id, app: into));
+          hasIcon = true;
+        }
+      }
+      return out;
+    }
+
+    return copyWith(
+      home: HomeSpec(pages: [for (final p in home.pages) p.withTiles(swap(p.tiles))]).normalized(),
+      pages: [
+        for (final p in pages)
+          if (p.id != old) p,
+      ],
+    );
+  }
 }

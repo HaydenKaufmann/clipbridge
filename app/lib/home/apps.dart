@@ -17,7 +17,7 @@ enum AppKind {
   /// Comes with the app and can't be removed: Dongles, Settings, Store.
   system,
 
-  /// Comes with the app: Remote, Clipboard, History.
+  /// Comes with the app: Remote, Clipboard.
   builtIn,
 
   /// Installed from the store.
@@ -116,6 +116,8 @@ class AppSpec {
 abstract final class AppIds {
   static const keysMouse = 'keys_mouse';
   static const clipboard = 'clipboard';
+
+  /// Retired: History merged into Clipboard (see [RetiredApps]).
   static const history = 'history';
   static const dongles = 'dongles';
   static const settings = 'settings';
@@ -317,35 +319,6 @@ final builtInApps = <AppSpec>[
         sizes: const [TileSize.wide4, TileSize.medium],
         build: (_, t) => ClipboardActionsTile(size: t.size),
       ),
-    ],
-  ),
-  AppSpec(
-    id: AppIds.history,
-    name: 'History',
-    icon: 'history',
-    kind: AppKind.builtIn,
-    page: _page({
-      'id': AppIds.history,
-      'title': 'HISTORY',
-      'icon': 'clipboard',
-      'background': 'grid',
-      'sections': [
-        {
-          'id': 'hi-top',
-          'type': 'grid',
-          'blocks': [
-            {'id': 'hi-search', 'module': 'history_search'},
-          ],
-        },
-        {
-          'id': 'hi-list',
-          'type': 'fill',
-          'flex': 1,
-          'block': {'id': 'hi-entries', 'module': 'history_list'},
-        },
-      ],
-    }),
-    widgets: [
       AppWidgetSpec(
         id: 'recent',
         name: 'Recent',
