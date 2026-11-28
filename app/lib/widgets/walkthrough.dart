@@ -48,8 +48,10 @@ class Walkthrough extends Notifier<int?> {
   }
 }
 
-/// Where each step's card sits, measured up from the bottom of the shell body.
-const _stepBottom = [82.0, 260.0, 8.0];
+/// Where each step's card sits, measured up from the bottom of the shell body:
+/// above Clipboard's two rows of buttons (SEND CLIPBOARD, then GET and
+/// WRITE), above the history, and on the bar below.
+const _stepBottom = [146.0, 260.0, 8.0];
 
 /// The coach-mark card for the current step; doesn't block the screen behind it.
 class WalkthroughCard extends ConsumerWidget {

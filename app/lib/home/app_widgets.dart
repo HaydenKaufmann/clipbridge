@@ -156,14 +156,18 @@ class ClipboardActionsTile extends StatelessWidget {
         return const SizedBox.expand(child: SendClipboardButton());
       }
       if (size.h == 1 || box.maxHeight < 110) return const Center(child: ClipboardActionRow());
+      // As at the bottom of Clipboard: SEND CLIPBOARD, then GET and WRITE.
       return const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: SendClipboardButton()),
           SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [FetchClipboardButton(), SizedBox(width: 10), ComposeButton()],
+            children: [
+              Expanded(child: FetchClipboardButton(labeled: true)),
+              SizedBox(width: 10),
+              Expanded(child: ComposeButton(labeled: true)),
+            ],
           ),
         ],
       );

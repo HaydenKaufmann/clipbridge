@@ -270,7 +270,9 @@ void main() {
       expect(find.byType(AppScreen), findsNothing, reason: 'still on the home screen');
       expect(find.byType(KeyBar), findsOneWidget, reason: 'the bar above the keyboard');
 
-      await tester.tap(find.byTooltip('Hide keyboard'));
+      // The same button puts it away (the key bar has none of its own here).
+      expect(find.byTooltip('Hide keyboard'), findsNothing);
+      await tester.tap(keyboard.last);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
       expect(find.byType(KeyBar), findsNothing);

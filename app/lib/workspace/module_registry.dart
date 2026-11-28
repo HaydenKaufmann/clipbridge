@@ -274,10 +274,13 @@ final builtInModules = ModuleRegistry([
     icon: Icons.download_outlined,
     group: ModuleGroup.clipboard,
     placements: const {Placement.grid, Placement.header},
-    spans: const [1],
+    spans: const [1, 2, 3, 4],
     height: BlockHeight.cell,
     square: true,
-    build: (_, b) => FetchClipboardButton(size: b.placement == Placement.header ? 44 : 54),
+    build: (_, b) => FetchClipboardButton(
+      size: b.placement == Placement.header ? 44 : 54,
+      labeled: b.placement == Placement.grid && b.block.span >= 2,
+    ),
   ),
   ModuleSpec(
     id: 'compose',
@@ -286,10 +289,13 @@ final builtInModules = ModuleRegistry([
     icon: Icons.edit_outlined,
     group: ModuleGroup.clipboard,
     placements: const {Placement.grid, Placement.header},
-    spans: const [1],
+    spans: const [1, 2, 3, 4],
     height: BlockHeight.cell,
     square: true,
-    build: (_, b) => ComposeButton(size: b.placement == Placement.header ? 44 : 54),
+    build: (_, b) => ComposeButton(
+      size: b.placement == Placement.header ? 44 : 54,
+      labeled: b.placement == Placement.grid && b.block.span >= 2,
+    ),
   ),
   ModuleSpec(
     id: 'transfer_progress',

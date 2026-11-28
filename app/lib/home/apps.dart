@@ -307,9 +307,7 @@ final builtInApps = <AppSpec>[
     page: _page({
       'id': AppIds.clipboard,
       'title': 'CLIPBOARD',
-      'heading': 'CLIPBRIDGE',
       'icon': 'clipboard',
-      'mark': true,
       'background': 'grid',
       'actions': [
         {
@@ -338,9 +336,10 @@ final builtInApps = <AppSpec>[
           'dock': true,
           'blocks': [
             {'id': 'cb-progress', 'module': 'transfer_progress'},
-            {'id': 'cb-send', 'module': 'send_clipboard', 'span': 2},
-            {'id': 'cb-fetch', 'module': 'fetch_clipboard', 'span': 1},
-            {'id': 'cb-compose', 'module': 'compose', 'span': 1},
+            // Two rows: SEND CLIPBOARD, then GET and WRITE.
+            {'id': 'cb-send', 'module': 'send_clipboard', 'span': 4},
+            {'id': 'cb-fetch', 'module': 'fetch_clipboard', 'span': 2},
+            {'id': 'cb-compose', 'module': 'compose', 'span': 2},
           ],
         },
       ],

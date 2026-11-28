@@ -59,6 +59,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   /// The grid's geometry as last laid out, for the typing view to match.
   TileGeometry? _geo;
 
+  /// Whether the typing view was up last frame: it stays while the keyboard
+  /// goes down after typing stops.
+  bool _padShown = false;
+
   final _pages = PageController();
   final _stackKey = GlobalKey();
   int _page = 0;
@@ -375,15 +379,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     final inFront = ModalRoute.of(context)?.isCurrent ?? true;
     final typing = inFront && ref.watch(liveKeyboardProvider);
     final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
-    // Typing live from a page with a trackpad: the keyboard would cover it,
-    // so a full-width trackpad takes the space between the top and the keys.
-    final padWhileTyping =
-        typing &&
-        keyboardHeight > 0 &&
-        home.pages[page].tiles.any((t) => t.app == AppIds.keysMouse && t.widget == 'trackpad');
+    // Typing live from a page with a trackpad: the keyboard would cover it.
+    // The trackpad is drawn over its own tile instead, shrinking only as far
+    // as the keys need; it stays until the keyboard is all the way down, so
+    // opening and closing follow the keyboard without a jump.
+    final pad = home.pages[page].tiles
+        .where((t) => t.app == AppIds.keysMouse && t.widget == 'trackpad')
+        .firstOrNull;
+    final padWhileTyping = pad != null && (typing || (_padShown && keyboardHeight > 0));
+    _padShown = padWhileTyping;
     // A text field on home (the Chat widget, on the bottom row) has the
     // keyboard: slide the grid up just enough to keep that row above it.
-    final lift = !typing && keyboardHeight > 0
+    final lift = !typing && !padWhileTyping && keyboardHeight > 0
         ? (keyboardHeight - MediaQuery.paddingOf(context).bottom - _dotsHeight).clamp(
             0.0,
             double.infinity,
@@ -474,7 +481,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                             layout: stored.layout,
                                             editing: editing,
                                             wiggle: _wiggle,
-                                            hiddenId: _dragId,
+                                            hiddenId: _dragId ?? (padWhileTyping ? pad.id : null),
                                             onOpen: _open,
                                             onPressStart: _pressStart,
                                             onPressMove: _pressMove,
@@ -530,42 +537,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
               ),
               if (inFront)
                 const Positioned(left: 0, top: 0, right: 0, child: LiveKeyboardCapture()),
-              // Below the dongle button, which stays: the same trackpad widget,
-              // in its frame and the grid's margins, shrunk to fit above the
-              // keys. Its own keyboard button closes it, so the bar has none.
+              // Over the trackpad's own tile (hidden meanwhile), below the
+              // dongle button: the same widget in the same place, as tall as
+              // it is on home or as the keys leave room for. Its keyboard
+              // button closes it, so the bar has no button of its own.
               if (padWhileTyping)
                 Positioned(
                   left: 0,
                   right: 0,
                   top: MediaQuery.paddingOf(context).top + DongleHeader.height,
                   bottom: 0,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 180),
-                    builder: (context, t, child) => Opacity(opacity: t, child: child),
-                    child: ColoredBox(
-                      color: scheme.surface,
-                      child: CellBackground(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  TileGeometry.side + (_geo?.insetX ?? 14),
-                                  _geo?.gap ?? 8,
-                                  TileGeometry.side + (_geo?.insetX ?? 14),
-                                  _geo?.gap ?? 8,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, box) {
+                            final geo = _geo;
+                            final at = HomeGrid.pack(home.pages[page].tiles).of(pad.id);
+                            if (geo == null || at == null) return const SizedBox.shrink();
+                            final r = geo.box(at.col, at.row, pad.size);
+                            final room = box.maxHeight - r.top - geo.gap;
+                            final height = room.clamp(0.0, r.height);
+                            return Stack(
+                              children: [
+                                Positioned(
+                                  left: r.left,
+                                  top: r.top,
+                                  width: r.width,
+                                  height: height,
+                                  child: TileFrame(child: TrackpadTile(size: pad.size)),
                                 ),
-                                child: const TileFrame(child: TrackpadTile(size: TileSize.large)),
-                              ),
-                            ),
-                            const _TypingBar(keyboardUp: true, showHide: false),
-                            SizedBox(height: keyboardHeight),
-                          ],
+                                // Its label, as on home, riding the bottom edge.
+                                Positioned(
+                                  left: r.left,
+                                  top: r.top + height + TileGeometry.labelGap,
+                                  width: r.width,
+                                  height: TileGeometry.labelHeight,
+                                  child: Text(
+                                    apps[pad.app]?.name ?? '',
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    style: CbType.mono(
+                                      10,
+                                      scheme.onSurface,
+                                      weight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
-                    ),
+                      if (typing || keyboardHeight > 0)
+                        _TypingBar(keyboardUp: keyboardHeight > 0, showHide: false),
+                      SizedBox(height: keyboardHeight),
+                    ],
                   ),
                 )
               else if (typing)
