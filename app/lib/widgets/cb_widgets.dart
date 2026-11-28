@@ -148,6 +148,58 @@ class SectionLabel extends StatelessWidget {
   );
 }
 
+/// A framed block, as app pages draw theirs: card colour, a thin border,
+/// small corners. [highlight] draws the border in the primary colour.
+class BlockCard extends StatelessWidget {
+  final Widget child;
+  final bool highlight;
+
+  const BlockCard({super.key, required this.child, this.highlight = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: CbColors.card(scheme),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: highlight ? scheme.primary : scheme.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// An icon and a line of text, as in a block's tips or empty state.
+class TipRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const TipRow(this.icon, this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.45),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The "> grep …" search box with a SEARCH label.
 class SearchField extends StatelessWidget {
   final String hint;

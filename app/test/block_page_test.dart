@@ -369,7 +369,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Keyboard: connect a dongle first'));
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
-      expect(find.text('YOUR DONGLES'), findsOneWidget);
+      expect(find.text('PAIRED'), findsOneWidget);
     });
 
     testWidgets('a layout that can\'t be read says so and offers to start afresh', (tester) async {

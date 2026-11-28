@@ -144,12 +144,14 @@ class _DongleListState extends ConsumerState<DongleList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel('Your dongles'),
+        const SectionLabel('Paired'),
         const SizedBox(height: 8),
         if (s.known.isEmpty)
-          Text(
-            'none paired yet · pick one below to pair',
-            style: CbType.mono(12, scheme.onSurfaceVariant),
+          const BlockCard(
+            child: TipRow(
+              Icons.link_off,
+              'None yet. Pair one from Nearby below: it takes a code and a press of its BOOT button.',
+            ),
           ),
         for (final d in s.known)
           if (known(d) case (final label, final tone, final action))
@@ -169,7 +171,7 @@ class _DongleListState extends ConsumerState<DongleList> {
                 onMore: () => _dongleActions(context, ref, d),
               ),
             ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         Row(
           children: [
             const Expanded(child: SectionLabel('Nearby')),
@@ -189,14 +191,20 @@ class _DongleListState extends ConsumerState<DongleList> {
         ),
         const SizedBox(height: 4),
         if (strangers.isEmpty)
-          Text(
-            _scanning
-                ? 'looking for dongles in range…'
-                : 'no new dongles in range\n'
-                      '· plug the dongle into a computer (any USB port)\n'
-                      '· keep your phone within a few metres of it\n'
-                      '· still nothing? unplug it, plug it back in, then scan again',
-            style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.5),
+          BlockCard(
+            child: _scanning
+                ? const TipRow(Icons.bluetooth_searching, 'Looking for dongles in range…')
+                : const Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TipRow(Icons.usb, 'Plug the dongle into a computer (any USB port).'),
+                      TipRow(Icons.near_me_outlined, 'Keep your phone within a few metres of it.'),
+                      TipRow(
+                        Icons.refresh,
+                        'Still nothing? Unplug it, plug it back in, then scan again.',
+                      ),
+                    ],
+                  ),
           ),
         for (final d in strangers)
           if (stranger(d) case (final label, final tone, final action))

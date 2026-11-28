@@ -98,8 +98,7 @@ class DonglesScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ScreenHeader(
-                title: 'CLIPBRIDGE',
-                showMark: true,
+                title: 'DONGLES',
                 actions: [
                   SquareIconButton(
                     tooltip: 'Layouts and themes',
@@ -113,11 +112,12 @@ class DonglesScreen extends ConsumerWidget {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   children: [
-                    const DongleList(),
-                    const SizedBox(height: 18),
-                    const SectionLabel('Connection'),
-                    const SizedBox(height: 8),
-                    _ConnectionCard(state: s),
+                    // The dongle in use first, when there is one to show.
+                    if (s.known.isNotEmpty || s.device != null) ...[
+                      const SectionLabel('Connection'),
+                      const SizedBox(height: 8),
+                      _ConnectionCard(state: s),
+                    ],
                     if (s.device != null) ...[
                       const SizedBox(height: 14),
                       if ((s.mismatch, s.version) case (final check?, final version?))
@@ -144,6 +144,8 @@ class DonglesScreen extends ConsumerWidget {
                         style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
                       ),
                     ],
+                    if (s.known.isNotEmpty || s.device != null) const SizedBox(height: 18),
+                    const DongleList(),
                     const SizedBox(height: 18),
                     _RecentActivity(log: s.log),
                   ],
@@ -338,7 +340,7 @@ class _RecentActivity extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: SectionLabel('Recent activity')),
+            const Expanded(child: SectionLabel('Activity')),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: scheme.primary,

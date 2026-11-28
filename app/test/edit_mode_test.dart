@@ -191,7 +191,7 @@ void main() {
     await enterEditMode(tester, 'Clipboard');
     await tester.tap(find.bySemanticsLabel('Edit Dongle status'));
     await tester.pumpAndSettle();
-    expect(find.text('YOUR DONGLES'), findsNothing, reason: 'the card would have opened Dongles');
+    expect(find.text('PAIRED'), findsNothing, reason: 'the card would have opened Dongles');
     expect(find.text('DONGLE STATUS'), findsOneWidget);
   });
 

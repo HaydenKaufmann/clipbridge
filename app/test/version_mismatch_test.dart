@@ -137,7 +137,7 @@ void main() {
     await tester.tap(find.text('BACK TO DONGLES'));
     await tester.pumpAndSettle();
     expect(dongle.picked, ['BB:02', 'AA:01'], reason: 'back to the dongle that was in use');
-    expect(find.text('YOUR DONGLES'), findsNothing, reason: 'it\'s paired, so back home');
+    expect(find.text('PAIRED'), findsNothing, reason: 'it\'s paired, so back home');
   });
 
   testWidgets('a dongle that needs a newer app says to update the app', (tester) async {
