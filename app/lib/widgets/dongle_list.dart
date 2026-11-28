@@ -49,8 +49,9 @@ class _DongleListState extends ConsumerState<DongleList> {
     var found = const <NearbyDongle>[];
     try {
       found = await ref.read(dongleProvider.notifier).scanNearby();
-    } catch (_) {
+    } on Object catch (e) {
       // Bluetooth is off or not allowed; the connection card says so.
+      debugPrint('Scan for nearby dongles failed: $e');
     }
     if (mounted) {
       setState(() {

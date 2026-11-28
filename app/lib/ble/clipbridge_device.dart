@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../crypto/clipbridge_crypto.dart';
@@ -434,8 +434,9 @@ class ClipBridgeDevice {
   Future<void> _cancel(List<int> idBytes) async {
     try {
       await _control.write([_ctrlCancel, ...idBytes]);
-    } catch (_) {
+    } on Object catch (e) {
       // Best effort: the dongle also drops the transfer on disconnect.
+      debugPrint('Couldn\'t cancel a transfer: $e');
     }
   }
 
