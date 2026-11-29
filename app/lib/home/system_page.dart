@@ -16,7 +16,7 @@ import 'pixel_icons.dart';
 /// How big each system app's tile is: together they fill the page.
 const _sizes = {
   AppIds.store: TileSize.medium,
-  AppIds.dongles: TileSize.wide4,
+  AppIds.share: TileSize.wide4,
   AppIds.settings: TileSize.medium,
 };
 

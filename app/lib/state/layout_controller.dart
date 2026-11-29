@@ -91,7 +91,7 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
       final offered = l.layout
           .retireKeyboardApp()
           .retireHistoryApp()
-          .retireSystemApps(systemPageApps)
+          .retireSystemApps(retiredSystemApps)
           .offerNewApps(builtIn);
       if (!identical(offered, l.layout)) await repo.update(l.id, offered);
     }

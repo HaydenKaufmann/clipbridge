@@ -5,7 +5,7 @@ import '../widgets/cb_widgets.dart';
 import 'apps.dart';
 import 'home_model.dart';
 
-/// A tile's menu: open, its sizes and widgets, edit, remove.
+/// A tile's menu: open, its sizes and widgets, edit, share, remove.
 class TileMenu extends StatelessWidget {
   final AppSpec app;
   final HomeTile tile;
@@ -16,6 +16,9 @@ class TileMenu extends StatelessWidget {
   final void Function(TileSize size, String? widget) onResize;
   final VoidCallback? onRemove;
   final VoidCallback? onDeleteApp;
+
+  /// Exports the app as a file; null for apps that aren't yours to share.
+  final VoidCallback? onShare;
 
   const TileMenu({
     super.key,
@@ -28,6 +31,7 @@ class TileMenu extends StatelessWidget {
     required this.onResize,
     required this.onRemove,
     required this.onDeleteApp,
+    this.onShare,
   });
 
   @override
@@ -76,6 +80,14 @@ class TileMenu extends StatelessWidget {
                 leading: const Icon(Icons.edit_outlined),
                 title: const Text('Edit this app\'s page'),
                 onTap: () => then(edit),
+              ),
+            if (onShare case final share?)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.ios_share),
+                title: const Text('Share app'),
+                subtitle: const Text('as a file for another layout or phone'),
+                onTap: () => then(share),
               ),
             if (!editingHome)
               ListTile(

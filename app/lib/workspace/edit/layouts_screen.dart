@@ -15,7 +15,10 @@ import '../layout_repository.dart';
 import '../model.dart';
 import '../modules/block_feedback.dart';
 import '../templates.dart';
-import 'layout_sharing.dart';
+import '../../share/bundle.dart';
+import '../../share/import_review.dart';
+import '../../share/share_files.dart';
+import '../../share/share_io.dart';
 import 'theme_picker.dart';
 
 /// Opens the layouts screen.
@@ -123,6 +126,7 @@ class LayoutsScreen extends ConsumerWidget {
 
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) {
         final scheme = Theme.of(ctx).colorScheme;
         void close(Future<void> Function() then) {
@@ -131,64 +135,69 @@ class LayoutsScreen extends ConsumerWidget {
         }
 
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    l.layout.name.toUpperCase(),
-                    style: CbType.heading(ctx, 14, scheme.onSurface),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      l.layout.name.toUpperCase(),
+                      style: CbType.heading(ctx, 14, scheme.onSurface),
+                    ),
                   ),
                 ),
-              ),
-              if (current != null && !usedHere)
+                if (current != null && !usedHere)
+                  ListTile(
+                    leading: const Icon(Icons.usb_rounded),
+                    title: Text('Use on ${current.name}'),
+                    onTap: () => close(() => layouts.assign(current.id, l.isDefault ? null : l.id)),
+                  ),
                 ListTile(
-                  leading: const Icon(Icons.usb_rounded),
-                  title: Text('Use on ${current.name}'),
-                  onTap: () => close(() => layouts.assign(current.id, l.isDefault ? null : l.id)),
+                  leading: const Icon(Icons.palette_outlined),
+                  title: const Text('Theme'),
+                  onTap: () => close(() => editTheme(context, l.id)),
                 ),
-              ListTile(
-                leading: const Icon(Icons.palette_outlined),
-                title: const Text('Theme'),
-                onTap: () => close(() => editTheme(context, l.id)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Rename'),
-                onTap: () => close(() => _rename(context, ref, l)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.ios_share),
-                title: const Text('Copy as text'),
-                subtitle: const Text('to share or keep as a backup'),
-                onTap: () => close(() => copyAsText(context, layout: l.layout)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.copy),
-                title: const Text('Duplicate'),
-                onTap: () =>
-                    close(() => layouts.create(l.layout.copyWith(name: '${l.layout.name} copy'))),
-              ),
-              if (!l.isDefault)
                 ListTile(
-                  leading: const Icon(Icons.star_outline),
-                  title: const Text('Make default'),
-                  subtitle: const Text('for dongles without their own layout'),
-                  onTap: () => close(() => layouts.setDefault(l.id)),
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Rename'),
+                  onTap: () => close(() => _rename(context, ref, l)),
                 ),
-              ListTile(
-                enabled: !l.isDefault,
-                leading: Icon(Icons.delete_outline, color: l.isDefault ? null : scheme.error),
-                title: Text(
-                  l.isDefault ? 'The default can\'t be deleted' : 'Delete',
-                  style: TextStyle(color: l.isDefault ? null : scheme.error),
+                ListTile(
+                  leading: const Icon(Icons.ios_share),
+                  title: const Text('Share'),
+                  subtitle: const Text('as a file, with its apps'),
+                  onTap: () => close(() async {
+                    final bundle = await bundleForLayout(ref, l.layout);
+                    if (context.mounted) await shareBundle(context, ref, bundle);
+                  }),
                 ),
-                onTap: () => close(() => _confirmDelete(context, ref, l)),
-              ),
-            ],
+                ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: const Text('Duplicate'),
+                  onTap: () =>
+                      close(() => layouts.create(l.layout.copyWith(name: '${l.layout.name} copy'))),
+                ),
+                if (!l.isDefault)
+                  ListTile(
+                    leading: const Icon(Icons.star_outline),
+                    title: const Text('Make default'),
+                    subtitle: const Text('for dongles without their own layout'),
+                    onTap: () => close(() => layouts.setDefault(l.id)),
+                  ),
+                ListTile(
+                  enabled: !l.isDefault,
+                  leading: Icon(Icons.delete_outline, color: l.isDefault ? null : scheme.error),
+                  title: Text(
+                    l.isDefault ? 'The default can\'t be deleted' : 'Delete',
+                    style: TextStyle(color: l.isDefault ? null : scheme.error),
+                  ),
+                  onTap: () => close(() => _confirmDelete(context, ref, l)),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -342,16 +351,16 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
               ),
             label('IMPORT'),
             ListTile(
-              leading: const Icon(Icons.content_paste_go),
-              title: const Text('Paste from the clipboard'),
-              subtitle: const Text('a layout or page copied as text'),
-              onTap: () =>
-                  Navigator.pop(ctx, () => importLayout(context, ref, ImportSource.clipboard)),
-            ),
-            ListTile(
               leading: const Icon(Icons.file_open_outlined),
               title: const Text('Open a file'),
-              onTap: () => Navigator.pop(ctx, () => importLayout(context, ref, ImportSource.file)),
+              subtitle: const Text('a .clipbridge file someone shared'),
+              onTap: () => Navigator.pop(ctx, () => _import(context, pickBundle(context))),
+            ),
+            ListTile(
+              leading: const Icon(Icons.content_paste_go),
+              title: const Text('Paste text'),
+              subtitle: const Text('a ClipBridge file copied as text'),
+              onTap: () => Navigator.pop(ctx, () => _import(context, pasteBundle(context))),
             ),
           ],
         ),
@@ -359,6 +368,14 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
     },
   );
   return choice?.call();
+}
+
+/// Reviews the bundle [read] gets; the review adds what's approved. Null:
+/// the layouts it adds show in the list rather than being returned.
+Future<StoredLayout?> _import(BuildContext context, Future<Bundle?> read) async {
+  final bundle = await read;
+  if (bundle != null && context.mounted) await openImportReview(context, bundle);
+  return null;
 }
 
 /// Picks the layout dongle [d] uses: the default, or one of its own.

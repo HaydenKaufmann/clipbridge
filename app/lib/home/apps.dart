@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../ai/chat_screen.dart';
 import '../ai/chat_widget.dart';
 import '../screens/dongles_screen.dart';
+import '../share/share_screen.dart';
 import '../state/layout_controller.dart';
 import '../store/extension_manifest.dart';
 import '../store/extension_store.dart';
@@ -122,7 +123,11 @@ class AppSpec {
 
 /// The apps on the fixed page before the first home page, in order: always
 /// there, and only there.
-const systemPageApps = [AppIds.store, ...defaultExtensionIds, AppIds.dongles, AppIds.settings];
+const systemPageApps = [AppIds.store, ...defaultExtensionIds, AppIds.share, AppIds.settings];
+
+/// Apps that were on the system page once, whose tiles saved layouts lose.
+/// Dongles left it for Share: the dongle bar at the top opens it.
+const retiredSystemApps = [...systemPageApps, AppIds.dongles];
 
 abstract final class AppIds {
   static const keysMouse = 'keys_mouse';
@@ -131,6 +136,7 @@ abstract final class AppIds {
   /// Retired: History merged into Clipboard (see [RetiredApps]).
   static const history = 'history';
   static const dongles = 'dongles';
+  static const share = 'share';
   static const settings = 'settings';
   static const store = 'store';
   static const chat = 'chat';
@@ -419,6 +425,15 @@ final builtInApps = <AppSpec>[
     accent: ThemeRole.secondary,
     kind: AppKind.system,
     screen: (_) => const DonglesScreen(),
+    onHome: false,
+  ),
+  AppSpec(
+    id: AppIds.share,
+    name: 'Share',
+    icon: 'share',
+    accent: ThemeRole.secondary,
+    kind: AppKind.system,
+    screen: (_) => const ShareScreen(),
     onHome: false,
   ),
   AppSpec(

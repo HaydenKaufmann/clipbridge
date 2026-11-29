@@ -18,6 +18,9 @@ import '../model.dart';
 import '../module_registry.dart';
 import '../role_colors.dart';
 import 'layout_sharing.dart';
+import '../../share/import_review.dart';
+import '../../share/share_files.dart';
+import '../../share/share_io.dart';
 
 /// Edit mode's menus for one page of layout [layoutId]. Every change goes
 /// through [LayoutController.edit], so it's saved at once and can be undone.
@@ -491,10 +494,12 @@ Future<void> editPageSettings(
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.ios_share),
-                    title: const Text('Copy page as text'),
-                    onTap: () {
+                    title: const Text('Share as a file'),
+                    subtitle: const Text('for another layout or phone'),
+                    onTap: () async {
                       Navigator.pop(ctx);
-                      unawaited(copyAsText(context, page: current));
+                      final bundle = await bundleForPage(ref, current);
+                      if (context.mounted) await shareBundle(context, ref, bundle);
                     },
                   ),
                   ListTile(
@@ -564,11 +569,15 @@ Future<String?> newApp(BuildContext context, WidgetRef ref, int layoutId) async 
             onTap: () => Navigator.pop(ctx, () => pickAppPage(context, ref)),
           ),
           ListTile(
-            leading: const Icon(Icons.content_paste_go),
-            title: const Text('Paste an app'),
-            subtitle: const Text('a page copied as text'),
-            onTap: () =>
-                Navigator.pop(ctx, () => pickAppPage(context, ref, source: ImportSource.clipboard)),
+            leading: const Icon(Icons.file_open_outlined),
+            title: const Text('Import an app'),
+            subtitle: const Text('from a .clipbridge file'),
+            onTap: () => Navigator.pop(ctx, () async {
+              final bundle = await pickBundle(context);
+              // The review adds it to the layout itself.
+              if (bundle != null && context.mounted) await openImportReview(context, bundle);
+              return null;
+            }),
           ),
         ],
       ),

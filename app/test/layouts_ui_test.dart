@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:clipbridge/ble/known_dongle.dart';
 import 'package:clipbridge/history/clip_entry.dart';
 import 'package:clipbridge/library/library_item.dart';
 import 'package:clipbridge/screens/app_root.dart';
+import 'package:clipbridge/share/bundle.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/history_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
@@ -258,69 +261,98 @@ void main() {
           return null;
         });
 
-    testWidgets('a layout copies out as text, and imports back after a review', (tester) async {
+    testWidgets('a layout shares out as a file, and text imports after a review', (tester) async {
       await pump(tester);
       fakeClipboard(tester);
+      final shared = <Map<Object?, Object?>>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/share'),
+        (call) async {
+          shared.add(call.arguments as Map);
+          return 'dev.fluttercommunity.plus/share/success';
+        },
+      );
       await openLayoutsScreen(tester);
 
       await tester.tap(find.text('Classic'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Copy as text'));
-      await tester.pumpAndSettle();
-      expect(phoneClipboard, contains('clipbridge-layout'));
-      expect(find.textContaining('Copied.'), findsOneWidget);
+      await tester.tap(find.text('Share'));
+      // Writing the file is real IO: let it run.
+      for (var i = 0; i < 20 && shared.isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      expect(shared, hasLength(1));
+      final path = (shared.single['paths']! as List).single as String;
+      expect(path, endsWith('classic.clipbridge'));
+      final file = await tester.runAsync(() => File(path).readAsString());
+      expect(Bundle.decode(file!).layouts.single.name, 'Classic');
 
       // Someone hands over a layout with a button that types.
-      phoneClipboard = exportLayout(
-        Layout(
-          name: 'Shared',
-          pages: [
-            PageSpec(
-              id: 's',
-              title: 'SHARED',
-              sections: [
-                GridSection(
-                  id: 'g',
-                  blocks: [
-                    BlockSpec(
-                      id: 'b',
-                      module: 'action_button',
-                      span: 2,
-                      settings: BlockSettings({
-                        'label': 'Copy',
-                        'action': {
-                          'type': 'steps',
-                          'steps': [
-                            {'t': 'text', 'v': 'rm -rf ~'},
-                          ],
-                        },
-                      }),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
+      phoneClipboard = Bundle(
+        title: 'Shared',
+        layouts: [
+          Layout(
+            name: 'Shared',
+            pages: [
+              PageSpec(
+                id: 's',
+                title: 'SHARED',
+                sections: [
+                  GridSection(
+                    id: 'g',
+                    blocks: [
+                      BlockSpec(
+                        id: 'b',
+                        module: 'action_button',
+                        span: 2,
+                        settings: BlockSettings({
+                          'label': 'Copy',
+                          'action': {
+                            'type': 'steps',
+                            'steps': [
+                              {'t': 'text', 'v': 'rm -rf ~'},
+                            ],
+                          },
+                        }),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ).encode();
       await tester.tap(find.byTooltip('New layout'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.text('Paste from the clipboard'),
+        find.text('Paste text'),
         200,
         scrollable: find
             .descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable))
             .first,
       );
-      await tester.tap(find.text('Paste from the clipboard'));
+      await tester.tap(find.text('Paste text'));
       await tester.pumpAndSettle();
-      expect(find.text('IMPORT THIS LAYOUT?'), findsOneWidget);
-      expect(find.text('"Copy" on SHARED'), findsOneWidget);
-      expect(find.text('"rm -rf ~"'), findsOneWidget, reason: 'what the button really types');
+      expect(find.text('IMPORT'), findsWidgets);
+      expect(find.text('CHECK THESE BUTTONS'), findsOneWidget);
+      expect(
+        find.text('"Copy" on SHARED: "rm -rf ~"'),
+        findsOneWidget,
+        reason: 'what the button really types',
+      );
 
-      await tester.tap(find.text('IMPORT'));
+      // The review checks against the Store catalogue first.
+      final importButton = find.widgetWithText(FilledButton, 'IMPORT');
+      for (var i = 0; i < 40 && importButton.evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+      await tester.tap(importButton);
       await tester.pumpAndSettle();
       expect(saved.values.map((l) => l.$1.name), ['Classic', 'Shared']);
+      expect(find.text('Imported 1 layout'), findsOneWidget);
     });
 
     testWidgets('cancelling the review imports nothing; bad text says why', (tester) async {
@@ -334,26 +366,20 @@ void main() {
       phoneClipboard = 'not a layout';
       await tester.tap(find.byTooltip('New layout'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Paste from the clipboard'),
-        200,
-        scrollable: sheet,
-      );
-      await tester.tap(find.text('Paste from the clipboard'));
+      await tester.scrollUntilVisible(find.text('Paste text'), 200, scrollable: sheet);
+      await tester.tap(find.text('Paste text'));
       await tester.pumpAndSettle();
       expect(find.textContaining('isn\'t JSON'), findsOneWidget);
 
+      // Text from before files still reads.
       phoneClipboard = exportLayout(classicLayout().copyWith(name: 'Again'));
       await tester.tap(find.byTooltip('New layout'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Paste from the clipboard'),
-        200,
-        scrollable: sheet,
-      );
-      await tester.tap(find.text('Paste from the clipboard'));
+      await tester.scrollUntilVisible(find.text('Paste text'), 200, scrollable: sheet);
+      await tester.tap(find.text('Paste text'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancel'));
+      expect(find.text('Again'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cancel'));
       await tester.pumpAndSettle();
       expect(saved.values.map((l) => l.$1.name), ['Classic']);
     });

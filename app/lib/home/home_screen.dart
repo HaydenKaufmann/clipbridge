@@ -28,6 +28,8 @@ import 'home_grid.dart';
 import 'home_model.dart';
 import 'system_page.dart';
 import 'tile_menu.dart';
+import '../share/share_files.dart';
+import '../share/share_io.dart';
 
 /// Whether the home screen is in wiggle mode: tiles can be dragged,
 /// resized, removed and added.
@@ -273,6 +275,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onResize: (size, widget) =>
             _save(stored.id, (h) => h.resizeTile(tile.id, size, widget: widget)),
         onRemove: app.removable ? () => _remove(tile, stored) : null,
+        onShare: ref.read(shareableAppsProvider).any((a) => a.id == app.id)
+            ? () => unawaited(_share(app))
+            : null,
         onDeleteApp: switch (app.kind) {
           // Computer Setup comes with the app: it can leave Home, not the phone.
           AppKind.extension when defaultExtensionIds.contains(app.id) => null,
@@ -317,6 +322,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         ),
       ) ??
       false;
+
+  Future<void> _share(AppSpec app) async {
+    final bundle = await bundleForApp(ref, app);
+    if (mounted) await shareBundle(context, ref, bundle);
+  }
 
   Future<void> _uninstall(AppSpec app) async {
     if (!await _confirm(

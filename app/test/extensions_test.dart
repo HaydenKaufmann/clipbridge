@@ -378,7 +378,7 @@ void main() {
       await pump(tester);
       await showHomePage(tester, 0);
       expect(find.bySemanticsLabel('System apps page'), findsOneWidget);
-      for (final name in ['Store', 'Settings', 'Dongles']) {
+      for (final name in ['Store', 'Settings', 'Share']) {
         expect(find.text(name), findsOneWidget, reason: name);
       }
       await tester.longPress(find.text('Settings'));

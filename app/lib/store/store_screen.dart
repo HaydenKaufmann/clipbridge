@@ -12,6 +12,13 @@ import '../widgets/cb_widgets.dart';
 import '../workspace/block_page.dart';
 import '../workspace/modules/block_feedback.dart';
 import '../workspace/role_colors.dart';
+import '../ai/artifacts.dart' show madeInChat;
+import '../ai/chat_screen.dart' show openSourceChat;
+import '../home/home_edits.dart';
+import '../share/bundle.dart';
+import '../share/share_files.dart';
+import '../share/share_io.dart';
+import '../state/layout_controller.dart';
 import 'extension_manifest.dart';
 import 'extension_store.dart';
 
@@ -167,6 +174,17 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     ColorScheme scheme,
   ) {
     final cat = state.catalogue;
+    bool matches(ExtensionManifest e) =>
+        (_category == null || e.category == _category) &&
+        (_query.isEmpty ||
+            '${e.name} ${e.summary} ${e.author} ${e.category.label}'.toLowerCase().contains(
+              _query,
+            ));
+    final mine = [
+      for (final m in ref.watch(mineExtensionsProvider))
+        if (matches(m)) m,
+    ];
+    final showUpdates = updates.isNotEmpty && _query.isEmpty && _category == null;
     final shown = [
       for (final e in cat.extensions)
         // Built-in, or installed with the app: not offered (updates still show).
@@ -186,7 +204,14 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
       children: [
         _CatalogueStatus(state: state),
         const SizedBox(height: 8),
-        if (updates.isNotEmpty && _query.isEmpty && _category == null) ...[
+        if (mine.isNotEmpty) ...[
+          LabelledSection(
+            label: 'Mine · ${mine.length}',
+            child: BlockGroup(children: [for (final m in mine) _MineRow(manifest: m)]),
+          ),
+          const SizedBox(height: 18),
+        ],
+        if (showUpdates) ...[
           LabelledSection(
             label: 'Updates · ${updates.length}',
             trailing: TextButton(
@@ -202,6 +227,8 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
             ),
           ),
           const SizedBox(height: 18),
+        ],
+        if (showUpdates || mine.isNotEmpty) ...[
           const SectionLabel('Everything'),
           const SizedBox(height: 8),
         ],
@@ -350,6 +377,145 @@ class _ExtensionRow extends ConsumerWidget {
   }
 }
 
+/// One of your own extensions (made in Chat or imported): opens its page;
+/// ⋯ puts it back on this layout, shares it, opens its chat or deletes it.
+class _MineRow extends ConsumerWidget {
+  final ExtensionManifest manifest;
+
+  const _MineRow({required this.manifest});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final m = manifest;
+    final active = ref.watch(activeLayoutProvider).value;
+    final onLayout = active?.layout.home.tiles.any((t) => t.app == m.id) ?? false;
+    return InkWell(
+      onTap: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => ExtensionDetail(id: m.id))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+        child: Row(
+          children: [
+            ExtensionIcon(manifest: m),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.name, style: CbType.mono(14, scheme.onSurface, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    m.summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: CbType.mono(12, scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      madeInChat(m) ? 'made in Chat' : 'imported',
+                      'v${m.version}',
+                      if (!onLayout) 'not on this layout',
+                    ].join(' · '),
+                    style: CbType.mono(10, scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Actions for ${m.name}',
+              icon: const Icon(Icons.more_horiz),
+              onPressed: () => unawaited(_actions(context, ref, onLayout, active?.id)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _actions(BuildContext context, WidgetRef ref, bool onLayout, int? layoutId) async {
+    final m = manifest;
+    final scheme = Theme.of(context).colorScheme;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(m.name.toUpperCase(), style: CbType.heading(ctx, 16)),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: !onLayout && layoutId != null,
+                leading: const Icon(Icons.add_to_home_screen),
+                title: const Text('Add to this layout'),
+                subtitle: Text(onLayout ? 'it\'s on this home screen' : 'puts its icon back'),
+                onTap: () => Navigator.pop(ctx, 'add'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.ios_share),
+                title: const Text('Share'),
+                subtitle: const Text('as a .clipbridge file'),
+                onTap: () => Navigator.pop(ctx, 'share'),
+              ),
+              if (madeInChat(m))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: const Text('Fix in chat'),
+                  subtitle: const Text('opens the chat that made it'),
+                  onTap: () => Navigator.pop(ctx, 'chat'),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.delete_outline, color: scheme.error),
+                title: Text('Delete', style: TextStyle(color: scheme.error)),
+                subtitle: const Text('from every layout'),
+                onTap: () => Navigator.pop(ctx, 'delete'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (pick) {
+      case 'add' when layoutId != null:
+        await ref
+            .read(layoutsProvider.notifier)
+            .edit(layoutId, (l) => l.copyWith(home: l.home.addIcon(m.id)));
+        if (context.mounted) showBlockNotice(context, '${m.name} is on your home screen');
+      case 'share':
+        await shareBundle(context, ref, Bundle(title: m.name, extensions: [m]));
+      case 'chat':
+        await openSourceChat(context, ref, m.id, m.name);
+      case 'delete':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('DELETE ${m.name.toUpperCase()}?'),
+            content: const Text(
+              'It goes from every layout, with anything it saved. Share it first to keep a copy.',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('DELETE')),
+            ],
+          ),
+        );
+        if (ok != true) return;
+        await ref.read(installedExtensionsProvider.notifier).uninstall(m.id);
+        if (context.mounted) showBlockNotice(context, 'Deleted ${m.name}');
+    }
+  }
+}
+
 /// GET, UPDATE or OPEN, as fits.
 class InstallButton extends ConsumerWidget {
   final ExtensionManifest manifest;
@@ -452,7 +618,7 @@ class _PermissionsSheet extends StatelessWidget {
               style: CbType.mono(12, scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
-            for (final p in perms) _PermissionRow(permission: p),
+            for (final p in perms) PermissionRow(permission: p),
             if (manifest.commands.isNotEmpty) CommandList(commands: manifest.commands),
             const SizedBox(height: 16),
             FilledButton(
@@ -471,10 +637,11 @@ class _PermissionsSheet extends StatelessWidget {
   }
 }
 
-class _PermissionRow extends StatelessWidget {
+/// One thing an extension can do on the computer, with its icon.
+class PermissionRow extends StatelessWidget {
   final ExtensionPermission permission;
 
-  const _PermissionRow({required this.permission});
+  const PermissionRow({super.key, required this.permission});
 
   static IconData _icon(ExtensionPermission p) => switch (p) {
     ExtensionPermission.typeText => Icons.text_fields,
@@ -594,7 +761,7 @@ class ExtensionDetail extends ConsumerWidget {
         if (perms.isEmpty)
           Text('Nothing on your computer.', style: CbType.mono(12, scheme.onSurfaceVariant))
         else
-          for (final p in perms) _PermissionRow(permission: p),
+          for (final p in perms) PermissionRow(permission: p),
         if (m.commands.isNotEmpty) CommandList(commands: m.commands),
         if (m.widgets.isNotEmpty) ...[
           const SizedBox(height: 16),
