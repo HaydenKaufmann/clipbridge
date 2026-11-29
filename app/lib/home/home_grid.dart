@@ -76,7 +76,8 @@ class TileGrid extends StatelessWidget {
   final void Function(HomeTile, LongPressStartDetails, BuildContext) onPressStart;
   final void Function(HomeTile, LongPressMoveUpdateDetails, BuildContext) onPressMove;
   final void Function(HomeTile) onPressEnd;
-  final void Function(HomeTile) onMenu;
+  /// Opens [HomeTile]'s menu beside it, at its place on screen.
+  final void Function(HomeTile, Rect?) onMenu;
   final void Function(HomeTile) onRemove;
 
   const TileGrid({
@@ -124,7 +125,7 @@ class TileGrid extends StatelessWidget {
           geo: geo,
           editing: editing,
           onOpen: app == null ? null : () => onOpen(app, globalRectOf(tileContext)),
-          onMenu: () => onMenu(tile),
+          onMenu: () => onMenu(tile, globalRectOf(tileContext)),
         ),
       ),
     );

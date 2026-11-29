@@ -260,13 +260,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   // Menus -----------------------------------------------------------------
 
-  Future<void> _tileMenu(HomeTile tile, StoredLayout stored) async {
+  Future<void> _tileMenu(HomeTile tile, StoredLayout stored, {Rect? rect}) async {
     final app = ref.read(appCatalogProvider)[tile.app];
     if (app == null) {
       await _save(stored.id, (h) => h.removeTile(tile.id));
       return;
     }
-    final rect = _pressedRect?.$1 == tile.id ? _pressedRect?.$2 : null;
+    rect ??= _pressedRect?.$1 == tile.id ? _pressedRect?.$2 : null;
     await showTileMenu(
       context,
       tile: rect,
@@ -544,7 +544,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                                   onPressStart: _pressStart,
                                                   onPressMove: _pressMove,
                                                   onPressEnd: (t) => _pressEnd(t, stored),
-                                                  onMenu: (t) => _tileMenu(t, stored),
+                                                  onMenu: (t, rect) => _tileMenu(t, stored, rect: rect),
                                                   onRemove: (t) => _remove(t, stored),
                                                 ),
                                         ),

@@ -10,6 +10,7 @@ import 'package:clipbridge/ble/known_dongle.dart';
 import 'package:clipbridge/home/apps.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/home_screen.dart';
+import 'package:clipbridge/home/tile_menu.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/store/extension_manifest.dart';
@@ -410,6 +411,24 @@ void main() {
       await tester.tap(find.text('DONE'));
       await tester.pumpAndSettle();
       expect(c.read(homeEditingProvider), isFalse);
+    });
+
+    testWidgets('in wiggle mode a tap opens the menu beside the tile', (tester) async {
+      await pump(tester);
+      final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+      c.read(homeEditingProvider.notifier).set(true);
+      await tester.pump(const Duration(milliseconds: 300));
+      final label = find.text('Clipboard').last;
+      final tile = tester.getRect(label);
+      await tester.tap(label);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final menu = tester.getRect(find.byType(TileMenu));
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      // Just below or just above the tile, not in the middle of the screen.
+      final beside = (menu.top - tile.bottom).abs() < 40 || (tile.top - menu.bottom).abs() < 80;
+      expect(beside, isTrue, reason: 'tile $tile, menu $menu, screen $screen');
     });
   });
 }
