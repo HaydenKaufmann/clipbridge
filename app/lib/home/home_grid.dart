@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/dongle_controller.dart';
 import '../store/store_screen.dart';
 import '../theme/cb_theme.dart';
+import '../widgets/fit_text.dart';
 import '../workspace/model.dart';
 import '../workspace/role_colors.dart';
 import 'app_screen.dart';
@@ -278,17 +282,11 @@ class TileView extends StatelessWidget {
       );
       if (editing || lifted) {
         content = IgnorePointer(child: content);
+        if (widgetSpec.needsDongle) content = _NeedsDongle(dimOnly: true, child: content);
+      } else if (widgetSpec.needsDongle) {
+        content = _NeedsDongle(child: widgetSpec.capturesTouch ? _eager(content) : content);
       } else if (widgetSpec.capturesTouch) {
-        // Keep swipes on it from turning the page.
-        content = RawGestureDetector(
-          gestures: {
-            EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-              EagerGestureRecognizer.new,
-              (_) {},
-            ),
-          },
-          child: content,
-        );
+        content = _eager(content);
       }
       box = GestureDetector(
         behavior: HitTestBehavior.translucent,
@@ -297,25 +295,124 @@ class TileView extends StatelessWidget {
       );
     }
 
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: box),
         const SizedBox(height: TileGeometry.labelGap),
         SizedBox(
           height: TileGeometry.labelHeight,
+          // The same plain name under every tile. Under a widget it's also
+          // the way into the app (the widget's own taps belong to it), so
+          // the whole row takes the tap.
           child: GestureDetector(
-            // The icon above is the button for screen readers.
+            behavior: HitTestBehavior.opaque,
+            // The icon above, or "Open" on the widget, is the button for
+            // screen readers.
             excludeFromSemantics: true,
             onTap: editing ? onMenu : onOpen,
             child: ExcludeSemantics(
-              excluding: widgetSpec == null,
-              child: Text(
-                name,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: CbType.mono(10, scheme.onSurface, weight: FontWeight.w500),
+              child: // As on iOS, a name may use the whole cell, gaps included,
+                  // and shrinks a little before it's cut off.
+                  OverflowBox(
+                    minWidth: 0,
+                    maxWidth: geo.cellW * tile.size.w - 4,
+                    child: FitText(
+                      name,
+                      textAlign: TextAlign.center,
+                      minSize: 9,
+                      style: CbType.mono(10, scheme.onSurface, weight: FontWeight.w500),
+                    ),
+                  ),
+            ),
+          ),
+        ),
+      ],
+    );
+    final open = editing ? onMenu : onOpen;
+    if (widgetSpec == null || open == null) return column;
+    return Semantics(
+      container: true,
+      label: name,
+      customSemanticsActions: {CustomSemanticsAction(label: 'Open $name'): open},
+      child: column,
+    );
+  }
+}
+
+/// Keeps swipes on a widget that takes every touch (a trackpad) from
+/// turning the page.
+Widget _eager(Widget child) => RawGestureDetector(
+  gestures: {
+    EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+      EagerGestureRecognizer.new,
+      (_) {},
+    ),
+  },
+  child: child,
+);
+
+/// A widget that needs a dongle, as it is: live with one connected; without,
+/// dimmed and untouchable under a small "Pair a dongle" (or "Connect your
+/// dongle") button that opens Dongles. [dimOnly] dims it without the button,
+/// for wiggle mode, where taps open the tile's menu.
+class _NeedsDongle extends ConsumerWidget {
+  final Widget child;
+  final bool dimOnly;
+
+  const _NeedsDongle({required this.child, this.dimOnly = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (canSend, paired) = ref.watch(
+      dongleProvider.select((s) => (s.canSend, s.known.isNotEmpty)),
+    );
+    if (canSend) return child;
+    final scheme = Theme.of(context).colorScheme;
+    final dimmed = Opacity(
+      opacity: 0.3,
+      child: ExcludeSemantics(child: IgnorePointer(child: child)),
+    );
+    if (dimOnly) return dimmed;
+    final label = paired ? 'Connect your dongle' : 'Pair a dongle';
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        dimmed,
+        Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Semantics(
+              button: true,
+              label: '$label to use this',
+              excludeSemantics: true,
+              child: Material(
+                color: CbColors.card(scheme),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(color: scheme.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => unawaited(openApp(context, AppIds.dongles)),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.link, size: 16, color: scheme.primary),
+                          const SizedBox(width: 8),
+                          Text(
+                            label,
+                            style: CbType.mono(12, scheme.onSurface, weight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -332,6 +429,8 @@ class TileFrame extends StatelessWidget {
 
   const TileFrame({super.key, required this.child, this.lifted = false});
 
+  static const radius = 14.0;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -339,7 +438,7 @@ class TileFrame extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: CbColors.card(scheme),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: scheme.outlineVariant),
         boxShadow: lifted ? CbColors.glow(scheme, blur: 20) : null,
       ),

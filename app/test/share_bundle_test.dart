@@ -82,7 +82,7 @@ void main() {
     expect(item.item.name, 'Wi-Fi');
     expect(item.item.text, 'hunter2');
     expect(item.item.notes, 'guest network');
-    expect(back.summary, '1 layout, 2 apps, 1 Store app, 1 library item');
+    expect(back.summary, '1 home screen, 2 apps, 1 Store app, 1 library item');
     expect(back.backup, isFalse);
   });
 

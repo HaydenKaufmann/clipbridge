@@ -14,6 +14,7 @@ import '../widgets/cb_widgets.dart';
 import '../workspace/layout_io.dart';
 import '../workspace/model.dart';
 import '../workspace/module_registry.dart';
+import '../workspace/modules/block_feedback.dart';
 import 'bundle.dart';
 import 'share_files.dart';
 import 'share_io.dart';
@@ -85,18 +86,11 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     final unset = outcome.unsetButtons;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            unset == 0
-                ? outcome.summary
-                : '${outcome.summary}. $unset button${unset == 1 ? '' : 's'} need a library '
-                      'item picked.',
-          ),
-        ),
-      );
+    messenger.notice(
+      unset == 0
+          ? outcome.summary
+          : '${outcome.summary}. $unset button${unset == 1 ? '' : 's'} need a library item picked.',
+    );
   }
 
   @override
@@ -148,7 +142,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                             const SizedBox(height: 8),
                             const TipRow(
                               Icons.settings_backup_restore,
-                              'A backup. Its layouts and items are added beside yours; nothing '
+                              'A backup. Its home screens and items are added beside yours; nothing '
                               'here is deleted.',
                             ),
                           ],
@@ -194,7 +188,7 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                       ),
                     if (b.layouts.isNotEmpty)
                       LabelledSection(
-                        label: 'Layouts',
+                        label: 'Home screens',
                         child: BlockGroup(
                           children: [
                             for (final l in b.layouts)
@@ -203,8 +197,8 @@ class _ImportReviewState extends ConsumerState<ImportReview> {
                                 leading: const Icon(Icons.layers_outlined),
                                 title: Text(l.name),
                                 subtitle: Text(
-                                  '${l.pages.length} page${l.pages.length == 1 ? '' : 's'} · '
-                                  'added as a new layout',
+                                  '${l.pages.length} app${l.pages.length == 1 ? '' : 's'} · '
+                                  'added as a new home screen',
                                 ),
                               ),
                           ],

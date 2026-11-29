@@ -19,7 +19,15 @@
             "id": "t-clipboard",
             "app": "clipboard",
             "widget": "actions",
-            "size": "4x2"
+            "size": "4x1"
+          },
+          {
+            "id": "t-library-icon",
+            "app": "library"
+          },
+          {
+            "id": "t-chat-icon",
+            "app": "chat"
           }
         ]
       },
@@ -50,5 +58,6 @@
     "chat",
     "store",
     "settings"
-  ]
+  ],
+  "homeVersion": 2
 }

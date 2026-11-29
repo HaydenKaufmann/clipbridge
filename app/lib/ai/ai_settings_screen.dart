@@ -47,8 +47,8 @@ class AiSettingsScreen extends ConsumerWidget {
                     BlockCard(
                       child: TipRow(
                         Icons.payments_outlined,
-                        'Chat uses your own API key. You pay ${service.company} for what you use; '
-                        'a long chat can cost dollars. Every chat shows what it has cost.',
+                        'Chat uses your own key. You pay ${service.company} for what you use: short '
+                        'chats cost cents, long ones can reach dollars. Every chat shows its cost.',
                       ),
                     ),
                     label('Service'),
@@ -65,41 +65,16 @@ class AiSettingsScreen extends ConsumerWidget {
                       showSelectedIcon: false,
                       onSelectionChanged: (s) => controller.setService(s.first),
                     ),
-                    label('${service.label} key'),
-                    BlockCard(
-                      child: _KeyEditor(service: service, saved: saved.contains(service)),
-                    ),
-                    label('Model'),
-                    BlockGroup(
-                      children: [
-                        ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                          title: Text(settings.model),
-                          subtitle: const Text('used for new chats'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () async {
-                            final m = await pickModel(context, service, current: settings.model);
-                            if (m != null) await controller.setModel(service, m);
-                          },
-                        ),
-                      ],
-                    ),
-                    label('Thinking'),
-                    SegmentedButton<Effort>(
-                      segments: [
-                        for (final e in Effort.values)
-                          ButtonSegment(value: e, label: Text(e.label)),
-                      ],
-                      selected: {settings.effort},
-                      showSelectedIcon: false,
-                      onSelectionChanged: (e) => controller.setEffort(e.first),
-                    ),
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        'Deeper thinking gives better answers to hard requests, and costs more.',
+                        'Claude is made by Anthropic. OpenRouter lets you pick from many AIs.',
                         style: CbType.mono(11, scheme.onSurfaceVariant),
                       ),
+                    ),
+                    label('${service.label} key'),
+                    BlockCard(
+                      child: _KeyEditor(service: service, saved: saved.contains(service)),
                     ),
                     label('Ask before a chat costs more than'),
                     Wrap(
@@ -113,6 +88,41 @@ class AiSettingsScreen extends ConsumerWidget {
                           ),
                       ],
                     ),
+                    // The finer choices wait until there's a key to use them with.
+                    if (saved.contains(service)) ...[
+                      label('Model'),
+                      BlockGroup(
+                        children: [
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                            title: Text(settings.model),
+                            subtitle: const Text('used for new chats'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () async {
+                              final m = await pickModel(context, service, current: settings.model);
+                              if (m != null) await controller.setModel(service, m);
+                            },
+                          ),
+                        ],
+                      ),
+                      label('Thinking'),
+                      SegmentedButton<Effort>(
+                        segments: [
+                          for (final e in Effort.values)
+                            ButtonSegment(value: e, label: Text(e.label)),
+                        ],
+                        selected: {settings.effort},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (e) => controller.setEffort(e.first),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Deeper thinking gives better answers to hard requests, and costs more.',
+                          style: CbType.mono(11, scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -220,9 +230,9 @@ class _KeyEditorState extends ConsumerState<_KeyEditor> {
             ],
           )
         else ...[
-          Text(
-            'Make a key at ${s.keyPage}, then paste it here.',
-            style: CbType.mono(12, scheme.onSurfaceVariant),
+          TipRow(
+            Icons.looks_one_outlined,
+            'Copy this link and open it in your browser: ${s.keyPage}',
           ),
           Align(
             alignment: Alignment.centerLeft,
@@ -235,6 +245,13 @@ class _KeyEditorState extends ConsumerState<_KeyEditor> {
               },
             ),
           ),
+          TipRow(
+            Icons.looks_two_outlined,
+            'Sign in or make an account, and add some credit: ${s.company} charges as you go.',
+          ),
+          const TipRow(Icons.looks_3_outlined, 'Make a new key and copy it.'),
+          const TipRow(Icons.looks_4_outlined, 'Paste it below and tap SAVE AND TEST.'),
+          const SizedBox(height: 6),
         ],
         const SizedBox(height: 4),
         TextField(

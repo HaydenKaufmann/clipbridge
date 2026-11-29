@@ -51,18 +51,17 @@ class DongleHeader extends ConsumerWidget {
                   button: true,
                   label: '$name, $state. ${several ? 'Switch dongle' : 'Open dongles'}.',
                   excludeSemantics: true,
+                  // No card around it: a status line, not another tile
+                  // competing with the grid. The tap target stays full size.
                   child: Material(
-                    color: CbColors.card(scheme),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      side: BorderSide(color: scheme.outlineVariant),
-                    ),
+                    type: MaterialType.transparency,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: open,
                       onLongPress: manage,
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                         child: Row(
                           children: [
                             StatusDot(color: tone, glow: summary.tone == StatusTone.ready, size: 8),

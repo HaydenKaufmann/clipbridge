@@ -100,6 +100,7 @@ Future<ProviderContainer> pump(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final repo = MemoryLayoutRepository();
   await repo.insert(theme == null ? layout : layout.copyWith(theme: theme));
+  final store = (await tester.runAsync(sampleStore))!;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -108,7 +109,7 @@ Future<ProviderContainer> pump(
         libraryProvider.overrideWith(_Library.new),
         layoutRepositoryProvider.overrideWith((_) async => repo),
         templatesFromDisk(),
-        ...offlineStore(),
+        ...store,
         ...offlineChat(),
       ],
       child: Consumer(
@@ -238,11 +239,11 @@ void main() {
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'store');
     await tester.scrollUntilVisible(
-      find.text('DuckyScript Runner'),
+      find.text(sampleName),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('DuckyScript Runner'));
+    await tester.tap(find.text(sampleName));
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'extension page');
     await tester.tap(find.byType(InstallButton).first);
@@ -272,13 +273,13 @@ void main() {
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'block picker');
     await tester.scrollUntilVisible(
-      find.text('Tool button'),
+      find.text('Button'),
       200,
       scrollable: find
           .descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable))
           .first,
     );
-    await tester.tap(find.text('Tool button'));
+    await tester.tap(find.text('Button'));
     await tester.pumpAndSettle();
     await checkGuidelines(tester, 'tool button settings');
     await close();
@@ -296,7 +297,7 @@ void main() {
     await tester.tap(find.text('DONE'));
     await tester.pumpAndSettle();
     await withApp(tester, AppIds.dongles, () async {
-      await tester.tap(find.byTooltip('Layouts and themes'));
+      await tester.tap(find.byTooltip('Home screens'));
       await tester.pumpAndSettle();
       await checkGuidelines(tester, 'layouts screen');
     });

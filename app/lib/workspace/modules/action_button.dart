@@ -213,7 +213,7 @@ class ActionButtonBlock extends ConsumerWidget {
           return _Resolved(
             label: label('Script'),
             icon: icon('code'),
-            problem: 'This button runs an extension\'s script, so it only works on that extension\'s page.',
+            problem: 'This button runs an app\'s script, so it only works inside that app.',
           );
         }
         return _Resolved(

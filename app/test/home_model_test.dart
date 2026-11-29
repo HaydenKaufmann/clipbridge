@@ -248,6 +248,32 @@ void main() {
     expect(done.retireSystemApps(const ['store', 'dongles']), same(done));
   });
 
+  test('retired Store apps go: their tiles and saved page, nothing else', () {
+    final l = Layout(
+      name: 'r',
+      pages: [
+        PageSpec(id: 'ducky', title: 'DUCKY', sections: const []),
+        PageSpec(id: 'mine', title: 'MINE', sections: const []),
+      ],
+      home: HomeSpec(
+        pages: [
+          HomePage(
+            id: 'p',
+            tiles: [
+              icon('a'),
+              const HomeTile(id: 'd', app: 'ducky'),
+              const HomeTile(id: 'w', app: 'ducky', widget: 'payloads', size: TileSize.medium),
+            ],
+          ),
+        ],
+      ),
+    );
+    final done = l.retireApps(const {'ducky'});
+    expect(done.home.tiles.map((t) => t.id), ['a']);
+    expect(done.pages.map((p) => p.id), ['mine']);
+    expect(done.retireApps(const {'ducky'}), same(done));
+  });
+
   test('tiles round-trip, and bad sizes become icons', () {
     final h = HomeSpec(
       pages: [

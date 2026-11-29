@@ -99,12 +99,12 @@ class Bundle {
       storeApps.isEmpty &&
       library.isEmpty;
 
-  /// "2 apps, 1 layout, 3 library items".
+  /// "1 home screen, 2 apps, 3 library items".
   String get summary {
     String n(int count, String what) => '$count $what${count == 1 ? '' : 's'}';
     final apps = pages.length + extensions.length;
     return [
-      if (layouts.isNotEmpty) n(layouts.length, 'layout'),
+      if (layouts.isNotEmpty) n(layouts.length, 'home screen'),
       if (apps > 0) n(apps, 'app'),
       if (storeApps.isNotEmpty) n(storeApps.length, 'Store app'),
       if (library.isNotEmpty) n(library.length, 'library item'),

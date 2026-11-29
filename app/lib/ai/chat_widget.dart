@@ -109,7 +109,7 @@ class _Recent extends ConsumerWidget {
         alignment: Alignment.centerLeft,
         child: Text(
           'Describe a tool, like "buttons for Zoom", and the AI builds it as an app '
-          'you can install.',
+          'for your home screen.',
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
           style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),

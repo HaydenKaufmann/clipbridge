@@ -254,7 +254,7 @@ The tabs are pages you can change, and the set of them is a **layout**.
   an outline; tap one for its menu: settings, width and height, move earlier or later,
   remove. Each section has a bar with its own menu (move, dock to the bottom, remove), and
   **+** buttons add header buttons, blocks or whole sections. **DONE** when you're finished.
-- **Tool buttons** do one thing when tapped: run a library item, press keys and type text
+- **Buttons** do one thing when tapped: run a library item, press keys and type text
   (their own steps), send or get the clipboard, open the compose box, or switch page. A
   button for a Face ID-locked library item asks for Face ID and doesn't show the item's
   name unless you label it yourself.

@@ -18,6 +18,12 @@ import 'extension_manifest.dart';
 /// app takes over its icon, widget and saved page.
 const builtInExtensionIds = {'library'};
 
+/// Extensions taken out of the store whose job the app now does itself
+/// (DuckyScript Runner: import is in the Library). The store doesn't offer
+/// them, and an old install of one goes quietly, tiles and saved page too;
+/// what it saved in the Library stays.
+const retiredExtensionIds = {'ducky'};
+
 /// The store's list of extensions.
 class Catalogue {
   final List<ExtensionManifest> extensions;
@@ -243,7 +249,9 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
     for (final e in jsonDecode(raw) as List) {
       try {
         final m = ExtensionManifest.fromJson((e as Map).cast());
-        if (!builtInExtensionIds.contains(m.id)) out.add(m);
+        if (!builtInExtensionIds.contains(m.id) && !retiredExtensionIds.contains(m.id)) {
+          out.add(m);
+        }
       } on Object catch (err) {
         debugPrint('Dropped an unreadable installed extension: $err');
       }

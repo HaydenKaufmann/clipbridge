@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../home/app_screen.dart';
 import '../home/app_widgets.dart';
+import '../home/apps.dart' show AppIds;
 import '../home/home_model.dart';
 import '../home/pixel_icons.dart';
 import '../theme/cb_theme.dart';
@@ -15,8 +16,6 @@ import '../workspace/role_colors.dart';
 import '../ai/artifacts.dart' show madeInChat;
 import '../ai/chat_screen.dart' show openSourceChat;
 import '../home/home_edits.dart';
-import '../share/bundle.dart';
-import '../share/share_files.dart';
 import '../share/share_io.dart';
 import '../state/layout_controller.dart';
 import 'extension_manifest.dart';
@@ -85,7 +84,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                 child: SearchField(
-                  hint: 'search extensions',
+                  hint: 'search apps',
                   controller: _search,
                   searching: _query.isNotEmpty,
                   onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
@@ -155,14 +154,14 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
       context,
       title: 'STORE',
       tips: const [
-        (Icons.extension_outlined, 'Extensions add apps and widgets to your home screen.'),
+        (Icons.extension_outlined, 'Add apps and widgets to your home screen.'),
         (
           Icons.verified_outlined,
           'The list is signed, so the app knows it\'s genuine. Pull down to look for a newer one.',
         ),
         (
           Icons.shield_outlined,
-          'Before installing, open an extension to see what it can do on your computer.',
+          'Before installing, open an app to see what it can do on your computer.',
         ),
       ],
     ),
@@ -189,6 +188,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
       for (final e in cat.extensions)
         // Built-in, or installed with the app: not offered (updates still show).
         if (!builtInExtensionIds.contains(e.id) &&
+            !retiredExtensionIds.contains(e.id) &&
             !defaultExtensionIds.contains(e.id) &&
             (_category == null || e.category == _category) &&
             (_query.isEmpty ||
@@ -206,7 +206,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
         const SizedBox(height: 8),
         if (mine.isNotEmpty) ...[
           LabelledSection(
-            label: 'Mine · ${mine.length}',
+            label: 'Your apps · ${mine.length}',
             child: BlockGroup(children: [for (final m in mine) _MineRow(manifest: m)]),
           ),
           const SizedBox(height: 18),
@@ -232,7 +232,25 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
           const SectionLabel('Everything'),
           const SizedBox(height: 8),
         ],
-        if (shown.isEmpty)
+        if (shown.isEmpty && _query.isEmpty && _category == null)
+          BlockCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const TipRow(Icons.hourglass_empty, 'More apps are on the way.'),
+                const TipRow(
+                  Icons.auto_awesome_outlined,
+                  'Meanwhile, describe one in Chat, like "buttons for Zoom", and the AI makes it.',
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () => openApp(context, AppIds.chat),
+                  child: const Text('open chat'),
+                ),
+              ],
+            ),
+          )
+        else if (shown.isEmpty)
           const BlockCard(
             child: TipRow(Icons.search_off, 'Nothing matches. Try another word or category.'),
           )
@@ -240,8 +258,7 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
           BlockGroup(children: [for (final e in shown) _ExtensionRow(manifest: e)]),
         const SizedBox(height: 16),
         Text(
-          'Extensions are made of the same blocks as your apps. Before installing, '
-          'check what each can do on your computer.',
+          'Before installing, check what each app can do on your computer.',
           textAlign: TextAlign.center,
           style: CbType.mono(11, scheme.onSurfaceVariant),
         ),
@@ -417,7 +434,7 @@ class _MineRow extends ConsumerWidget {
                     [
                       madeInChat(m) ? 'made in Chat' : 'imported',
                       'v${m.version}',
-                      if (!onLayout) 'not on this layout',
+                      if (!onLayout) 'not on this home screen',
                     ].join(' · '),
                     style: CbType.mono(10, scheme.onSurfaceVariant),
                   ),
@@ -453,16 +470,9 @@ class _MineRow extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 enabled: !onLayout && layoutId != null,
                 leading: const Icon(Icons.add_to_home_screen),
-                title: const Text('Add to this layout'),
+                title: const Text('Add to this home screen'),
                 subtitle: Text(onLayout ? 'it\'s on this home screen' : 'puts its icon back'),
                 onTap: () => Navigator.pop(ctx, 'add'),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.ios_share),
-                title: const Text('Share'),
-                subtitle: const Text('as a .clipbridge file'),
-                onTap: () => Navigator.pop(ctx, 'share'),
               ),
               if (madeInChat(m))
                 ListTile(
@@ -476,7 +486,7 @@ class _MineRow extends ConsumerWidget {
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.delete_outline, color: scheme.error),
                 title: Text('Delete', style: TextStyle(color: scheme.error)),
-                subtitle: const Text('from every layout'),
+                subtitle: const Text('from every home screen'),
                 onTap: () => Navigator.pop(ctx, 'delete'),
               ),
             ],
@@ -491,8 +501,6 @@ class _MineRow extends ConsumerWidget {
             .read(layoutsProvider.notifier)
             .edit(layoutId, (l) => l.copyWith(home: l.home.addIcon(m.id)));
         if (context.mounted) showBlockNotice(context, '${m.name} is on your home screen');
-      case 'share':
-        await shareBundle(context, ref, Bundle(title: m.name, extensions: [m]));
       case 'chat':
         await openSourceChat(context, ref, m.id, m.name);
       case 'delete':
@@ -501,11 +509,11 @@ class _MineRow extends ConsumerWidget {
           builder: (ctx) => AlertDialog(
             title: Text('DELETE ${m.name.toUpperCase()}?'),
             content: const Text(
-              'It goes from every layout, with anything it saved. Share it first to keep a copy.',
+              'It goes from every home screen, with anything it saved. To keep a copy, share it from the Share app first.',
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('DELETE')),
+              DangerButton(label: 'DELETE', onPressed: () => Navigator.pop(ctx, true)),
             ],
           ),
         );
@@ -703,7 +711,7 @@ class ExtensionDetail extends ConsumerWidget {
           BlockCard(
             child: TipRow(
               Icons.search_off,
-              'This extension isn\'t in the store any more, and it isn\'t installed.',
+              'This app isn\'t in the store any more, and it isn\'t installed.',
             ),
           ),
         ],

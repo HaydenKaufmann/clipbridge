@@ -27,6 +27,7 @@ import 'home_header.dart';
 import 'home_grid.dart';
 import 'home_model.dart';
 import 'system_page.dart';
+import 'quick_actions.dart';
 import 'tile_menu.dart';
 import '../share/share_files.dart';
 import '../share/share_io.dart';
@@ -112,6 +113,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   String? _pressed;
   Offset _pressAt = Offset.zero;
 
+  /// Where the last-pressed tile is on screen, for its menu to sit beside.
+  (String, Rect)? _pressedRect;
+
   @override
   void initState() {
     super.initState();
@@ -143,6 +147,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     unawaited(HapticFeedback.mediumImpact());
     _pressed = tile.id;
     _pressAt = d.globalPosition;
+    if (globalRectOf(tileContext) case final r?) _pressedRect = (tile.id, r);
     if (_editing) _startDrag(tile, d.globalPosition, tileContext);
   }
 
@@ -261,19 +266,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       await _save(stored.id, (h) => h.removeTile(tile.id));
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => TileMenu(
+    final rect = _pressedRect?.$1 == tile.id ? _pressedRect?.$2 : null;
+    await showTileMenu(
+      context,
+      tile: rect,
+      menu: TileMenu(
         app: app,
-        tile: tile,
-        editingHome: _editing,
+        quickActions: _editing ? const [] : quickActionsFor(app.id),
+        onQuick: (a) => a.run(context, ref),
         onOpen: () => _open(app, null),
         onEditPage: app.page == null ? null : () => unawaited(openApp(context, app.id, edit: true)),
-        onEditHome: () => _setEditing(true),
-        onResize: (size, widget) =>
-            _save(stored.id, (h) => h.resizeTile(tile.id, size, widget: widget)),
+        onChangeSize: app.widgets.isEmpty
+            ? null
+            : () => unawaited(
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  builder: (_) => TileSizeSheet(
+                    app: app,
+                    tile: tile,
+                    onResize: (size, widget) =>
+                        _save(stored.id, (h) => h.resizeTile(tile.id, size, widget: widget)),
+                  ),
+                ),
+              ),
         onRemove: app.removable ? () => _remove(tile, stored) : null,
         onShare: ref.read(shareableAppsProvider).any((a) => a.id == app.id)
             ? () => unawaited(_share(app))
@@ -310,14 +327,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
           content: Text(body),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(ctx).colorScheme.error,
-                foregroundColor: Theme.of(ctx).colorScheme.onError,
-              ),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(action),
-            ),
+            DangerButton(label: action, onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
       ) ??
@@ -330,9 +340,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   Future<void> _uninstall(AppSpec app) async {
     if (!await _confirm(
-      'UNINSTALL ${app.name.toUpperCase()}?',
-      'Its icon and widgets leave every home screen, and changes you made to its page are lost. You can install it again from the Store.',
-      'UNINSTALL',
+      'DELETE ${app.name.toUpperCase()}?',
+      'It leaves every home screen, with any changes you made to it. You can get it again from the Store.',
+      'DELETE',
     )) {
       return;
     }
@@ -342,7 +352,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Future<void> _deleteCustom(AppSpec app, StoredLayout stored) async {
     if (!await _confirm(
       'DELETE ${app.name.toUpperCase()}?',
-      'Its page and its icon are deleted from this layout.',
+      'You made this app, so it\'s gone for good. Share it first if you want to keep a copy.',
       'DELETE',
     )) {
       return;

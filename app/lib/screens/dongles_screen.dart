@@ -30,14 +30,7 @@ class DonglesScreen extends ConsumerWidget {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-              foregroundColor: Theme.of(ctx).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('FORGET'),
-          ),
+          DangerButton(label: 'FORGET', onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -70,7 +63,7 @@ class DonglesScreen extends ConsumerWidget {
       ),
       (
         Icons.dashboard_customize_outlined,
-        'The layouts button (top right) holds your home screens and their themes. Each dongle can use its own: ⋯ beside it, then Layout.',
+        'Each dongle can use its own home screen: ⋯ beside it, then Home screen.',
       ),
       (
         Icons.refresh,
@@ -101,7 +94,7 @@ class DonglesScreen extends ConsumerWidget {
                 title: 'DONGLES',
                 actions: [
                   SquareIconButton(
-                    tooltip: 'Layouts and themes',
+                    tooltip: 'Home screens',
                     onPressed: () => openLayouts(context),
                     child: const Icon(Icons.dashboard_customize_outlined),
                   ),
@@ -362,13 +355,7 @@ class _LogBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CbColors.inset(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
+    return InsetBox(
       child: lines.isEmpty
           ? Text(empty, style: CbType.mono(12, scheme.onSurfaceVariant))
           : Column(

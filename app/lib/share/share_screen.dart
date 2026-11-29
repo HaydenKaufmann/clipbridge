@@ -68,8 +68,8 @@ class ShareScreen extends ConsumerWidget {
                           ),
                           row(
                             Icons.layers_outlined,
-                            'A layout',
-                            'a home screen, with its apps and library items',
+                            'A home screen',
+                            'with its apps and the library items they use',
                             () => _pickLayout(context, ref),
                           ),
                           row(
@@ -145,7 +145,7 @@ class ShareScreen extends ConsumerWidget {
         ),
         (
           Icons.layers_outlined,
-          'A layout brings the apps on its home screen and the library items its buttons run.',
+          'A home screen brings its apps and the library items its buttons run.',
         ),
         (
           Icons.shield_outlined,
@@ -153,7 +153,7 @@ class ShareScreen extends ConsumerWidget {
         ),
         (
           Icons.storefront_outlined,
-          'Your Chat-made and imported apps are under Mine in the Store.',
+          'Apps you made in Chat or imported are under Your apps in the Store.',
         ),
       ],
     ),
@@ -212,7 +212,7 @@ Future<Bundle?> _pickApp(BuildContext context, WidgetRef ref) async {
                   ),
                   title: Text(a.name),
                   subtitle: Text(switch (a.manifest) {
-                    null => 'built in this layout',
+                    null => 'made on this home screen',
                     final m when madeInChat(m) => 'made in Chat',
                     _ => 'imported',
                   }),
@@ -234,7 +234,7 @@ Future<Bundle?> _pickLayout(BuildContext context, WidgetRef ref) async {
   ];
   if (!context.mounted) return null;
   final active = ref.read(activeLayoutProvider).value?.id;
-  final picked = await _sheet<int>(context, 'SHARE A LAYOUT', [
+  final picked = await _sheet<int>(context, 'SHARE A HOME SCREEN', [
     BlockGroup(
       children: [
         for (final l in layouts)
@@ -245,7 +245,7 @@ Future<Bundle?> _pickLayout(BuildContext context, WidgetRef ref) async {
               title: Text(l.layout.name),
               subtitle: Text(
                 [
-                  '${l.layout.pages.length} page${l.layout.pages.length == 1 ? '' : 's'}',
+                  '${l.layout.pages.length} app${l.layout.pages.length == 1 ? '' : 's'}',
                   if (l.id == active) 'on screen',
                   if (l.isDefault) 'default',
                 ].join(' · '),

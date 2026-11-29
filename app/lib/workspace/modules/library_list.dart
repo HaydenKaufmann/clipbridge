@@ -74,6 +74,34 @@ Future<void> newLibraryItem(BuildContext context, WidgetRef ref) => openLibraryE
   ),
 );
 
+/// The Library's + button: a new item, or a DuckyScript imported as a macro.
+Future<void> addToLibrary(BuildContext context, WidgetRef ref) async {
+  final pick = await showModalBottomSheet<bool>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('New item'),
+            subtitle: const Text('text to send, or a shortcut to press'),
+            onTap: () => Navigator.pop(ctx, false),
+          ),
+          ListTile(
+            leading: const Icon(Icons.file_open_outlined),
+            title: const Text('Import a DuckyScript'),
+            subtitle: const Text('a payload file or pasted script, saved as a macro'),
+            onTap: () => Navigator.pop(ctx, true),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (pick == null || !context.mounted) return;
+  await (pick ? importDuckyScript(context, ref) : newLibraryItem(context, ref));
+}
+
 /// Imports a DuckyScript as a macro into the selected category.
 Future<void> importDuckyScript(BuildContext context, WidgetRef ref) async {
   final saved = await openDuckyImport(

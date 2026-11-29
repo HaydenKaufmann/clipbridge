@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:clipbridge/ble/known_dongle.dart';
 import 'package:clipbridge/history/clip_entry.dart';
+import 'package:clipbridge/home/app_screen.dart';
+import 'package:clipbridge/home/apps.dart';
 import 'package:clipbridge/library/library_item.dart';
 import 'package:clipbridge/screens/app_root.dart';
 import 'package:clipbridge/share/bundle.dart';
@@ -105,9 +108,14 @@ Future<void> openDongles(WidgetTester tester) async {
   }
 }
 
+Future<void> openShare(WidgetTester tester) async {
+  unawaited(openApp(tester.element(find.byType(Scaffold).first), AppIds.share));
+  await tester.pumpAndSettle();
+}
+
 Future<void> openLayoutsScreen(WidgetTester tester) async {
   await openDongles(tester);
-  await tester.tap(find.byTooltip('Layouts and themes'));
+  await tester.tap(find.byTooltip('Home screens'));
   await tester.pumpAndSettle();
 }
 
@@ -182,12 +190,12 @@ void main() {
   ) async {
     await pump(tester);
     await openDongles(tester);
-    await tester.tap(find.byTooltip('Rename, layout or forget Work Mac'));
+    await tester.tap(find.byTooltip('Rename, home screen or forget Work Mac'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Layout'));
+    await tester.tap(find.text('Home screen'));
     await tester.pumpAndSettle();
     expect(find.text('The default (Classic)'), findsOneWidget);
-    await tester.tap(find.text('New layout for this dongle'));
+    await tester.tap(find.text('A new one for this dongle'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Blank'));
     await tester.pumpAndSettle();
@@ -195,7 +203,7 @@ void main() {
 
     expect(saved.values.map((l) => l.$1.name), ['Classic', 'Work']);
     expect(repo.dongles, {'AA:01': saved.keys.last});
-    expect(find.text('layout: Work'), findsOneWidget);
+    expect(find.text('home screen: Work'), findsOneWidget);
 
     _dongle.target('AA:01');
     await tester.pumpAndSettle();
@@ -208,10 +216,15 @@ void main() {
   testWidgets('the layouts screen makes, renames, defaults and deletes layouts', (tester) async {
     final c = await pump(tester);
     await openLayoutsScreen(tester);
-    expect(find.text('LAYOUTS'), findsOneWidget);
-    expect(find.textContaining('default'), findsWidgets);
+    expect(find.text('HOME SCREENS'), findsOneWidget);
+    expect(find.text('IN USE'), findsOneWidget);
+    expect(
+      find.textContaining('default'),
+      findsNothing,
+      reason: 'one dongle: no defaults to explain',
+    );
 
-    await tester.tap(find.byTooltip('New layout'));
+    await tester.tap(find.byTooltip('New home screen'));
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(of: find.byType(BottomSheet), matching: find.text('Standard')),
@@ -230,7 +243,7 @@ void main() {
 
     await tester.tap(find.text('Home office'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Make default'));
+    await tester.tap(find.text('Use this one'));
     await tester.pumpAndSettle();
     expect(saved[home]!.$2, isTrue);
     expect(c.read(activeLayoutProvider).value!.layout.name, 'Home office');
@@ -261,7 +274,9 @@ void main() {
           return null;
         });
 
-    testWidgets('a layout shares out as a file, and text imports after a review', (tester) async {
+    testWidgets('a home screen shares out as a file, and text imports after a review', (
+      tester,
+    ) async {
       await pump(tester);
       fakeClipboard(tester);
       final shared = <Map<Object?, Object?>>[];
@@ -272,11 +287,11 @@ void main() {
           return 'dev.fluttercommunity.plus/share/success';
         },
       );
-      await openLayoutsScreen(tester);
+      await openShare(tester);
 
-      await tester.tap(find.text('Classic'));
+      await tester.tap(find.text('A home screen'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Share'));
+      await tester.tap(find.text('Classic').last);
       // Writing the file is real IO: let it run.
       for (var i = 0; i < 20 && shared.isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -324,16 +339,7 @@ void main() {
           ),
         ],
       ).encode();
-      await tester.tap(find.byTooltip('New layout'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Paste text'),
-        200,
-        scrollable: find
-            .descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable))
-            .first,
-      );
-      await tester.tap(find.text('Paste text'));
+      await tester.tap(find.text('paste text instead'));
       await tester.pumpAndSettle();
       expect(find.text('IMPORT'), findsWidgets);
       expect(find.text('CHECK THESE BUTTONS'), findsOneWidget);
@@ -352,31 +358,24 @@ void main() {
       await tester.tap(importButton);
       await tester.pumpAndSettle();
       expect(saved.values.map((l) => l.$1.name), ['Classic', 'Shared']);
-      expect(find.text('Imported 1 layout'), findsOneWidget);
+      expect(find.text('Imported 1 home screen'), findsOneWidget);
     });
 
     testWidgets('cancelling the review imports nothing; bad text says why', (tester) async {
       await pump(tester);
       fakeClipboard(tester);
-      await openLayoutsScreen(tester);
-      final sheet = find
-          .descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable))
-          .first;
+      await openShare(tester);
 
       phoneClipboard = 'not a layout';
-      await tester.tap(find.byTooltip('New layout'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Paste text'), 200, scrollable: sheet);
-      await tester.tap(find.text('Paste text'));
+      await tester.tap(find.text('paste text instead'));
       await tester.pumpAndSettle();
       expect(find.textContaining('isn\'t JSON'), findsOneWidget);
 
-      // Text from before files still reads.
-      phoneClipboard = exportLayout(classicLayout().copyWith(name: 'Again'));
-      await tester.tap(find.byTooltip('New layout'));
+      // Text from before files still reads. (The notice sits over the button.)
+      ScaffoldMessenger.of(tester.element(find.text('paste text instead'))).hideCurrentSnackBar();
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Paste text'), 200, scrollable: sheet);
-      await tester.tap(find.text('Paste text'));
+      phoneClipboard = exportLayout(classicLayout().copyWith(name: 'Again'));
+      await tester.tap(find.text('paste text instead'));
       await tester.pumpAndSettle();
       expect(find.text('Again'), findsOneWidget);
       await tester.tap(find.byTooltip('Cancel'));
@@ -388,7 +387,7 @@ void main() {
   testWidgets('a new layout can start from the standard home screen', (tester) async {
     await pump(tester);
     await openLayoutsScreen(tester);
-    await tester.tap(find.byTooltip('New layout'));
+    await tester.tap(find.byTooltip('New home screen'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Standard'));
     await tester.pumpAndSettle();
@@ -400,13 +399,15 @@ void main() {
     expect(talks.pages, isEmpty, reason: 'built-in apps keep their own pages');
   });
 
-  testWidgets('the default layout can\'t be deleted', (tester) async {
+  testWidgets('the home screen in use offers no delete or default', (tester) async {
     await pump(tester);
     await openLayoutsScreen(tester);
     await tester.tap(find.text('Classic'));
     await tester.pumpAndSettle();
-    expect(find.text('The default can\'t be deleted'), findsOneWidget);
-    expect(find.text('Make default'), findsNothing);
+    expect(find.text('Rename'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing);
+    expect(find.text('Use this one'), findsNothing, reason: 'it already is');
+    expect(find.text('Make default'), findsNothing, reason: 'one dongle');
   });
 
   testWidgets('the edit toolbar fits a small phone', (tester) async {

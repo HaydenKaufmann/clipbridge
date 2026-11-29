@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/dongle_controller.dart';
+import '../workspace/modules/block_feedback.dart';
 
 /// Walks the user through pairing: instructions, code comparison, BOOT confirm.
 /// Returns true if pairing completed.
@@ -54,17 +55,13 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Don\'t match')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('don\'t match')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CODES MATCH')),
         ],
       ),
     );
     if (match != true) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Pairing cancelled. The dongle gives up on its own after a minute.'),
-        ),
-      );
+      messenger.notice('Pairing cancelled. The dongle gives up on its own after a minute.');
       return false;
     }
 
@@ -90,10 +87,10 @@ Future<bool> runPairingFlow(BuildContext context, WidgetRef ref) async {
     } finally {
       if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
     }
-    messenger.showSnackBar(const SnackBar(content: Text('Paired. Your clipboard is encrypted.')));
+    messenger.notice('Paired. Your clipboard is encrypted.');
     return true;
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('$e')));
+    messenger.notice('$e');
     return false;
   }
 }

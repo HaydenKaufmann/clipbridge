@@ -202,7 +202,7 @@ class ImportOutcome {
   String get summary {
     String n(int count, String what) => '$count $what${count == 1 ? '' : 's'}';
     final parts = [
-      if (layouts > 0) n(layouts, 'layout'),
+      if (layouts > 0) n(layouts, 'home screen'),
       if (apps > 0) n(apps, 'app'),
       if (library > 0) n(library, 'library item'),
     ];

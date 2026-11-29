@@ -33,7 +33,7 @@ Future<Bundle?> confirmSensitive(BuildContext context, WidgetRef ref, Bundle bun
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Leave out')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('leave out')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('INCLUDE')),
       ],
     ),

@@ -166,13 +166,7 @@ class _VersionTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CbColors.inset(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
+    return InsetBox(
       child: Column(
         children: [
           for (final (k, v) in rows)

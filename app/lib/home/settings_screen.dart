@@ -28,7 +28,7 @@ class SettingsScreen extends ConsumerWidget {
         content: const Text('Deletes everything in history. The library isn\'t touched.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CLEAR')),
+          DangerButton(label: 'CLEAR', onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -85,12 +85,12 @@ class SettingsScreen extends ConsumerWidget {
                       ),
                       item(
                         Icons.layers_outlined,
-                        'Layouts',
-                        'more home screens: one per dongle if you like',
+                        'Home screens',
+                        'switch between sets of apps and colours',
                         () => openLayouts(context),
                       ),
                     ]),
-                    section('Extensions', [
+                    section('Apps', [
                       item(
                         Icons.storefront_outlined,
                         'Store',
@@ -155,11 +155,11 @@ class SettingsScreen extends ConsumerWidget {
       tips: const [
         (
           Icons.palette_outlined,
-          'Theme changes the colours and heading font of the layout in use.',
+          'Theme changes the colours and heading font of the home screen in use.',
         ),
         (
           Icons.layers_outlined,
-          'Layouts are whole home screens. Give each dongle its own from Dongles › ⋯.',
+          'Keep more than one home screen and switch between them. Each dongle can have its own.',
         ),
         (Icons.touch_app_outlined, 'To move or remove tiles, hold the home screen.'),
       ],

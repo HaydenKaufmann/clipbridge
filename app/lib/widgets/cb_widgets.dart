@@ -189,6 +189,47 @@ class BlockCard extends StatelessWidget {
   }
 }
 
+/// A sunken box inside a block: a log, a list of facts, a placeholder.
+class InsetBox extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const InsetBox({super.key, required this.child, this.padding = const EdgeInsets.all(12)});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: CbColors.inset(scheme),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The filled button that confirms something destructive (delete, forget,
+/// clear, uninstall): drawn in the error colour.
+class DangerButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const DangerButton({super.key, required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return FilledButton(
+      style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+      onPressed: onPressed,
+      child: Text(label),
+    );
+  }
+}
+
 /// Rows (usually [ListTile]s) in one framed block, with a line between each,
 /// as a settings-style list draws a section.
 class BlockGroup extends StatelessWidget {
@@ -405,7 +446,7 @@ Future<void> showHelpSheet(
                     Navigator.pop(ctx);
                     onEditPage();
                   },
-                  label: const Text('edit this page'),
+                  label: const Text('edit this app'),
                 ),
               ],
               if (onReplayWalkthrough != null) ...[

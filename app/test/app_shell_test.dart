@@ -257,7 +257,7 @@ void main() {
     await _pump(tester);
     await _openClipboard(tester);
     expect(find.textContaining('GETTING STARTED'), findsNothing);
-    expect(find.text('SEND CLIPBOARD'), findsOneWidget);
+    expect(find.byTooltip('Sends whatever your phone last copied'), findsOneWidget);
   });
 
   testWidgets('icons open apps, the home bar comes back, the status card opens Dongles', (

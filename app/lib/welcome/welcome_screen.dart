@@ -318,14 +318,14 @@ class _AppsPage extends StatelessWidget {
               icon: icon('store', scheme.tertiary),
               title: 'Store',
               text:
-                  'Extensions: presenter remotes, shortcut decks, dev tools and more. Each shows what '
+                  'More apps: presenter remotes, shortcut decks, dev tools and more. Each shows what '
                   'it can do before you install it.',
             ),
             _Row(
               icon: icon('chat'),
               title: 'Chat',
               text:
-                  'Describe a tool and an AI builds it as an extension, with your own Claude or '
+                  'Describe a tool and an AI builds it as an app, with your own Claude or '
                   'OpenRouter key.',
             ),
           ],
@@ -392,9 +392,9 @@ class _DataPage extends StatelessWidget {
               icon: icon(Icons.phone_iphone),
               title: 'On this phone',
               text:
-                  'History, Library, layouts and chats are in an encrypted database. Its key, your '
+                  'History, Library, home screens and chats are in an encrypted database. Its key, your '
                   'dongle pairings and any AI keys are in the iOS Keychain, kept on this device. '
-                  'Settings and extensions\' saved values are in the app\'s ordinary storage.',
+                  'Settings and apps\' saved values are in the app\'s ordinary storage.',
             ),
             _Row(
               icon: icon(Icons.bluetooth),

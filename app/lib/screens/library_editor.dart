@@ -7,6 +7,8 @@ import '../state/library_controller.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
 import '../widgets/key_picker.dart';
+import 'ducky_import.dart';
+import '../workspace/modules/block_feedback.dart';
 
 /// Opens the editor for a new or existing item; returns the saved item.
 Future<LibraryItem?> openLibraryEditor(BuildContext context, LibraryItem item) =>
@@ -39,6 +41,15 @@ class _LibraryEditorState extends ConsumerState<LibraryEditor> {
       MacroStepRow(s),
   ];
   bool _saving = false;
+
+  /// Macros and DuckyScript are folded away until asked for, or when the
+  /// item already is a macro.
+  late bool _advanced = widget.initial.kind == LibraryKind.macro;
+
+  Future<void> _importDucky() async {
+    final saved = await openDuckyImport(context, categoryId: _categoryId);
+    if (saved != null && mounted) Navigator.of(context).pop(saved);
+  }
 
   static String? _firstText(List<MacroStep> steps) =>
       steps.whereType<TextStep>().map((s) => s.text).firstOrNull;
@@ -113,9 +124,7 @@ class _LibraryEditorState extends ConsumerState<LibraryEditor> {
   Future<void> _save() async {
     final (item, error) = _build();
     if (item == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error!)));
+      showBlockNotice(context, error!);
       return;
     }
     setState(() => _saving = true);
@@ -193,11 +202,12 @@ class _LibraryEditorState extends ConsumerState<LibraryEditor> {
                         for (final (k, label, tip) in [
                           (LibraryKind.text, 'TEXT', 'Sends text, like the clipboard does'),
                           (LibraryKind.shortcut, 'SHORTCUT', 'Presses one key combo, like ⌘⇧4'),
-                          (LibraryKind.macro, 'MACRO', 'Plays keys, text and pauses in order'),
+                          if (_advanced)
+                            (LibraryKind.macro, 'MACRO', 'Plays keys, text and pauses in order'),
                         ])
                           Expanded(
                             child: Padding(
-                              padding: EdgeInsets.only(right: k == LibraryKind.macro ? 0 : 6),
+                              padding: EdgeInsets.only(left: k == LibraryKind.text ? 0 : 6),
                               child: KeyChip(
                                 label: label,
                                 tooltip: tip,
@@ -208,6 +218,23 @@ class _LibraryEditorState extends ConsumerState<LibraryEditor> {
                           ),
                       ],
                     ),
+                    if (!_advanced)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () => setState(() => _advanced = true),
+                          child: const Text('more: macros and DuckyScript'),
+                        ),
+                      )
+                    else if (widget.initial.id == null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.file_open_outlined, size: 16),
+                          onPressed: _importDucky,
+                          label: const Text('import a DuckyScript instead'),
+                        ),
+                      ),
                     const SizedBox(height: 16),
                     switch (_kind) {
                       LibraryKind.text => _TextEditor(controller: _text),
@@ -321,15 +348,10 @@ class MacroStepsEditor extends StatelessWidget {
         const SectionLabel('Steps · drag to reorder'),
         const SizedBox(height: 6),
         if (rows.isEmpty)
-          Container(
+          InsetBox(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: CbColors.inset(scheme),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
             child: Text(
-              'e.g. ⌘space → "Terminal" → wait 0.5 s → ↵',
+              'e.g. type your email → press Tab → type your name',
               style: CbType.mono(12, scheme.onSurfaceVariant),
             ),
           )
@@ -520,9 +542,7 @@ Future<Category?> showCategorySheet(
             }
             if (ctx.mounted) Navigator.pop(ctx, saved);
           } on Object {
-            messenger.showSnackBar(
-              SnackBar(content: Text('There\'s already a category called $n.')),
-            );
+            messenger.notice('There\'s already a category called $n.');
           }
         }
 
@@ -585,10 +605,7 @@ Future<Category?> showCategorySheet(
                               onPressed: () => Navigator.pop(d, false),
                               child: const Text('Cancel'),
                             ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(d, true),
-                              child: const Text('DELETE'),
-                            ),
+                            DangerButton(label: 'DELETE', onPressed: () => Navigator.pop(d, true)),
                           ],
                         ),
                       );

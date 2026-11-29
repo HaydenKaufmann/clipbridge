@@ -124,15 +124,11 @@ class AppRoute extends PageRoute<void> {
 
 /// The one-off hint an app shows the first time it opens, if it has one.
 (String, String)? _hintFor(String appId) => switch (appId) {
-  Hints.chat => (
-    'BUILD BY ASKING',
-    'Describe a tool, like "buttons for Zoom", and the AI makes it as an extension you can '
-        'install. It uses your own key; each chat shows what it has cost.',
-  ),
+  // Chat explains itself on its own setup card.
   Hints.store => (
-    'EXTENSIONS',
+    'MORE APPS',
     // The list's own footer says to check what each can do; this adds the rest.
-    'Extensions add apps and widgets to your home screen. The list is signed, so the app '
+    'Add apps and widgets to your home screen. The list is signed, so the app '
         'knows it\'s genuine.',
   ),
   Hints.computerSetup => (

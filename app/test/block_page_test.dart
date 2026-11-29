@@ -119,7 +119,7 @@ void main() {
     );
     expect(find.text('This block needs a newer version of ClipBridge.'), findsNWidgets(2));
     expect(find.byTooltip('Needs a newer ClipBridge'), findsOneWidget);
-    expect(find.text('SEND CLIPBOARD'), findsOneWidget);
+    expect(find.byTooltip('Sends whatever your phone last copied'), findsOneWidget);
   });
 
   testWidgets('a hidden block leaves no gap', (tester) async {
@@ -205,7 +205,7 @@ void main() {
     );
     final fetch = tester.getSize(find.byTooltip('Get your computer\'s clipboard'));
     expect(fetch.width, fetch.height);
-    final send = tester.getSize(find.text('SEND CLIPBOARD').hitTestable());
+    final send = tester.getSize(find.text('SEND').hitTestable());
     expect(send.width, greaterThan(fetch.width));
   });
 
@@ -364,9 +364,10 @@ void main() {
       expect(tester.getRect(field), before, reason: 'it already clears the keys');
     });
 
-    testWidgets('without a dongle the keyboard button opens Dongles', (tester) async {
+    testWidgets('without a dongle the trackpad is dimmed and opens Dongles', (tester) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout());
-      await tester.tap(find.bySemanticsLabel('Keyboard: connect a dongle first'));
+      expect(find.bySemanticsLabel('Keyboard: connect a dongle first'), findsNothing);
+      await tester.tap(find.bySemanticsLabel(RegExp('dongle to use this')).first);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
       expect(find.text('PAIRED'), findsOneWidget);

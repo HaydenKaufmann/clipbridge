@@ -10,6 +10,7 @@ import '../state/dongle_controller.dart';
 import '../state/layout_controller.dart';
 import '../theme/cb_theme.dart';
 import '../workspace/edit/layouts_screen.dart';
+import '../workspace/modules/block_feedback.dart';
 import 'cb_widgets.dart';
 import 'pairing_flow.dart';
 import 'version_mismatch.dart';
@@ -299,7 +300,7 @@ class _DongleRow extends StatelessWidget {
                           style: CbType.mono(11, tone, weight: connected ? FontWeight.w700 : null),
                         ),
                         if (layout case final l?)
-                          Text('layout: $l', style: CbType.mono(11, scheme.onSurfaceVariant)),
+                          Text('home screen: $l', style: CbType.mono(11, scheme.onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -311,7 +312,7 @@ class _DongleRow extends StatelessWidget {
                   ),
                 if (onMore != null)
                   IconButton(
-                    tooltip: 'Rename, layout or forget $name',
+                    tooltip: 'Rename, home screen or forget $name',
                     icon: Icon(Icons.more_horiz, color: scheme.onSurfaceVariant),
                     onPressed: onMore,
                   ),
@@ -341,8 +342,8 @@ Future<void> _dongleActions(BuildContext context, WidgetRef ref, KnownDongle d) 
           ),
           ListTile(
             leading: const Icon(Icons.dashboard_customize_outlined),
-            title: const Text('Layout'),
-            subtitle: const Text('which pages and theme this dongle uses'),
+            title: const Text('Home screen'),
+            subtitle: const Text('which apps and colours this dongle shows'),
             onTap: () {
               Navigator.pop(ctx);
               unawaited(pickLayoutFor(context, ref, d));
@@ -420,14 +421,7 @@ Future<void> confirmForgetDongle(BuildContext context, WidgetRef ref, KnownDongl
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(ctx).colorScheme.error,
-            foregroundColor: Theme.of(ctx).colorScheme.onError,
-          ),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('FORGET'),
-        ),
+        DangerButton(label: 'FORGET', onPressed: () => Navigator.pop(ctx, true)),
       ],
     ),
   );
@@ -519,10 +513,10 @@ Future<void> useDongle(BuildContext context, WidgetRef ref, String id, String na
   if (!ready()) {
     if (!isNew) {
       // A paired dongle: keep looking for it in the background.
-      messenger.showSnackBar(SnackBar(content: Text('Still looking for $name. Is it plugged in?')));
+      messenger.notice('Still looking for $name. Is it plugged in?');
       return;
     }
-    messenger.showSnackBar(SnackBar(content: Text('Couldn\'t connect to $name.')));
+    messenger.notice('Couldn\'t connect to $name.');
     if (previous != null) await dongle.switchTo(previous);
     return;
   }

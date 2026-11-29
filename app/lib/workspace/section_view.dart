@@ -388,13 +388,8 @@ class _Unsupported extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
+    return BlockCard(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CbColors.card(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
       child: Row(
         children: [
           Icon(Icons.extension_off_outlined, size: 18, color: scheme.onSurfaceVariant),

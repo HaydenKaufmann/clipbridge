@@ -44,10 +44,27 @@ class SendClipboardButton extends ConsumerWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.content_paste_go),
-          label: Text(
-            progress != null && progress < 1
-                ? 'SENDING ${(progress * 100).round()}%'
-                : 'SEND CLIPBOARD',
+          // A short word when narrow (a 2×1 widget), never a cut-off one.
+          label: LayoutBuilder(
+            builder: (context, box) {
+              final sending = progress != null && progress < 1;
+              final pct = sending ? '${(progress * 100).round()}%' : '';
+              final full = sending ? 'SENDING $pct' : 'SEND CLIPBOARD';
+              final painter = TextPainter(
+                text: TextSpan(text: full, style: DefaultTextStyle.of(context).style),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout();
+              final fits = painter.width <= box.maxWidth;
+              painter.dispose();
+              return Text(
+                fits ? full : (sending ? pct : 'SEND'),
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+              );
+            },
           ),
         ),
       ),

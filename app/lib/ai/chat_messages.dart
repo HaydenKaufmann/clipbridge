@@ -177,7 +177,7 @@ class ToolNote extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final what = switch (call.name) {
-      ArtifactTools.list => 'Looked at your artifacts and extensions',
+      ArtifactTools.list => 'Looked at your apps',
       ArtifactTools.read => 'Read an artifact',
       ArtifactTools.readExtension => 'Read the ${call.input['extension_id']} extension',
       _ => 'Used ${call.name}',

@@ -54,6 +54,10 @@ class AppWidgetSpec {
   /// Takes every touch it gets (a trackpad), so swiping on it doesn't turn
   /// the home page; long-press its label for its menu.
   final bool capturesTouch;
+
+  /// Only does anything with a dongle connected: without one the home
+  /// screen dims it and shows how to connect one.
+  final bool needsDongle;
   final Widget Function(BuildContext context, TileContext tile) build;
 
   const AppWidgetSpec({
@@ -62,6 +66,7 @@ class AppWidgetSpec {
     required this.description,
     required this.sizes,
     this.capturesTouch = false,
+    this.needsDongle = false,
     required this.build,
   });
 }
@@ -293,6 +298,7 @@ final builtInApps = <AppSpec>[
         description: 'Move and click without opening the app.',
         sizes: const [TileSize.small, TileSize.medium, TileSize.large],
         capturesTouch: true,
+        needsDongle: true,
         build: (_, t) => TrackpadTile(size: t.size),
       ),
       AppWidgetSpec(
@@ -307,6 +313,7 @@ final builtInApps = <AppSpec>[
         name: 'Key bar',
         description: 'Sticky modifiers, esc, tab and the arrows.',
         sizes: const [TileSize.wide4],
+        needsDongle: true,
         build: (_, _) => const KeyBarTile(),
       ),
     ],
@@ -362,6 +369,7 @@ final builtInApps = <AppSpec>[
         name: 'Send clipboard',
         description: 'One tap sends what your phone last copied.',
         sizes: const [TileSize.wide2, TileSize.wide3, TileSize.wide4, TileSize.small],
+        needsDongle: true,
         build: (_, t) => SendTile(size: t.size),
       ),
       AppWidgetSpec(
@@ -369,6 +377,7 @@ final builtInApps = <AppSpec>[
         name: 'Send, get and type',
         description: 'Send your clipboard, get the computer\'s, or type something.',
         sizes: const [TileSize.wide4, TileSize.medium],
+        needsDongle: true,
         build: (_, t) => ClipboardActionsTile(size: t.size),
       ),
       AppWidgetSpec(

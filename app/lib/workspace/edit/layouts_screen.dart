@@ -15,13 +15,9 @@ import '../layout_repository.dart';
 import '../model.dart';
 import '../modules/block_feedback.dart';
 import '../templates.dart';
-import '../../share/bundle.dart';
-import '../../share/import_review.dart';
-import '../../share/share_files.dart';
-import '../../share/share_io.dart';
 import 'theme_picker.dart';
 
-/// Opens the layouts screen.
+/// Opens the home screens list (layouts, in the code).
 Future<void> openLayouts(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LayoutsScreen()));
 
@@ -45,7 +41,7 @@ class LayoutsScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ScreenHeader(
-                title: 'LAYOUTS',
+                title: 'HOME SCREENS',
                 leading: SquareIconButton(
                   tooltip: 'Back',
                   onPressed: () => Navigator.of(context).pop(),
@@ -53,26 +49,26 @@ class LayoutsScreen extends ConsumerWidget {
                 ),
                 actions: [
                   SquareIconButton(
-                    tooltip: 'New layout',
+                    tooltip: 'New home screen',
                     onPressed: state.hasValue ? () => newLayout(context, ref) : null,
                     child: const Icon(Icons.add),
                   ),
                   HelpButton(
                     onPressed: () => showHelpSheet(
                       context,
-                      title: 'LAYOUTS',
+                      title: 'HOME SCREENS',
                       tips: const [
                         (
                           Icons.layers_outlined,
-                          'A layout is a whole home screen: its pages, apps and theme.',
+                          'Each home screen has its own apps and colours. Tap one to use it.',
                         ),
                         (
                           Icons.usb,
-                          'Each dongle can use its own: tap a layout, then Use on. Others use the default.',
+                          'With more than one dongle, each can show its own home screen.',
                         ),
                         (
                           Icons.ios_share,
-                          'Copy as text to share a layout or keep a backup. Library items aren\'t included.',
+                          'To back one up or move it to another phone, use the Share app.',
                         ),
                       ],
                     ),
@@ -85,8 +81,8 @@ class LayoutsScreen extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                     children: [
                       Text(
-                        'Each dongle can have its own layout; the rest use the default. '
-                        'Hold a tab to change the pages of the layout on screen.',
+                        'Keep more than one home screen, each with its own apps and colours. '
+                        'Tap one to use it.',
                         style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
                       ),
                       const SizedBox(height: 14),
@@ -96,6 +92,7 @@ class LayoutsScreen extends ConsumerWidget {
                           child: _LayoutCard(
                             stored: l,
                             onScreen: l.id == activeId,
+                            manyDongles: known.length > 1,
                             usedBy: [
                               for (final id in s.donglesUsing(l.id))
                                 known.where((d) => d.id == id).firstOrNull?.name ??
@@ -106,7 +103,9 @@ class LayoutsScreen extends ConsumerWidget {
                         ),
                     ],
                   ),
-                  AsyncError(:final error) => Center(child: Text('Couldn\'t load layouts: $error')),
+                  AsyncError(:final error) => Center(
+                    child: Text('Couldn\'t load your home screens: $error'),
+                  ),
                   _ => const Center(child: CircularProgressIndicator()),
                 },
               ),
@@ -122,7 +121,10 @@ class LayoutsScreen extends ConsumerWidget {
     final dongle = ref.read(dongleProvider);
     final current = dongle.current;
     final s = ref.read(layoutsProvider).value!;
-    final usedHere = current != null && s.layoutFor(current.id).id == l.id;
+    final usedHere = s.layoutFor(dongle.targetId).id == l.id;
+    // With one dongle (or none) there's only "the one in use"; the default
+    // and per-dongle choices only matter with more.
+    final manyDongles = dongle.known.length > 1;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -149,7 +151,16 @@ class LayoutsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                if (current != null && !usedHere)
+                if (!usedHere && !manyDongles)
+                  ListTile(
+                    leading: const Icon(Icons.check_circle_outline),
+                    title: const Text('Use this one'),
+                    onTap: () => close(() async {
+                      await layouts.setDefault(l.id);
+                      if (dongle.targetId case final id?) await layouts.assign(id, null);
+                    }),
+                  ),
+                if (!usedHere && manyDongles && current != null)
                   ListTile(
                     leading: const Icon(Icons.usb_rounded),
                     title: Text('Use on ${current.name}'),
@@ -166,36 +177,24 @@ class LayoutsScreen extends ConsumerWidget {
                   onTap: () => close(() => _rename(context, ref, l)),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.ios_share),
-                  title: const Text('Share'),
-                  subtitle: const Text('as a file, with its apps'),
-                  onTap: () => close(() async {
-                    final bundle = await bundleForLayout(ref, l.layout);
-                    if (context.mounted) await shareBundle(context, ref, bundle);
-                  }),
-                ),
-                ListTile(
                   leading: const Icon(Icons.copy),
                   title: const Text('Duplicate'),
                   onTap: () =>
                       close(() => layouts.create(l.layout.copyWith(name: '${l.layout.name} copy'))),
                 ),
-                if (!l.isDefault)
+                if (!l.isDefault && manyDongles)
                   ListTile(
                     leading: const Icon(Icons.star_outline),
                     title: const Text('Make default'),
-                    subtitle: const Text('for dongles without their own layout'),
+                    subtitle: const Text('for dongles that haven\'t picked one'),
                     onTap: () => close(() => layouts.setDefault(l.id)),
                   ),
-                ListTile(
-                  enabled: !l.isDefault,
-                  leading: Icon(Icons.delete_outline, color: l.isDefault ? null : scheme.error),
-                  title: Text(
-                    l.isDefault ? 'The default can\'t be deleted' : 'Delete',
-                    style: TextStyle(color: l.isDefault ? null : scheme.error),
+                if (!l.isDefault)
+                  ListTile(
+                    leading: Icon(Icons.delete_outline, color: scheme.error),
+                    title: Text('Delete', style: TextStyle(color: scheme.error)),
+                    onTap: () => close(() => _confirmDelete(context, ref, l)),
                   ),
-                  onTap: () => close(() => _confirmDelete(context, ref, l)),
-                ),
               ],
             ),
           ),
@@ -205,7 +204,7 @@ class LayoutsScreen extends ConsumerWidget {
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref, StoredLayout l) async {
-    final name = await askName(context, title: 'RENAME LAYOUT', initial: l.layout.name);
+    final name = await askName(context, title: 'RENAME', initial: l.layout.name);
     if (name == null) return;
     await ref.read(layoutsProvider.notifier).edit(l.id, (x) => x.copyWith(name: name));
   }
@@ -218,13 +217,13 @@ class LayoutsScreen extends ConsumerWidget {
         title: Text('DELETE ${l.layout.name.toUpperCase()}?'),
         content: Text(
           users == 0
-              ? 'Its pages and buttons go with it. This can\'t be undone.'
-              : 'Its pages and buttons go with it, and the ${users == 1 ? 'dongle' : '$users dongles'} '
+              ? 'Its apps and buttons go with it. This can\'t be undone.'
+              : 'Its apps and buttons go with it, and the ${users == 1 ? 'dongle' : '$users dongles'} '
                     'using it go back to the default. This can\'t be undone.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('DELETE')),
+          DangerButton(label: 'DELETE', onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -290,7 +289,7 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
   Future<StoredLayout?> named(Future<Layout> Function() load, String suggested) async {
     final layout = await load();
     if (!context.mounted) return null;
-    final name = await askName(context, title: 'NAME THE LAYOUT', initial: suggested);
+    final name = await askName(context, title: 'NAME IT', initial: suggested);
     if (name == null) return null;
     return ref.read(layoutsProvider.notifier).create(layout.copyWith(name: name));
   }
@@ -310,7 +309,7 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
         heightFactor: 0.85,
         child: ListView(
           children: [
-            label('START FROM A TEMPLATE'),
+            label('START FROM A READY-MADE ONE'),
             for (final t in LayoutTemplate.values)
               ListTile(
                 leading: const Icon(Icons.dashboard_outlined),
@@ -327,7 +326,7 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
             ListTile(
               leading: const Icon(Icons.add_box_outlined),
               title: const Text('Blank'),
-              subtitle: const Text('only Store and Settings'),
+              subtitle: const Text('just Store and Settings to start'),
               onTap: () => Navigator.pop(
                 ctx,
                 () => named(
@@ -349,33 +348,12 @@ Future<StoredLayout?> newLayout(BuildContext context, WidgetRef ref) async {
                 onTap: () =>
                     Navigator.pop(ctx, () => named(() async => l.layout, '${l.layout.name} copy')),
               ),
-            label('IMPORT'),
-            ListTile(
-              leading: const Icon(Icons.file_open_outlined),
-              title: const Text('Open a file'),
-              subtitle: const Text('a .clipbridge file someone shared'),
-              onTap: () => Navigator.pop(ctx, () => _import(context, pickBundle(context))),
-            ),
-            ListTile(
-              leading: const Icon(Icons.content_paste_go),
-              title: const Text('Paste text'),
-              subtitle: const Text('a ClipBridge file copied as text'),
-              onTap: () => Navigator.pop(ctx, () => _import(context, pasteBundle(context))),
-            ),
           ],
         ),
       );
     },
   );
   return choice?.call();
-}
-
-/// Reviews the bundle [read] gets; the review adds what's approved. Null:
-/// the layouts it adds show in the list rather than being returned.
-Future<StoredLayout?> _import(BuildContext context, Future<Bundle?> read) async {
-  final bundle = await read;
-  if (bundle != null && context.mounted) await openImportReview(context, bundle);
-  return null;
 }
 
 /// Picks the layout dongle [d] uses: the default, or one of its own.
@@ -392,7 +370,7 @@ Future<void> pickLayoutFor(BuildContext context, WidgetRef ref, KnownDongle d) a
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: SectionLabel('Layout for ${d.name}'),
+            child: SectionLabel('Home screen for ${d.name}'),
           ),
           RadioGroup<int>(
             groupValue: current ?? -1,
@@ -410,7 +388,7 @@ Future<void> pickLayoutFor(BuildContext context, WidgetRef ref, KnownDongle d) a
           ),
           ListTile(
             leading: const Icon(Icons.add),
-            title: const Text('New layout for this dongle'),
+            title: const Text('A new one for this dongle'),
             onTap: () => Navigator.pop(ctx, -2),
           ),
         ],
@@ -430,12 +408,14 @@ Future<void> pickLayoutFor(BuildContext context, WidgetRef ref, KnownDongle d) a
 class _LayoutCard extends StatelessWidget {
   final StoredLayout stored;
   final bool onScreen;
+  final bool manyDongles;
   final List<String> usedBy;
   final VoidCallback onTap;
 
   const _LayoutCard({
     required this.stored,
     required this.onScreen,
+    required this.manyDongles,
     required this.usedBy,
     required this.onTap,
   });
@@ -445,10 +425,10 @@ class _LayoutCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final preset = CbTheme.presetOf(stored.layout.theme);
     final swatch = preset.schemeFor(Theme.of(context).brightness);
-    final pages = stored.layout.pages;
+    // Which dongles use it only matters with more than one.
     final who = [
-      if (stored.isDefault) 'default',
-      if (usedBy.isNotEmpty) 'used by ${usedBy.join(', ')}',
+      if (manyDongles && stored.isDefault) 'default',
+      if (manyDongles && usedBy.isNotEmpty) 'used by ${usedBy.join(', ')}',
     ].join(' · ');
 
     return Material(
@@ -497,13 +477,13 @@ class _LayoutCard extends StatelessWidget {
                         ),
                         if (onScreen) ...[
                           const SizedBox(width: 8),
-                          Text('ON SCREEN', style: CbType.heading(context, 9, scheme.primary)),
+                          Text('IN USE', style: CbType.heading(context, 9, scheme.primary)),
                         ],
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${pages.map((p) => p.title).join(' · ')}\n${preset.name}${who.isEmpty ? '' : ' · $who'}',
+                      '${preset.name} colours${who.isEmpty ? '' : ' · $who'}',
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: CbType.mono(11, scheme.onSurfaceVariant).copyWith(height: 1.4),

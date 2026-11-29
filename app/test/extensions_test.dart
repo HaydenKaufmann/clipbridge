@@ -32,8 +32,6 @@ class _NoDongle extends DongleController {
   Future<List<NearbyDongle>> scanNearby({Duration duration = Duration.zero}) async => [];
 }
 
-final _catalogue = Catalogue.parse(bundledIndex);
-
 /// Extensions taken out of the Store for now, kept as fixtures for the model tests.
 ExtensionManifest _fixture(String id) => ExtensionManifest.fromJson(
   (jsonDecode(File('test/support/extensions/$id.json').readAsStringSync()) as Map).cast(),
@@ -153,6 +151,7 @@ void main() {
 
     Future<ProviderContainer> container() async {
       SharedPreferences.setMockInitialValues({});
+      final store = await sampleStore();
       repo = MemoryLayoutRepository();
       await repo.insert(standardLayout(), makeDefault: true);
       await repo.insert(classicLayout());
@@ -160,7 +159,7 @@ void main() {
         overrides: [
           layoutRepositoryProvider.overrideWith((_) async => repo),
           dongleProvider.overrideWith(_NoDongle.new),
-          ...offlineStore(),
+          ...store,
         ],
       );
       addTearDown(c.dispose);
@@ -212,8 +211,7 @@ void main() {
 
     test('an older installed version shows as an update', () async {
       final c = await container();
-      // Library is built in now; DuckyScript Runner is still a store extension.
-      final newer = _catalogue.byId('ducky')!;
+      final newer = ExtensionManifest.fromJson(sampleExtension);
       final older = ExtensionManifest.fromJson({...newer.toJson(), 'version': '0.0.1'});
       await c.read(installedExtensionsProvider.notifier).install(older);
       expect(c.read(storeUpdatesProvider).map((u) => u.$2.version), [newer.version]);
@@ -275,13 +273,14 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       repo = MemoryLayoutRepository();
+      final store = (await tester.runAsync(sampleStore))!;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             layoutRepositoryProvider.overrideWith((_) async => repo),
             firstLayoutProvider.overrideWithValue(() async => standardLayout()),
             dongleProvider.overrideWith(_NoDongle.new),
-            ...offlineStore(),
+            ...store,
           ],
           child: MaterialApp(theme: CbTheme.light(), home: const HomeScreen()),
         ),
@@ -305,24 +304,21 @@ void main() {
       await tester.pumpAndSettle();
       // Rows are built as they scroll into view.
       await tester.scrollUntilVisible(
-        button('DuckyScript Runner'),
+        button(sampleName),
         200,
         scrollable: find
             .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
             .first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(button('DuckyScript Runner'));
+      await tester.tap(button(sampleName));
       await tester.pumpAndSettle();
-      expect(find.text('GET DUCKYSCRIPT RUNNER?'), findsOneWidget);
-      expect(find.text('Runs DuckyScript'), findsOneWidget);
+      expect(find.text('GET SHORTCUT DECK?'), findsOneWidget);
+      expect(find.text('Presses keys and shortcuts'), findsOneWidget);
       await tester.tap(find.text('INSTALL'));
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: button('DuckyScript Runner'), matching: find.text('OPEN')),
-        findsOneWidget,
-      );
-      expect(saved(tester).home.hasIcon('ducky'), isTrue);
+      expect(find.descendant(of: button(sampleName), matching: find.text('OPEN')), findsOneWidget);
+      expect(saved(tester).home.hasIcon(sampleId), isTrue);
     });
 
     testWidgets('"not now" installs nothing; search and categories filter', (tester) async {
@@ -332,15 +328,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Library & Macros'), findsNothing, reason: 'built in now');
       expect(find.text('Computer Setup'), findsNothing, reason: 'it comes with the app');
-      await tester.tap(button('DuckyScript Runner'));
+      await tester.tap(button(sampleName));
       await tester.pumpAndSettle();
       await tester.tap(find.text('not now'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('ducky'), isFalse);
+      expect(saved(tester).home.hasIcon(sampleId), isFalse);
 
-      await tester.enterText(find.byType(TextField), 'ducky');
+      await tester.enterText(find.byType(TextField), 'deck');
       await tester.pumpAndSettle();
-      expect(find.text('DuckyScript Runner'), findsOneWidget);
+      expect(find.text(sampleName), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
@@ -355,7 +351,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Utilities'));
       await tester.pumpAndSettle();
-      expect(find.text('DuckyScript Runner'), findsNothing, reason: 'a developer tool');
+      expect(find.text(sampleName), findsNothing, reason: 'a developer tool');
     });
 
     testWidgets('a tile\'s menu turns a widget into an icon, and back', (tester) async {
@@ -363,11 +359,15 @@ void main() {
       Iterable<HomeTile> clipboard() => saved(tester).home.tiles.where((t) => t.app == 'clipboard');
       await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Change size'));
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('icon').first);
       await tester.pumpAndSettle();
       expect(clipboard().single.isIcon, isTrue);
 
       await tester.longPress(find.text('Clipboard').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change size'));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('4 by 2').first);
       await tester.pumpAndSettle();
@@ -383,7 +383,7 @@ void main() {
       }
       await tester.longPress(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('Remove from Home'), findsNothing);
+      expect(find.text('Remove from home'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
     });
 
@@ -392,7 +392,7 @@ void main() {
       bool onHome() => saved(tester).home.tiles.any((t) => t.app == 'clipboard');
       await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove from Home'));
+      await tester.tap(find.text('Remove from home'));
       await tester.pumpAndSettle();
       expect(onHome(), isFalse);
       await tester.tap(find.text('Undo'));

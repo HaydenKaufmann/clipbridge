@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
+import '../workspace/modules/block_feedback.dart';
 import 'ai_settings.dart';
 import 'ai_settings_screen.dart';
 import 'artifacts.dart';
@@ -52,13 +53,14 @@ class ChatsScreen extends ConsumerWidget {
                   HelpButton(onPressed: () => _showHelp(context)),
                 ],
               ),
-              if (noKey) const _SetupCard(),
               Expanded(
+                // Before a key there's only the setup card, scrolled so large
+                // text still fits.
                 child: switch (chats) {
-                  AsyncData(:final value) when value.isEmpty && !noKey => _Empty(
+                  _ when noKey => ListView(children: const [_SetupCard()]),
+                  AsyncData(:final value) when value.isEmpty => _Empty(
                     onStart: () => _new(context, ref),
                   ),
-                  AsyncData(:final value) when value.isEmpty => const SizedBox.shrink(),
                   AsyncData(:final value) => ListView(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                     children: [
@@ -114,7 +116,7 @@ class ChatsScreen extends ConsumerWidget {
       tips: const [
         (
           Icons.auto_awesome_outlined,
-          'Describe a tool, like "buttons for Zoom", and the AI makes it as an extension you can install.',
+          'Describe a tool, like "buttons for Zoom", and the AI makes it as an app for your home screen.',
         ),
         (
           Icons.key_outlined,
@@ -160,10 +162,31 @@ class _SetupCard extends StatelessWidget {
             Text('MAKE THINGS BY ASKING', style: CbType.heading(context, 16, scheme.onSurface)),
             const SizedBox(height: 8),
             Text(
-              'Describe a tool and the AI builds it as an extension for your home screen, or writes '
-              'text and code you can type on your computer.\n\nIt uses your own Claude or OpenRouter '
-              'API key, kept on this phone. You pay them for what you use.',
+              'Describe what you want and the AI makes it: an app for your home screen, or text '
+              'to type on your computer. For example:',
               style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+            ),
+            const SizedBox(height: 6),
+            const TipRow(
+              Icons.dashboard_customize_outlined,
+              '"make me buttons for Zoom: mute, camera, share screen"',
+            ),
+            const TipRow(Icons.notes, '"write a polite out-of-office reply"'),
+            const SizedBox(height: 14),
+            const SectionLabel('To start'),
+            const SizedBox(height: 6),
+            const TipRow(
+              Icons.looks_one_outlined,
+              'Make an account with Claude (by Anthropic), or OpenRouter, which offers many AIs.',
+            ),
+            const TipRow(
+              Icons.looks_two_outlined,
+              'Make a key there and paste it here. We show you how.',
+            ),
+            const TipRow(
+              Icons.looks_3_outlined,
+              'You pay them as you go: short chats cost cents, long ones can reach dollars. '
+              'You set a limit, and every chat shows its cost.',
             ),
             const SizedBox(height: 12),
             FilledButton(onPressed: () => openAiSettings(context), child: const Text('SET UP')),
@@ -510,8 +533,7 @@ Future<void> openSourceChat(
   if (!context.mounted) return;
   if (a == null || chatId == null || await repo.chat(chatId) == null) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('The chat that made this app was deleted.')));
+      showBlockNotice(context, 'The chat that made this app was deleted.');
     }
     return;
   }

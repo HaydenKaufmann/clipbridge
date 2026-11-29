@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:clipbridge/home/home_screen.dart';
 import 'package:clipbridge/ble/known_dongle.dart';
 import 'package:clipbridge/history/clip_entry.dart';
 import 'package:clipbridge/library/library_item.dart';
@@ -79,11 +80,11 @@ Layout get saved => repo.layouts.values.single.$1;
 /// What's saved: the default layout's pages, by title.
 List<String> savedTitles() => [for (final p in saved.pages) p.title];
 
-/// Holds app [name]'s icon and picks "Edit this app's page".
+/// Holds app [name]'s icon and picks "Edit app".
 Future<void> enterEditMode(WidgetTester tester, String name) async {
   await tester.longPress(find.text(name).last);
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Edit this app\'s page'));
+  await tester.tap(find.text('Edit app'));
   await tester.pumpAndSettle();
 }
 
@@ -131,11 +132,11 @@ void main() {
       reason: 'fill-only blocks can\'t go in a grid section',
     );
     await tester.scrollUntilVisible(
-      find.text('Tool button'),
+      find.text('Button'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Tool button'));
+    await tester.tap(find.text('Button'));
     await tester.pumpAndSettle();
     expect(find.text('TOOL BUTTON'), findsOneWidget);
     await tester.tap(find.text('Send clipboard').first);
@@ -153,11 +154,11 @@ void main() {
     await tester.tap(find.text('add a section'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Tool button'),
+      find.text('Button'),
       200,
       scrollable: find.byType(Scrollable).last,
     );
-    await tester.tap(find.text('Tool button'));
+    await tester.tap(find.text('Button'));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
@@ -219,6 +220,8 @@ void main() {
       200,
       scrollable: sheetScrollable(),
     );
+    await tester.ensureVisible(find.text('Duplicate as a new app'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Duplicate as a new app'));
     await tester.pumpAndSettle();
     expect(savedTitles(), ['SNIPPETS', 'SNIPPETS 2', 'LIBRARY', 'CLIPBOARD']);
@@ -232,6 +235,8 @@ void main() {
       200,
       scrollable: sheetScrollable(),
     );
+    await tester.ensureVisible(find.text('Delete this app'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Delete this app'));
     await tester.pumpAndSettle();
     expect(savedTitles(), ['SNIPPETS 2', 'LIBRARY', 'CLIPBOARD']);
@@ -257,6 +262,8 @@ void main() {
     await tester.tap(find.byTooltip('App settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Reset page'), 200, scrollable: sheetScrollable());
+    await tester.ensureVisible(find.text('Reset page'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Reset page'));
     await tester.pumpAndSettle();
     expect(saved.pages, isEmpty);
@@ -265,9 +272,8 @@ void main() {
 
   testWidgets('makes a new app from another app\'s page', (tester) async {
     final c = await pump(tester);
-    await tester.longPress(find.text('REMOTE').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Edit Home Screen'));
+    // Holding an empty spot starts wiggle mode.
+    c.read(homeEditingProvider.notifier).set(true);
     // Wiggle mode animates until it's left, so pump frames, not settle.
     await frames(tester);
     await tester.tap(find.byTooltip('Add an app or widget'));
@@ -303,7 +309,7 @@ void main() {
     await openApp(tester, 'Clipboard');
     await tester.tap(find.byTooltip('Help and tips').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('edit this page'));
+    await tester.tap(find.text('edit this app'));
     await tester.pumpAndSettle();
     expect(c.read(editModeProvider), isTrue);
   });
