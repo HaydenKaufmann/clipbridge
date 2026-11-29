@@ -21,6 +21,7 @@ import 'app_screen.dart';
 import 'apps.dart';
 import 'home_edits.dart';
 import 'home_grid.dart';
+import 'pixel_icons.dart';
 
 /// Every app you can open, A–Z: built in, your own and from the Store.
 /// Retired ones (History, folded into Clipboard) are left out.
@@ -315,7 +316,10 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: 'Search everything',
-                        prefixIcon: const Icon(Icons.search, size: 20),
+                        prefixIcon: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: PixelIcon('search', size: 18, color: scheme.onSurfaceVariant),
+                        ),
                         suffixIcon: _query.text.isEmpty
                             ? null
                             : IconButton(

@@ -64,9 +64,10 @@ class Layout {
   /// reset to it once (see `LayoutController`). New layouts are current.
   final int homeVersion;
 
-  /// The bundled default home screen's design version: 2 is page 1 led by
-  /// the trackpad and clipboard row (2026-11-28).
-  static const currentHomeVersion = 2;
+  /// The bundled default home screen's design version: 3 is page 1 filled
+  /// by the trackpad (4×4) and the clipboard widget (4×2), page 2 Ask AI
+  /// and the library (2026-11-28; 2 had icons under a 4×1 clipboard row).
+  static const currentHomeVersion = 3;
 
   Layout({
     required this.name,

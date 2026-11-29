@@ -12,7 +12,6 @@ import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/home_screen.dart';
 import 'package:clipbridge/home/tile_menu.dart';
 import 'package:clipbridge/home/search_screen.dart';
-import 'package:clipbridge/home/all_apps_page.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/store/extension_manifest.dart';
@@ -415,24 +414,6 @@ void main() {
       expect(c.read(homeEditingProvider), isFalse);
     });
 
-    testWidgets('the All apps page lists every app; holding one adds it to home', (tester) async {
-      await pump(tester);
-      // System page, two home pages, then All apps.
-      await showHomePage(tester, 3);
-      expect(find.text('ALL APPS'), findsOneWidget);
-      expect(find.bySemanticsLabel('All apps page'), findsOneWidget);
-      expect(saved(tester).home.hasIcon('keys_mouse'), isFalse);
-      await tester.longPress(find.bySemanticsLabel('Remote'));
-      await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('keys_mouse'), isTrue);
-      await tester.enterText(
-        find.descendant(of: find.byType(AllAppsPage), matching: find.byType(TextField)),
-        'zzz',
-      );
-      await tester.pump();
-      expect(find.text('No app called "zzz".'), findsOneWidget);
-    });
-
     testWidgets('search finds an app and opens it', (tester) async {
       await pump(tester);
       await tester.tap(find.byTooltip('Search'));
@@ -477,7 +458,10 @@ void main() {
       c.read(homeEditingProvider.notifier).set(true);
       await tester.pump(const Duration(milliseconds: 300));
       final label = find.text('Clipboard').last;
-      final tile = tester.getRect(label);
+      // The whole tile (a widget here), not just its name.
+      final tile = tester.getRect(
+        find.ancestor(of: label, matching: find.byType(AnimatedPositioned)).first,
+      );
       await tester.tap(label);
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 50));

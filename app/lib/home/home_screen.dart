@@ -19,7 +19,6 @@ import '../workspace/modules/key_bar.dart';
 import '../workspace/modules/live_keyboard.dart';
 import '../workspace/modules/remote_session.dart';
 import 'add_sheet.dart';
-import 'all_apps_page.dart';
 import 'app_screen.dart';
 import 'app_widgets.dart';
 import 'apps.dart';
@@ -29,6 +28,7 @@ import 'home_grid.dart';
 import 'home_model.dart';
 import 'system_page.dart';
 import 'page_overview.dart';
+import 'pixel_icons.dart';
 import 'quick_actions.dart';
 import 'search_screen.dart';
 import 'tile_menu.dart';
@@ -91,9 +91,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   /// On the fixed system page, before the first home page.
   bool _onSystem = false;
-
-  /// On the All apps page, after the last home page.
-  bool _onAllApps = false;
 
   late final _wiggle = AnimationController(
     vsync: this,
@@ -428,7 +425,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Widget _home(StoredLayout stored, bool editing, ColorScheme scheme) {
     final home = _work ?? stored.layout.home;
     final apps = ref.watch(appCatalogProvider);
-    // Home pages as the page view has them: shown ones only, then All apps.
+    // Home pages as the page view has them: shown ones only.
     final shown = home.shownPages;
     final page = shown.contains(_page) ? _page : shown.first;
     // The Keyboard widget types from here, so home holds a keyboard field
@@ -440,7 +437,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     // The trackpad is drawn over its own tile instead, shrinking only as far
     // as the keys need; it stays until the keyboard is all the way down, so
     // opening and closing follow the keyboard without a jump.
-    final pad = _onSystem || _onAllApps
+    final pad = _onSystem
         ? null
         : home.pages[page].tiles
               .where((t) => t.app == AppIds.keysMouse && t.widget == 'trackpad')
@@ -517,7 +514,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                               IconButton(
                                 tooltip: 'Search',
                                 onPressed: () => unawaited(openHomeSearch(context)),
-                                icon: const Icon(Icons.search),
+                                icon: PixelIcon('search', size: 22, color: scheme.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -550,7 +547,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                           excludeFromSemantics: true,
                                           // Hold an empty spot for wiggle mode; tap one to leave it.
                                           // The system page can't be edited.
-                                          onLongPress: editing || _onSystem || _onAllApps
+                                          onLongPress: editing || _onSystem
                                               ? null
                                               : () {
                                                   unawaited(HapticFeedback.mediumImpact());
@@ -562,10 +559,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                             physics: _dragId != null
                                                 ? const NeverScrollableScrollPhysics()
                                                 : const PageScrollPhysics(),
-                                            itemCount: shown.length + 2,
+                                            itemCount: shown.length + 1,
                                             onPageChanged: (i) => setState(() {
                                               _onSystem = i == 0;
-                                              _onAllApps = i == shown.length + 1;
                                               if (i > 0 && i <= shown.length) _page = shown[i - 1];
                                             }),
                                             itemBuilder: (context, i) => i == 0
@@ -574,8 +570,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                                     geo: geo,
                                                     apps: apps,
                                                   )
-                                                : i > shown.length
-                                                ? const AllAppsPage(key: ValueKey('all-apps'))
                                                 : TileGrid(
                                                     key: ValueKey(home.pages[shown[i - 1]].id),
                                                     tiles: home.pages[shown[i - 1]].tiles,
@@ -653,7 +647,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                 count: shown.length,
                                 current: shown.indexOf(page),
                                 onSystem: _onSystem,
-                                onAllApps: _onAllApps,
                               ),
                             ),
                           ),
