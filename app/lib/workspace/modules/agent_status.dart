@@ -64,7 +64,7 @@ class _AgentStatusState extends ConsumerState<AgentStatus> {
     final (title, detail, color) = switch (running) {
       true => ('AGENT RUNNING', 'tap to test it', scheme.primary),
       false => ('NO AGENT', 'not running on this computer', scheme.tertiary),
-      null => ('NOT CONNECTED', 'connect to a paired dongle', scheme.outline),
+      null => ('NOT CONNECTED', 'connect to a paired dongle', scheme.onSurfaceVariant),
     };
     return Semantics(
       button: running != null,

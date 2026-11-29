@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'live_activity/transfer_activity.dart';
+
 import 'crypto/fresh_install.dart';
 import 'screens/app_root.dart';
 import 'state/theme_controller.dart';
@@ -39,6 +41,8 @@ class ClipBridgeApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final spec = ref.watch(appThemeProvider);
+    // Sends show in the Dynamic Island while they run.
+    ref.watch(transferActivityProvider);
     return MaterialApp(
       title: 'ClipBridge',
       theme: CbTheme.build(spec, Brightness.light),

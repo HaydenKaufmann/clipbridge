@@ -295,4 +295,49 @@ void main() {
       }
     }
   });
+
+  group('hidden pages', () {
+    HomeSpec three() => HomeSpec(
+      pages: [
+        HomePage.of([HomeTile.icon('a')]),
+        HomePage.of([HomeTile.icon('b')]),
+        HomePage.of([HomeTile.icon('c')]),
+      ],
+    );
+
+    test('a hidden page keeps its tiles, round-trips, and is left out of the shown ones', () {
+      final h = three().withPageHidden(1, true);
+      expect(h.shownPages, [0, 2]);
+      expect(h.pages[1].tiles.single.app, 'b');
+      final back = HomeSpec.fromJson(jsonDecode(jsonEncode(h.toJson())) as Map<String, Object?>);
+      expect(back.pages[1].hidden, isTrue);
+      expect(back.shownPages, [0, 2]);
+      expect(h.withPageHidden(1, false).shownPages, [0, 1, 2]);
+    });
+
+    test('the last shown page can\'t be hidden', () {
+      final h = three().withPageHidden(0, true).withPageHidden(1, true);
+      expect(h.shownPages, [2]);
+      expect(h.withPageHidden(2, true).shownPages, [2]);
+    });
+
+    test('pages move, keeping whether they\'re hidden', () {
+      final h = three().withPageHidden(0, true).movePage(0, 2);
+      expect([for (final p in h.pages) p.tiles.single.app], ['b', 'c', 'a']);
+      expect(h.pages[2].hidden, isTrue);
+    });
+
+    test('a new icon never lands on a hidden page', () {
+      final h = HomeSpec(pages: [HomePage.of(const [])]).withPageHidden(0, false);
+      final hidden = HomeSpec(
+        pages: [
+          HomePage.of([HomeTile.icon('a')]).withHidden(true),
+          HomePage.of([HomeTile.icon('b')]),
+        ],
+      ).addIcon('x');
+      expect([for (final t in hidden.pages[0].tiles) t.app], ['a']);
+      expect([for (final t in hidden.pages[1].tiles) t.app], ['b', 'x']);
+      expect(h.addIcon('y').pages.single.tiles.single.app, 'y');
+    });
+  });
 }

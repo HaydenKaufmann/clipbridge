@@ -66,7 +66,7 @@ class CbTheme {
         style: FilledButton.styleFrom(
           shape: shape6,
           minimumSize: const Size(64, 48),
-          textStyle: headings.style(15),
+          textStyle: CbType.button(15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -249,6 +249,17 @@ class CbType {
 
   /// Always the pixel font, whatever the theme (the splash and logo).
   static TextStyle pixel(double size, Color color) => CbHeadings.pixel.style(size, color);
+
+  /// Buttons, badges and status words (SEND, LEFT, NO DONGLE): bold mono,
+  /// lightly spaced, easier to read than the pixel face at button sizes.
+  /// The pixel face is kept for short headings.
+  static TextStyle button(double size, [Color? color]) => TextStyle(
+    fontFamily: CbFonts.mono,
+    fontSize: size,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1.2,
+    color: color,
+  );
 
   static TextStyle mono(double size, Color color, {FontWeight? weight}) =>
       TextStyle(fontFamily: CbFonts.mono, fontSize: size, color: color, fontWeight: weight);

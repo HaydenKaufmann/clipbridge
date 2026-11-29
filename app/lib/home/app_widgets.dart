@@ -195,7 +195,7 @@ class KeyboardTile extends ConsumerWidget {
       (true, false) => wide ? 'TYPE ON COMPUTER' : 'TYPE',
     };
     final style = ButtonStyle(
-      textStyle: WidgetStatePropertyAll(CbType.heading(context, 14)),
+      textStyle: WidgetStatePropertyAll(CbType.button(14)),
       shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
     );
     void tap() {
@@ -254,11 +254,32 @@ class RecentClipsTile extends ConsumerWidget {
       _ => 3,
     };
     if (entries.isEmpty) {
+      // What it's for, and the way to fill it.
       return Center(
-        child: Text(
-          'Nothing sent yet',
-          textAlign: TextAlign.center,
-          style: CbType.mono(12, scheme.onSurfaceVariant),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'What you send shows up here, to send again.',
+                textAlign: TextAlign.center,
+                style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+              ),
+              if (size.h > 1) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final message = await ref
+                        .read(clipboardActionsProvider.notifier)
+                        .sendClipboard();
+                    if (message != null && context.mounted) showBlockNotice(context, message);
+                  },
+                  icon: const Icon(Icons.content_paste_go, size: 18),
+                  label: const Text('send clipboard'),
+                ),
+              ],
+            ],
+          ),
         ),
       );
     }
@@ -300,7 +321,7 @@ class RecentClipsTile extends ConsumerWidget {
 
 Color toneColor(ColorScheme scheme, StatusTone tone) => switch (tone) {
   StatusTone.ready => scheme.primary,
-  StatusTone.waiting => scheme.outline,
+  StatusTone.waiting => scheme.onSurfaceVariant,
   StatusTone.attention => scheme.tertiary,
 };
 

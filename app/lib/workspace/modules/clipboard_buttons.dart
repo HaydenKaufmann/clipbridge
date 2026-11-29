@@ -32,7 +32,7 @@ class SendClipboardButton extends ConsumerWidget {
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(54),
-            textStyle: CbType.heading(context, 16),
+            textStyle: CbType.button(16),
           ),
           onPressed: busy
               ? null
@@ -175,7 +175,7 @@ class _LabeledButton extends StatelessWidget {
     child: OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(54),
-        textStyle: CbType.heading(context, 13),
+        textStyle: CbType.button(13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       onPressed: onPressed,

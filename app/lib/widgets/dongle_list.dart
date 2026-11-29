@@ -94,7 +94,7 @@ class _DongleListState extends ConsumerState<DongleList> {
 
     (String, Color, String?) known(KnownDongle d) {
       if (d.id == connectedId) {
-        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.outline, null);
+        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.onSurfaceVariant, null);
         if (mismatch() case (final label, final tone, final action)) {
           return (withFirmware(label, s.version?.firmwareLabel), tone, action);
         }
@@ -102,7 +102,7 @@ class _DongleListState extends ConsumerState<DongleList> {
         if (s.paired) return (withFirmware('IN USE', fw), scheme.primary, 'open ›');
         return (withFirmware('CONNECTED · NOT PAIRED', fw), scheme.tertiary, 'pair ›');
       }
-      if (d.id == s.targetId) return ('LOOKING…', scheme.outline, null);
+      if (d.id == s.targetId) return ('LOOKING…', scheme.onSurfaceVariant, null);
       if (inRange.contains(d.id)) {
         return (withFirmware('in range', d.firmware), scheme.onSurfaceVariant, 'use ›');
       }
@@ -115,7 +115,7 @@ class _DongleListState extends ConsumerState<DongleList> {
 
     (String, Color, String?) stranger(NearbyDongle d) {
       if (d.id == connectedId) {
-        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.outline, null);
+        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.onSurfaceVariant, null);
         if (mismatch() case (final label, final tone, final action)) {
           return (withFirmware(label, s.version?.firmwareLabel), tone, action);
         }
@@ -125,7 +125,7 @@ class _DongleListState extends ConsumerState<DongleList> {
           'pair ›',
         );
       }
-      if (d.id == s.targetId) return ('CONNECTING…', scheme.outline, null);
+      if (d.id == s.targetId) return ('CONNECTING…', scheme.onSurfaceVariant, null);
       return (d.rssi > -60 ? 'close by' : 'in range', scheme.onSurfaceVariant, 'pair ›');
     }
 

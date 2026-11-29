@@ -347,7 +347,7 @@ class ActionButtonBlock extends ConsumerWidget {
                   r.label,
                   maxLines: tall ? 2 : 1,
                   textAlign: tall ? TextAlign.center : TextAlign.start,
-                  style: CbType.heading(context, 12, fg),
+                  style: CbType.button(12, fg),
                 );
                 final content = Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),

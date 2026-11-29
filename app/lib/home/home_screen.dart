@@ -19,6 +19,7 @@ import '../workspace/modules/key_bar.dart';
 import '../workspace/modules/live_keyboard.dart';
 import '../workspace/modules/remote_session.dart';
 import 'add_sheet.dart';
+import 'all_apps_page.dart';
 import 'app_screen.dart';
 import 'app_widgets.dart';
 import 'apps.dart';
@@ -27,7 +28,9 @@ import 'home_header.dart';
 import 'home_grid.dart';
 import 'home_model.dart';
 import 'system_page.dart';
+import 'page_overview.dart';
 import 'quick_actions.dart';
+import 'search_screen.dart';
 import 'tile_menu.dart';
 import '../share/share_files.dart';
 import '../share/share_io.dart';
@@ -88,6 +91,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
 
   /// On the fixed system page, before the first home page.
   bool _onSystem = false;
+
+  /// On the All apps page, after the last home page.
+  bool _onAllApps = false;
 
   late final _wiggle = AnimationController(
     vsync: this,
@@ -218,19 +224,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   void _flip(int dir) {
     final work = _work, id = _dragId;
     if (work == null || id == null) return;
-    final to = _page + dir;
     final at = work.find(id);
-    if (to < 0 || at == null) return;
-    // A new page past the last, unless the tile is already alone on its page.
+    if (at == null) return;
+    // The next shown page that way (hidden pages are skipped), or a new
+    // page past the last.
+    final shown = work.shownPages;
+    final pos = shown.indexOf(_page) + dir;
+    if (pos < 0) return;
+    final to = pos < shown.length ? shown[pos] : work.pages.length;
+    // No new page if the tile is already alone on its page.
     if (to >= work.pages.length && work.pages[at.$1].tiles.length <= 1) return;
     unawaited(HapticFeedback.selectionClick());
+    final next = work.moveTileToPage(id, to);
     setState(() {
-      _work = work.moveTileToPage(id, to);
+      _work = next;
       _page = to;
     });
     unawaited(
       _pages.animateToPage(
-        to + 1,
+        next.shownPages.indexOf(to) + 1,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       ),
@@ -416,7 +428,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
   Widget _home(StoredLayout stored, bool editing, ColorScheme scheme) {
     final home = _work ?? stored.layout.home;
     final apps = ref.watch(appCatalogProvider);
-    final page = _page.clamp(0, home.pages.length - 1);
+    // Home pages as the page view has them: shown ones only, then All apps.
+    final shown = home.shownPages;
+    final page = shown.contains(_page) ? _page : shown.first;
     // The Keyboard widget types from here, so home holds a keyboard field
     // while it's in front (an open app holds its own).
     final inFront = ModalRoute.of(context)?.isCurrent ?? true;
@@ -426,7 +440,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     // The trackpad is drawn over its own tile instead, shrinking only as far
     // as the keys need; it stays until the keyboard is all the way down, so
     // opening and closing follow the keyboard without a jump.
-    final pad = _onSystem
+    final pad = _onSystem || _onAllApps
         ? null
         : home.pages[page].tiles
               .where((t) => t.app == AppIds.keysMouse && t.widget == 'trackpad')
@@ -474,21 +488,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                     maintainBottomViewPadding: true,
                     child: Column(
                       children: [
-                        DongleHeader(
-                          trailing: [
-                            if (editing) ...[
-                              IconButton(
-                                tooltip: 'Add an app or widget',
-                                onPressed: () => _add(stored),
-                                icon: const Icon(Icons.add),
+                        // While editing, as on iOS: just "+" and Done, with
+                        // room to breathe; the dongle status comes back after.
+                        if (editing)
+                          SizedBox(
+                            height: DongleHeader.height,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Row(
+                                children: [
+                                  IconButton.outlined(
+                                    tooltip: 'Add an app or widget',
+                                    onPressed: () => _add(stored),
+                                    icon: const Icon(Icons.add),
+                                  ),
+                                  const Spacer(),
+                                  FilledButton(
+                                    onPressed: () => _setEditing(false),
+                                    child: const Text('DONE'),
+                                  ),
+                                ],
                               ),
-                              FilledButton(
-                                onPressed: () => _setEditing(false),
-                                child: const Text('DONE'),
+                            ),
+                          )
+                        else
+                          DongleHeader(
+                            trailing: [
+                              IconButton(
+                                tooltip: 'Search',
+                                onPressed: () => unawaited(openHomeSearch(context)),
+                                icon: const Icon(Icons.search),
                               ),
                             ],
-                          ],
-                        ),
+                          ),
                         Expanded(
                           child: ClipRect(
                             child: Transform.translate(
@@ -498,96 +530,134 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
                                   final geo = TileGeometry(box.biggest);
                                   // The typing view lines up with the grid.
                                   _geo = geo;
-                                  return Stack(
-                                    key: _stackKey,
-                                    children: [
-                                      GestureDetector(
-                                        behavior: HitTestBehavior.translucent,
-                                        // Screen readers get there from a tile's menu instead.
-                                        excludeFromSemantics: true,
-                                        // Hold an empty spot for wiggle mode; tap one to leave it.
-                                        // The system page can't be edited.
-                                        onLongPress: editing || _onSystem
-                                            ? null
-                                            : () {
-                                                unawaited(HapticFeedback.mediumImpact());
-                                                _setEditing(true);
-                                              },
-                                        onTap: editing ? () => _setEditing(false) : null,
-                                        child: PageView.builder(
-                                          controller: _pages,
-                                          physics: _dragId != null
-                                              ? const NeverScrollableScrollPhysics()
-                                              : const PageScrollPhysics(),
-                                          itemCount: home.pages.length + 1,
-                                          onPageChanged: (i) => setState(() {
-                                            _onSystem = i == 0;
-                                            if (i > 0) _page = i - 1;
-                                          }),
-                                          itemBuilder: (context, i) => i == 0
-                                              ? SystemPage(
-                                                  key: const ValueKey('system-page'),
-                                                  geo: geo,
-                                                  apps: apps,
-                                                )
-                                              : TileGrid(
-                                                  key: ValueKey(home.pages[i - 1].id),
-                                                  tiles: home.pages[i - 1].tiles,
-                                                  geo: geo,
-                                                  apps: apps,
-                                                  layout: stored.layout,
-                                                  editing: editing,
-                                                  wiggle: _wiggle,
-                                                  hiddenId:
-                                                      _dragId ?? (padWhileTyping ? pad.id : null),
-                                                  onOpen: _open,
-                                                  onPressStart: _pressStart,
-                                                  onPressMove: _pressMove,
-                                                  onPressEnd: (t) => _pressEnd(t, stored),
-                                                  onMenu: (t, rect) => _tileMenu(t, stored, rect: rect),
-                                                  onRemove: (t) => _remove(t, stored),
-                                                ),
+                                  // Pull down anywhere on a page (not on
+                                  // the trackpad, which keeps its touches)
+                                  // for search, as on iOS.
+                                  return GestureDetector(
+                                    onVerticalDragEnd: editing
+                                        ? null
+                                        : (d) {
+                                            if ((d.primaryVelocity ?? 0) > 250) {
+                                              unawaited(openHomeSearch(context));
+                                            }
+                                          },
+                                    child: Stack(
+                                      key: _stackKey,
+                                      children: [
+                                        GestureDetector(
+                                          behavior: HitTestBehavior.translucent,
+                                          // Screen readers get there from a tile's menu instead.
+                                          excludeFromSemantics: true,
+                                          // Hold an empty spot for wiggle mode; tap one to leave it.
+                                          // The system page can't be edited.
+                                          onLongPress: editing || _onSystem || _onAllApps
+                                              ? null
+                                              : () {
+                                                  unawaited(HapticFeedback.mediumImpact());
+                                                  _setEditing(true);
+                                                },
+                                          onTap: editing ? () => _setEditing(false) : null,
+                                          child: PageView.builder(
+                                            controller: _pages,
+                                            physics: _dragId != null
+                                                ? const NeverScrollableScrollPhysics()
+                                                : const PageScrollPhysics(),
+                                            itemCount: shown.length + 2,
+                                            onPageChanged: (i) => setState(() {
+                                              _onSystem = i == 0;
+                                              _onAllApps = i == shown.length + 1;
+                                              if (i > 0 && i <= shown.length) _page = shown[i - 1];
+                                            }),
+                                            itemBuilder: (context, i) => i == 0
+                                                ? SystemPage(
+                                                    key: const ValueKey('system-page'),
+                                                    geo: geo,
+                                                    apps: apps,
+                                                  )
+                                                : i > shown.length
+                                                ? const AllAppsPage(key: ValueKey('all-apps'))
+                                                : TileGrid(
+                                                    key: ValueKey(home.pages[shown[i - 1]].id),
+                                                    tiles: home.pages[shown[i - 1]].tiles,
+                                                    geo: geo,
+                                                    apps: apps,
+                                                    layout: stored.layout,
+                                                    editing: editing,
+                                                    wiggle: _wiggle,
+                                                    hiddenId:
+                                                        _dragId ?? (padWhileTyping ? pad.id : null),
+                                                    onOpen: _open,
+                                                    onPressStart: _pressStart,
+                                                    onPressMove: _pressMove,
+                                                    onPressEnd: (t) => _pressEnd(t, stored),
+                                                    onMenu: (t, rect) =>
+                                                        _tileMenu(t, stored, rect: rect),
+                                                    onRemove: (t) => _remove(t, stored),
+                                                  ),
+                                          ),
                                         ),
-                                      ),
-                                      if (_dragId case final id?)
-                                        if (home.find(id) case (final p, final t))
-                                          Builder(
-                                            builder: (context) {
-                                              final stack =
-                                                  _stackKey.currentContext?.findRenderObject()
-                                                      as RenderBox?;
-                                              final at =
-                                                  stack?.globalToLocal(_finger - _grab) ??
-                                                  Offset.zero;
-                                              final tile = home.pages[p].tiles[t];
-                                              return Positioned(
-                                                left: at.dx,
-                                                top: at.dy,
-                                                width: _dragSize.width,
-                                                height: _dragSize.height,
-                                                child: IgnorePointer(
-                                                  child: Transform.scale(
-                                                    scale: 1.08,
-                                                    child: TileView(
-                                                      tile: tile,
-                                                      app: apps[tile.app],
-                                                      layout: stored.layout,
-                                                      geo: geo,
-                                                      lifted: true,
+                                        if (_dragId case final id?)
+                                          if (home.find(id) case (final p, final t))
+                                            Builder(
+                                              builder: (context) {
+                                                final stack =
+                                                    _stackKey.currentContext?.findRenderObject()
+                                                        as RenderBox?;
+                                                final at =
+                                                    stack?.globalToLocal(_finger - _grab) ??
+                                                    Offset.zero;
+                                                final tile = home.pages[p].tiles[t];
+                                                return Positioned(
+                                                  left: at.dx,
+                                                  top: at.dy,
+                                                  width: _dragSize.width,
+                                                  height: _dragSize.height,
+                                                  child: IgnorePointer(
+                                                    child: Transform.scale(
+                                                      scale: 1.08,
+                                                      child: TileView(
+                                                        tile: tile,
+                                                        app: apps[tile.app],
+                                                        layout: stored.layout,
+                                                        geo: geo,
+                                                        lifted: true,
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
-                                              );
-                                            },
-                                          ),
-                                    ],
+                                                );
+                                              },
+                                            ),
+                                      ],
+                                    ),
                                   );
                                 },
                               ),
                             ),
                           ),
                         ),
-                        PageDots(count: home.pages.length, current: page, onSystem: _onSystem),
+                        // Hold the dots to see every page small: hide, show or
+                        // move pages, as on iOS.
+                        Semantics(
+                          onLongPressHint: 'edit pages',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onLongPress: () {
+                              final size = _geo?.size;
+                              if (size == null) return;
+                              unawaited(HapticFeedback.mediumImpact());
+                              unawaited(showPageOverview(context, pageSize: size));
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 6),
+                              child: PageDots(
+                                count: shown.length,
+                                current: shown.indexOf(page),
+                                onSystem: _onSystem,
+                                onAllApps: _onAllApps,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),

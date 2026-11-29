@@ -7,23 +7,30 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		05FDD3DF4B26F49CDAA149C2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ECD1C827EBD57826AE02D7ED /* Foundation.framework */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		56DDEF1CCEBCDF952217AF89 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0F2D9AD53B95A21E07C99BDD /* Pods_Runner.framework */; };
+		61CF01BEFB9B2C0F760CD586 /* TransferAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A34EDBF68A2BFDD0C953810 /* TransferAttributes.swift */; };
+		71FFCBC660E2F9332A9CC77A /* TransferLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E46515B6B6314C2414793F00 /* TransferLiveActivity.swift */; };
+		72540F4600F11BBD03198E81 /* TransferAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A34EDBF68A2BFDD0C953810 /* TransferAttributes.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		77E4CD77D26845D87FCD49FD /* IncomingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5C39B32D3BA0753BF596289 /* IncomingText.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		7E5F9BCC0C0FC103FF6E172B /* TypeOnComputerIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B9F65E8B05FF567AE8F1FB5 /* TypeOnComputerIntent.swift */; };
+		8A8A433BE5D4E708E0EC34CD /* TransferActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6EA0EEDAAB24F77F1BD5822B /* TransferActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		91B13B4A765A1024882F903D /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BE4A90BBB8D325A9F6F1597 /* ShareViewController.swift */; };
 		920B9EE628592BFEF0A3BCBD /* IncomingTextStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C7A4397E4A6F70C93080977 /* IncomingTextStore.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		995105DD63C81C154CDC7F5E /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 291CFA8478009798115F249A /* Pods_RunnerTests.framework */; };
+		B8AFF563A1FE81ADAB4440B4 /* TransferActivityBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A55CC51B354348702ECBEA5 /* TransferActivityBundle.swift */; };
 		C9F5E3664672F58A3F81AEAF /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4E4E6695A35BE5C57A3C3F20 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D55E98F5395B10C6E7D8041B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = ECD1C827EBD57826AE02D7ED /* Foundation.framework */; };
+		E87BE8BAE44F5D11E6C8076B /* TransferActivityChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429CA629304B7561538EFC93 /* TransferActivityChannel.swift */; };
 		EE91A17B19AB10CB68EE9209 /* IncomingTextStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C7A4397E4A6F70C93080977 /* IncomingTextStore.swift */; };
 /* End PBXBuildFile section */
 
@@ -42,6 +49,13 @@
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
 		};
+		D04EACCB8D2A44CEB98A96CF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B4FBBF882035C335B58B1910;
+			remoteInfo = TransferActivity;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -52,6 +66,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				C9F5E3664672F58A3F81AEAF /* ShareExtension.appex in Embed Foundation Extensions */,
+				8A8A433BE5D4E708E0EC34CD /* TransferActivity.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -77,19 +92,24 @@
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		1BE1C1C482E6EAAB3E85F0C7 /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		291CFA8478009798115F249A /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		2C0ECD10D049D090FF76F661 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2C7A4397E4A6F70C93080977 /* IncomingTextStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IncomingTextStore.swift; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
+		429CA629304B7561538EFC93 /* TransferActivityChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TransferActivityChannel.swift; sourceTree = "<group>"; };
 		4BE4A90BBB8D325A9F6F1597 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		4E4E6695A35BE5C57A3C3F20 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C7DECF1E051E86D595F1263 /* ShareExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 		6B9F65E8B05FF567AE8F1FB5 /* TypeOnComputerIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TypeOnComputerIntent.swift; sourceTree = "<group>"; };
+		6EA0EEDAAB24F77F1BD5822B /* TransferActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TransferActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7311C8E9E10257E325886534 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
+		7A34EDBF68A2BFDD0C953810 /* TransferAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TransferAttributes.swift; sourceTree = "<group>"; };
+		7A55CC51B354348702ECBEA5 /* TransferActivityBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TransferActivityBundle.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		8C49166962CD368061AB42C1 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		92C56FAD057DB1A7246D928A /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
@@ -101,6 +121,8 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C5C39B32D3BA0753BF596289 /* IncomingText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IncomingText.swift; sourceTree = "<group>"; };
+		E46515B6B6314C2414793F00 /* TransferLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TransferLiveActivity.swift; sourceTree = "<group>"; };
+		E581BA5AA427B10FF7EDF81E /* TransferActivity.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = TransferActivity.xcconfig; sourceTree = "<group>"; };
 		EC213B491CE3C8BC4558E0F0 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		ECD1C827EBD57826AE02D7ED /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		F6ECE5301D9004AA34974936 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
@@ -129,6 +151,14 @@
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 				56DDEF1CCEBCDF952217AF89 /* Pods_Runner.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A8FD7B0793B2BF8DB34A36F4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				05FDD3DF4B26F49CDAA149C2 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -165,6 +195,18 @@
 			name = iOS;
 			sourceTree = "<group>";
 		};
+		806BE50CD1A8BA3BAD0DF8BC /* TransferActivity */ = {
+			isa = PBXGroup;
+			children = (
+				E581BA5AA427B10FF7EDF81E /* TransferActivity.xcconfig */,
+				2C0ECD10D049D090FF76F661 /* Info.plist */,
+				7A55CC51B354348702ECBEA5 /* TransferActivityBundle.swift */,
+				E46515B6B6314C2414793F00 /* TransferLiveActivity.swift */,
+			);
+			name = TransferActivity;
+			path = TransferActivity;
+			sourceTree = "<group>";
+		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
 			isa = PBXGroup;
 			children = (
@@ -188,6 +230,7 @@
 				BBFBDAD13C0222504CFA2D83 /* Frameworks */,
 				A618A28E7D52041D40A1D43D /* Shared */,
 				B534CDC108894BC4052C3274 /* ShareExtension */,
+				806BE50CD1A8BA3BAD0DF8BC /* TransferActivity */,
 			);
 			sourceTree = "<group>";
 		};
@@ -197,6 +240,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				4E4E6695A35BE5C57A3C3F20 /* ShareExtension.appex */,
+				6EA0EEDAAB24F77F1BD5822B /* TransferActivity.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -216,6 +260,7 @@
 				C5C39B32D3BA0753BF596289 /* IncomingText.swift */,
 				6B9F65E8B05FF567AE8F1FB5 /* TypeOnComputerIntent.swift */,
 				1BE1C1C482E6EAAB3E85F0C7 /* Runner.entitlements */,
+				429CA629304B7561538EFC93 /* TransferActivityChannel.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -224,6 +269,7 @@
 			isa = PBXGroup;
 			children = (
 				2C7A4397E4A6F70C93080977 /* IncomingTextStore.swift */,
+				7A34EDBF68A2BFDD0C953810 /* TransferAttributes.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -291,6 +337,7 @@
 			);
 			dependencies = (
 				9F95E459A1E6AE33035804E5 /* PBXTargetDependency */,
+				70E832639FF9EB430F51320F /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -299,6 +346,23 @@
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B4FBBF882035C335B58B1910 /* TransferActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3CAF326D4013E53768F8B8CD /* Build configuration list for PBXNativeTarget "TransferActivity" */;
+			buildPhases = (
+				4EF868EEC628AFFE07C281DE /* Sources */,
+				A8FD7B0793B2BF8DB34A36F4 /* Frameworks */,
+				A68E473C90109CD32620BF51 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TransferActivity;
+			productName = TransferActivity;
+			productReference = 6EA0EEDAAB24F77F1BD5822B /* TransferActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		D356115A6A1B96E79929CD11 /* ShareExtension */ = {
 			isa = PBXNativeTarget;
@@ -370,6 +434,7 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				D356115A6A1B96E79929CD11 /* ShareExtension */,
+				B4FBBF882035C335B58B1910 /* TransferActivity */,
 			);
 		};
 /* End PBXProject section */
@@ -397,6 +462,13 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A68E473C90109CD32620BF51 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -515,6 +587,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4EF868EEC628AFFE07C281DE /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B8AFF563A1FE81ADAB4440B4 /* TransferActivityBundle.swift in Sources */,
+				71FFCBC660E2F9332A9CC77A /* TransferLiveActivity.swift in Sources */,
+				72540F4600F11BBD03198E81 /* TransferAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EA1CF9000F007C117D /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -525,6 +607,8 @@
 				77E4CD77D26845D87FCD49FD /* IncomingText.swift in Sources */,
 				7E5F9BCC0C0FC103FF6E172B /* TypeOnComputerIntent.swift in Sources */,
 				920B9EE628592BFEF0A3BCBD /* IncomingTextStore.swift in Sources */,
+				61CF01BEFB9B2C0F760CD586 /* TransferAttributes.swift in Sources */,
+				E87BE8BAE44F5D11E6C8076B /* TransferActivityChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -535,6 +619,12 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		70E832639FF9EB430F51320F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = TransferActivity;
+			target = B4FBBF882035C335B58B1910 /* TransferActivity */;
+			targetProxy = D04EACCB8D2A44CEB98A96CF /* PBXContainerItemProxy */;
 		};
 		9F95E459A1E6AE33035804E5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -716,6 +806,32 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
 			};
 			name = Profile;
+		};
+		490031E86A930890AE8CD1A8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E581BA5AA427B10FF7EDF81E /* TransferActivity.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 834FMG2B2T;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TransferActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.haydenkaufmann.clipbridge.TransferActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
 		};
 		5E119EB106B4739211948221 /* Profile */ = {
 			isa = XCBuildConfiguration;
@@ -905,6 +1021,32 @@
 			};
 			name = Release;
 		};
+		CDF4ECD6ED1B487E063913A0 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E581BA5AA427B10FF7EDF81E /* TransferActivity.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 834FMG2B2T;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TransferActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.haydenkaufmann.clipbridge.TransferActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
 		D765015767DCBF9D4B0D92C3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 04C0D44B7614F577E363C9BB /* ShareExtension.xcconfig */;
@@ -930,6 +1072,31 @@
 			};
 			name = Debug;
 		};
+		E615FB5AB39F6ADCAFD0E0B4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = E581BA5AA427B10FF7EDF81E /* TransferActivity.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 834FMG2B2T;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = TransferActivity/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.haydenkaufmann.clipbridge.TransferActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -939,6 +1106,16 @@
 				331C8088294A63A400263BE5 /* Debug */,
 				331C8089294A63A400263BE5 /* Release */,
 				331C808A294A63A400263BE5 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3CAF326D4013E53768F8B8CD /* Build configuration list for PBXNativeTarget "TransferActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				490031E86A930890AE8CD1A8 /* Release */,
+				E615FB5AB39F6ADCAFD0E0B4 /* Debug */,
+				CDF4ECD6ED1B487E063913A0 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

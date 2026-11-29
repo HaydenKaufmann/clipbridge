@@ -76,6 +76,7 @@ class TileGrid extends StatelessWidget {
   final void Function(HomeTile, LongPressStartDetails, BuildContext) onPressStart;
   final void Function(HomeTile, LongPressMoveUpdateDetails, BuildContext) onPressMove;
   final void Function(HomeTile) onPressEnd;
+
   /// Opens [HomeTile]'s menu beside it, at its place on screen.
   final void Function(HomeTile, Rect?) onMenu;
   final void Function(HomeTile) onRemove;
@@ -551,13 +552,26 @@ class PageDots extends StatelessWidget {
   /// On the system page (then [current] is ignored).
   final bool onSystem;
 
-  const PageDots({super.key, required this.count, required this.current, this.onSystem = false});
+  /// On the All apps page after the last (then [current] is ignored).
+  final bool onAllApps;
+
+  const PageDots({
+    super.key,
+    required this.count,
+    required this.current,
+    this.onSystem = false,
+    this.onAllApps = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: onSystem ? 'System apps page' : 'Page ${current + 1} of $count',
+      label: onSystem
+          ? 'System apps page'
+          : onAllApps
+          ? 'All apps page'
+          : 'Page ${current + 1} of $count',
       child: SizedBox(
         height: 22,
         child: Row(
@@ -569,7 +583,7 @@ class PageDots extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 4),
               decoration: BoxDecoration(
                 color: onSystem ? scheme.primary : null,
-                border: Border.all(color: onSystem ? scheme.primary : scheme.outlineVariant),
+                border: Border.all(color: onSystem ? scheme.primary : scheme.outline),
                 borderRadius: BorderRadius.circular(1),
               ),
             ),
@@ -579,10 +593,20 @@ class PageDots extends StatelessWidget {
                 height: 7,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
-                  color: i == current && !onSystem ? scheme.primary : scheme.outlineVariant,
+                  color: i == current && !onSystem && !onAllApps ? scheme.primary : scheme.outline,
                   borderRadius: BorderRadius.circular(1),
                 ),
               ),
+            // All apps: a small list mark rather than a dot, as iOS marks
+            // its special pages.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Icon(
+                Icons.format_list_bulleted,
+                size: 11,
+                color: onAllApps ? scheme.primary : scheme.outline,
+              ),
+            ),
           ],
         ),
       ),

@@ -164,8 +164,8 @@ class _ConnectionCard extends ConsumerWidget {
     final connected = s.connection == DongleConnection.connected;
     final (label, tone) = switch (s.connection) {
       DongleConnection.bluetoothOff => ('BLUETOOTH OFF', scheme.tertiary),
-      DongleConnection.searching => ('SEARCHING', scheme.outline),
-      DongleConnection.connecting => ('CONNECTING', scheme.outline),
+      DongleConnection.searching => ('SEARCHING', scheme.onSurfaceVariant),
+      DongleConnection.connecting => ('CONNECTING', scheme.onSurfaceVariant),
       DongleConnection.connected => ('CONNECTED', scheme.primary),
     };
     final status = s.status;

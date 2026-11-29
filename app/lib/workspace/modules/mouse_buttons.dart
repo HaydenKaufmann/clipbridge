@@ -71,8 +71,7 @@ class _MouseButtonState extends ConsumerState<MouseButtonPad> {
           ),
           child: Text(
             widget.label,
-            style: CbType.heading(
-              context,
+            style: CbType.button(
               14,
               _down ? scheme.onPrimaryContainer : scheme.onSurface,
             ),

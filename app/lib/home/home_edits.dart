@@ -40,7 +40,7 @@ extension HomeEdits on HomeSpec {
     if (hasIcon(app)) return this;
     final tile = HomeTile.icon(app);
     for (final (i, p) in pages.indexed) {
-      if (HomeGrid.fits([...p.tiles, tile])) return addTile(tile, pageIndex: i);
+      if (!p.hidden && HomeGrid.fits([...p.tiles, tile])) return addTile(tile, pageIndex: i);
     }
     return HomeSpec(
       pages: [

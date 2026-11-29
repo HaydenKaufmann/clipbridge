@@ -11,6 +11,8 @@ import 'package:clipbridge/home/apps.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/home_screen.dart';
 import 'package:clipbridge/home/tile_menu.dart';
+import 'package:clipbridge/home/search_screen.dart';
+import 'package:clipbridge/home/all_apps_page.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/store/extension_manifest.dart';
@@ -411,6 +413,62 @@ void main() {
       await tester.tap(find.text('DONE'));
       await tester.pumpAndSettle();
       expect(c.read(homeEditingProvider), isFalse);
+    });
+
+    testWidgets('the All apps page lists every app; holding one adds it to home', (tester) async {
+      await pump(tester);
+      // System page, two home pages, then All apps.
+      await showHomePage(tester, 3);
+      expect(find.text('ALL APPS'), findsOneWidget);
+      expect(find.bySemanticsLabel('All apps page'), findsOneWidget);
+      expect(saved(tester).home.hasIcon('keys_mouse'), isFalse);
+      await tester.longPress(find.bySemanticsLabel('Remote'));
+      await tester.pumpAndSettle();
+      expect(saved(tester).home.hasIcon('keys_mouse'), isTrue);
+      await tester.enterText(
+        find.descendant(of: find.byType(AllAppsPage), matching: find.byType(TextField)),
+        'zzz',
+      );
+      await tester.pump();
+      expect(find.text('No app called "zzz".'), findsOneWidget);
+    });
+
+    testWidgets('search finds an app and opens it', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(of: find.byType(HomeSearchScreen), matching: find.byType(TextField)),
+        'remo',
+      );
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Remote').last);
+      await tester.pumpAndSettle();
+      expect(find.text('REMOTE'), findsWidgets);
+      expect(find.byType(HomeSearchScreen), findsNothing);
+    });
+
+    testWidgets('holding the page dots hides a page; the home screen skips it', (tester) async {
+      await pump(tester);
+      // The overview draws page 2's Library widget, whose list keeps
+      // loading here (no database), so step frames instead of settling.
+      Future<void> step() async {
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+      }
+
+      expect(find.bySemanticsLabel('Page 1 of 2'), findsOneWidget);
+      await tester.longPress(find.bySemanticsLabel('Page 1 of 2'));
+      await step();
+      expect(find.text('PAGES'), findsOneWidget);
+      await tester.tap(find.byTooltip('Hide this page').last);
+      await step();
+      expect(saved(tester).home.pages[1].hidden, isTrue);
+      expect(find.byTooltip('One page must stay shown'), findsOneWidget);
+      await tester.tap(find.text('DONE'));
+      await step();
+      expect(find.bySemanticsLabel('Page 1 of 1'), findsOneWidget);
     });
 
     testWidgets('in wiggle mode a tap opens the menu beside the tile', (tester) async {

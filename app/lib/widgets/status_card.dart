@@ -66,7 +66,7 @@ class StatusCard extends ConsumerWidget {
     final canSwitch = dongle.known.length > 1;
     final tone = switch (summary.tone) {
       StatusTone.ready => scheme.primary,
-      StatusTone.waiting => scheme.outline,
+      StatusTone.waiting => scheme.onSurfaceVariant,
       StatusTone.attention => scheme.tertiary,
     };
 

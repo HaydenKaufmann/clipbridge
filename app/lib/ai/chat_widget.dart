@@ -83,6 +83,28 @@ class _ChatPromptTileState extends ConsumerState<ChatPromptTile> {
       ),
     );
     if (widget.size.h < 2) return Center(child: field);
+    if (noKey) {
+      // Before setup: what it does and one button, not an empty box.
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Describe a tool, like "buttons for Zoom", and the AI builds it as an app '
+            'for your home screen.',
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: () => unawaited(openAiSettings(context)),
+            icon: const Icon(Icons.chat_bubble_outline, size: 18),
+            label: const Text('SET UP AI'),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

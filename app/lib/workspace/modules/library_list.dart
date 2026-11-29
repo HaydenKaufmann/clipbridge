@@ -207,6 +207,7 @@ class _LibraryListState extends ConsumerState<LibraryList> {
         searching: searching,
         onRun: (item) => runLibraryItem(context, ref, item),
         onMore: (item) => showLibraryItemActions(context, ref, item),
+        onAdd: () => unawaited(newLibraryItem(context, ref)),
         onUnlock: (c) async {
           final ok = await ref.read(unlockedCategoriesProvider.notifier).unlock(c);
           if (!ok && context.mounted) showBlockNotice(context, 'Couldn\'t unlock ${c.name}.');
@@ -344,7 +345,15 @@ class _LibraryEntries extends StatelessWidget {
   final ValueChanged<LibraryItem> onMore;
   final ValueChanged<Category> onUnlock;
 
+  /// Starts a new item: offered under a short list, so the space below a
+  /// few items (or none) says what it's for.
+  final VoidCallback onAdd;
+
+  /// Fewer items than this and the list ends with an add button.
+  static const _few = 4;
+
   const _LibraryEntries({
+    required this.onAdd,
     required this.data,
     required this.filter,
     required this.unlocked,
@@ -439,15 +448,33 @@ class _LibraryEntries extends StatelessWidget {
                 GliderMark(size: 30, color: scheme.outlineVariant),
                 const SizedBox(height: 16),
                 Text(
-                  searching
-                      ? 'no matches'
-                      : 'Save text, shortcuts and macros you reuse.\n'
-                            'Tap + to add one, or save one from history.',
+                  searching ? 'no matches' : 'Save text, shortcuts and macros you reuse.',
                   textAlign: TextAlign.center,
                   style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
                 ),
+                if (!searching) ...[
+                  const SizedBox(height: 14),
+                  FilledButton.tonalIcon(
+                    onPressed: onAdd,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('ADD YOUR FIRST SNIPPET'),
+                  ),
+                ],
               ],
             ),
+          ),
+        ),
+      );
+    }
+    final count = data.items.where((i) => filter == null || i.categoryId == filter).length;
+    if (!searching && count < _few) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: OutlinedButton.icon(
+            onPressed: onAdd,
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('add a snippet'),
           ),
         ),
       );
@@ -590,7 +617,7 @@ class LibraryKindBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(3),
         border: Border.all(color: color),
       ),
-      child: Text(kind.badge, style: CbType.heading(context, 9, color)),
+      child: Text(kind.badge, style: CbType.button(9, color)),
     );
   }
 }

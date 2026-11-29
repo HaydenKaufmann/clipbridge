@@ -75,9 +75,9 @@ class IncomingTextBanner extends ConsumerWidget {
     final (title, tone) = switch (incoming.phase) {
       IncomingPhase.waiting => (
         'CONNECTING TO ${dongle.targetName.toUpperCase()}…',
-        scheme.outline,
+        scheme.onSurfaceVariant,
       ),
-      IncomingPhase.sending => (toClipboard ? 'SENDING…' : 'TYPING…', scheme.outline),
+      IncomingPhase.sending => (toClipboard ? 'SENDING…' : 'TYPING…', scheme.onSurfaceVariant),
       IncomingPhase.sent => (
         toClipboard ? 'ON YOUR COMPUTER\'S CLIPBOARD' : 'TYPED ON YOUR COMPUTER',
         scheme.primary,

@@ -13,6 +13,7 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     IncomingText.shared.attach(engineBridge.applicationRegistrar.messenger())
+    TransferActivityChannel.shared.attach(engineBridge.applicationRegistrar.messenger())
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "IncomingFile") {
       IncomingFile.shared.attach(registrar)
     }
