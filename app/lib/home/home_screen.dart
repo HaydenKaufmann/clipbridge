@@ -293,21 +293,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
         onQuick: (a) => a.run(context, ref),
         onOpen: () => _open(app, null),
         onEditPage: app.page == null ? null : () => unawaited(openApp(context, app.id, edit: true)),
-        onChangeSize: app.widgets.isEmpty
+        tile: tile,
+        onResize: app.widgets.isEmpty
             ? null
-            : () => unawaited(
-                showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  builder: (_) => TileSizeSheet(
-                    app: app,
-                    tile: tile,
-                    onResize: (size, widget) =>
-                        _save(stored.id, (h) => h.resizeTile(tile.id, size, widget: widget)),
-                  ),
-                ),
-              ),
+            : (size, widget) =>
+                  unawaited(_save(stored.id, (h) => h.resizeTile(tile.id, size, widget: widget))),
         onRemove: app.removable ? () => _remove(tile, stored) : null,
         onShare: ref.read(shareableAppsProvider).any((a) => a.id == app.id)
             ? () => unawaited(_share(app))

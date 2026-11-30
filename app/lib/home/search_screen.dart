@@ -300,96 +300,98 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
 
     return Scaffold(
       backgroundColor: scheme.surface,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _query,
-                      autofocus: true,
-                      textInputAction: TextInputAction.search,
-                      style: CbType.mono(15, scheme.onSurface),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: 'Search everything',
-                        prefixIcon: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: PixelIcon('search', size: 18, color: scheme.onSurfaceVariant),
+      body: CellBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _query,
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        style: CbType.mono(15, scheme.onSurface),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: 'Search everything',
+                          prefixIcon: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: PixelIcon('search', size: 18, color: scheme.onSurfaceVariant),
+                          ),
+                          suffixIcon: _query.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear',
+                                  onPressed: _query.clear,
+                                  icon: const Icon(Icons.close, size: 18),
+                                ),
                         ),
-                        suffixIcon: _query.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear',
-                                onPressed: _query.clear,
-                                icon: const Icon(Icons.close, size: 18),
-                              ),
                       ),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('cancel'),
-                  ),
-                ],
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('cancel'),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: nothing
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Text(
-                          q.isEmpty
-                              ? 'Type to find an app, a saved snippet or something you sent.'
-                              : 'Nothing matches "${_query.text.trim()}".',
-                          textAlign: TextAlign.center,
-                          style: CbType.prose(13, scheme.onSurfaceVariant),
+              Expanded(
+                child: nothing
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Text(
+                            q.isEmpty
+                                ? 'Type to find an app, a saved snippet or something you sent.'
+                                : 'Nothing matches "${_query.text.trim()}".',
+                            textAlign: TextAlign.center,
+                            style: CbType.prose(13, scheme.onSurfaceVariant),
+                          ),
                         ),
+                      )
+                    : ListView(
+                        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                        children: [
+                          if (apps.isNotEmpty) ...[
+                            section('Apps'),
+                            for (final a in apps)
+                              AppRow(
+                                app: a,
+                                onOpen: () => _closeThen((home) => unawaited(openApp(home, a.id))),
+                              ),
+                          ],
+                          if (shownItems.isNotEmpty) ...[
+                            section(q.isEmpty ? 'Most used' : 'Library'),
+                            for (final i in shownItems)
+                              sendRow(
+                                title: i.name,
+                                subtitle: i.preview,
+                                icon: Icons.bookmark_outline,
+                                semantics: 'Send ${i.name}',
+                                onTap: () => _sendItem(i),
+                                onHold: () => unawaited(showLibraryItemActions(context, ref, i)),
+                              ),
+                          ],
+                          if (clips.isNotEmpty) ...[
+                            section(q.isEmpty ? 'Recently sent' : 'Clipboard'),
+                            for (final e in clips)
+                              sendRow(
+                                title: e.text.replaceAll(RegExp(r'\s+'), ' ').trim(),
+                                icon: e.fromComputer ? Icons.download_outlined : Icons.history,
+                                semantics: 'Send again: ${e.text}',
+                                onTap: () => _sendClip(e),
+                                onHold: () => unawaited(_clipActions(e)),
+                              ),
+                          ],
+                        ],
                       ),
-                    )
-                  : ListView(
-                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      children: [
-                        if (apps.isNotEmpty) ...[
-                          section('Apps'),
-                          for (final a in apps)
-                            AppRow(
-                              app: a,
-                              onOpen: () => _closeThen((home) => unawaited(openApp(home, a.id))),
-                            ),
-                        ],
-                        if (shownItems.isNotEmpty) ...[
-                          section(q.isEmpty ? 'Most used' : 'Library'),
-                          for (final i in shownItems)
-                            sendRow(
-                              title: i.name,
-                              subtitle: i.preview,
-                              icon: Icons.bookmark_outline,
-                              semantics: 'Send ${i.name}',
-                              onTap: () => _sendItem(i),
-                              onHold: () => unawaited(showLibraryItemActions(context, ref, i)),
-                            ),
-                        ],
-                        if (clips.isNotEmpty) ...[
-                          section(q.isEmpty ? 'Recently sent' : 'Clipboard'),
-                          for (final e in clips)
-                            sendRow(
-                              title: e.text.replaceAll(RegExp(r'\s+'), ' ').trim(),
-                              icon: e.fromComputer ? Icons.download_outlined : Icons.history,
-                              semantics: 'Send again: ${e.text}',
-                              onTap: () => _sendClip(e),
-                              onHold: () => unawaited(_clipActions(e)),
-                            ),
-                        ],
-                      ],
-                    ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

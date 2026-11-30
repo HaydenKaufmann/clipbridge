@@ -41,9 +41,9 @@ void main() {
           '${t.app}/${t.widget} ${t.size.w}x${t.size.h}',
       ].join(', ');
       expect(standard.home.pages, hasLength(2));
-      expect(tiles(0), 'keys_mouse/trackpad 4x4, clipboard/actions 4x2');
+      expect(tiles(0), 'keys_mouse/trackpad 4x4, clipboard/actions 4x1, chat/prompt 4x1');
       expect(standard.homeVersion, Layout.currentHomeVersion);
-      expect(tiles(1), 'chat/prompt 4x2, library/items 4x2');
+      expect(tiles(1), 'library/items 4x4');
       for (final p in standard.home.pages) {
         expect(HomeGrid.pack(p.tiles).overflow, isEmpty);
       }
@@ -186,7 +186,7 @@ void main() {
       final page = l.pages.single;
       expect(page.title, 'PAGE');
       expect(page.id, hasLength(8));
-      expect(page.background, PageBackground.plain);
+      expect(page.background, PageBackground.grid);
       expect(page.accent, isNull);
       final grid = page.sections[0] as GridSection;
       expect(grid.blocks, hasLength(1));

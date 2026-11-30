@@ -2,7 +2,7 @@
   "format": 2,
   "name": "Home",
   "theme": {
-    "preset": "pixel_indigo"
+    "preset": "mahogany"
   },
   "home": {
     "pages": [
@@ -19,7 +19,13 @@
             "id": "t-clipboard",
             "app": "clipboard",
             "widget": "actions",
-            "size": "4x2"
+            "size": "4x1"
+          },
+          {
+            "id": "t-ask",
+            "app": "chat",
+            "widget": "prompt",
+            "size": "4x1"
           }
         ]
       },
@@ -27,16 +33,10 @@
         "id": "home-2",
         "tiles": [
           {
-            "id": "t-ask",
-            "app": "chat",
-            "widget": "prompt",
-            "size": "4x2"
-          },
-          {
             "id": "t-library",
             "app": "library",
             "widget": "items",
-            "size": "4x2"
+            "size": "4x4"
           }
         ]
       }
@@ -51,5 +51,5 @@
     "store",
     "settings"
   ],
-  "homeVersion": 4
+  "homeVersion": 5
 }
