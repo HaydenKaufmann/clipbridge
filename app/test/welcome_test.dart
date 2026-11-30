@@ -63,6 +63,16 @@ void main() {
       var done = false;
       await show(tester, WelcomeScreen(onDone: () => done = true), brightness: brightness);
       for (var page = 1; page <= 6; page++) {
+        // Long pages fade their bottom edge for scrolling: check them
+        // scrolled to the end, where every line left on screen is clear.
+        final scrolls = find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(Scrollable),
+        );
+        for (final s in tester.stateList<ScrollableState>(scrolls)) {
+          s.position.jumpTo(s.position.maxScrollExtent);
+        }
+        await tester.pump();
         await checkGuidelines(tester, 'welcome page $page');
         if (page < 6) {
           await tester.tap(find.text(page == 1 ? 'SHOW ME' : 'NEXT'));
@@ -82,7 +92,7 @@ void main() {
     await tester.tap(find.text('SHOW ME'));
     await frames(tester);
     expect(find.text('HOW IT WORKS'), findsOneWidget);
-    await tester.tap(find.text('BACK'));
+    await tester.tap(find.text('back'));
     await frames(tester);
     expect(find.text('WELCOME TO CLIPBRIDGE'), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
@@ -93,11 +103,11 @@ void main() {
       await frames(tester);
     }
     expect(find.text('SET UP'), findsOneWidget);
-    expect(find.text('SKIP'), findsNothing);
-    await tester.tap(find.text('BACK'));
+    expect(find.text('skip'), findsNothing);
+    await tester.tap(find.text('back'));
     await frames(tester);
     expect(find.text('YOUR DATA'), findsOneWidget);
-    await tester.tap(find.text('SKIP'));
+    await tester.tap(find.text('skip'));
     expect(done, isTrue);
   });
 
@@ -186,7 +196,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await show(tester, screen());
       expect(find.text('EXTENSIONS'), findsOneWidget);
-      await tester.tap(find.text('GOT IT'));
+      await tester.tap(find.text('got it'));
       await frames(tester);
       expect(find.text('EXTENSIONS'), findsNothing);
       expect((await SharedPreferences.getInstance()).getStringList(HintsSeen.prefsKey), [

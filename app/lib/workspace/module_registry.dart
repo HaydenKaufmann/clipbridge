@@ -57,7 +57,10 @@ enum ModuleGroup {
   remote('Remote'),
   clipboard('Clipboard'),
   library('Library'),
-  page('Page');
+  page('Other'),
+
+  /// Builder pieces most people never need; the picker folds them away.
+  advanced('Advanced');
 
   final String label;
   const ModuleGroup(this.label);
@@ -233,7 +236,7 @@ final builtInModules = ModuleRegistry([
     name: 'Agent status',
     description: 'Whether the desktop agent is running on the computer; tap it to test it.',
     icon: Icons.lan_outlined,
-    group: ModuleGroup.page,
+    group: ModuleGroup.advanced,
     placements: const {Placement.grid},
     spans: const [4, 2],
     height: BlockHeight.cell,
@@ -244,7 +247,7 @@ final builtInModules = ModuleRegistry([
     name: 'Not connected notice',
     description: 'A note that shows only while no dongle is connected.',
     icon: Icons.info_outline,
-    group: ModuleGroup.page,
+    group: ModuleGroup.advanced,
     placements: const {Placement.grid},
     defaultSettings: const {'message': 'Connect to a paired dongle to use this page.'},
     shownWhen: (ref, _) => !ref.watch(dongleProvider.select((s) => s.canSend)),
@@ -274,10 +277,13 @@ final builtInModules = ModuleRegistry([
     icon: Icons.download_outlined,
     group: ModuleGroup.clipboard,
     placements: const {Placement.grid, Placement.header},
-    spans: const [1],
+    spans: const [1, 2, 3, 4],
     height: BlockHeight.cell,
     square: true,
-    build: (_, b) => FetchClipboardButton(size: b.placement == Placement.header ? 44 : 54),
+    build: (_, b) => FetchClipboardButton(
+      size: b.placement == Placement.header ? 44 : 54,
+      labeled: b.placement == Placement.grid && b.block.span >= 2,
+    ),
   ),
   ModuleSpec(
     id: 'compose',
@@ -286,17 +292,20 @@ final builtInModules = ModuleRegistry([
     icon: Icons.edit_outlined,
     group: ModuleGroup.clipboard,
     placements: const {Placement.grid, Placement.header},
-    spans: const [1],
+    spans: const [1, 2, 3, 4],
     height: BlockHeight.cell,
     square: true,
-    build: (_, b) => ComposeButton(size: b.placement == Placement.header ? 44 : 54),
+    build: (_, b) => ComposeButton(
+      size: b.placement == Placement.header ? 44 : 54,
+      labeled: b.placement == Placement.grid && b.block.span >= 2,
+    ),
   ),
   ModuleSpec(
     id: 'transfer_progress',
     name: 'Transfer progress',
     description: 'A thin bar while something is being sent.',
     icon: Icons.linear_scale,
-    group: ModuleGroup.clipboard,
+    group: ModuleGroup.advanced,
     placements: const {Placement.grid},
     bleed: true,
     shownWhen: (ref, _) => ref.watch(dongleProvider.select((s) => s.progress)) != null,
@@ -357,7 +366,7 @@ final builtInModules = ModuleRegistry([
   ModuleSpec(
     id: 'library_new',
     name: 'New library item',
-    description: 'Adds an item to the selected category.',
+    description: 'Adds an item, or imports a DuckyScript, into the selected category.',
     icon: Icons.add,
     group: ModuleGroup.library,
     placements: const {Placement.header},
@@ -368,7 +377,7 @@ final builtInModules = ModuleRegistry([
     name: 'Import DuckyScript',
     description: 'Imports a DuckyScript as a macro.',
     icon: Icons.file_open_outlined,
-    group: ModuleGroup.library,
+    group: ModuleGroup.advanced,
     placements: const {Placement.header},
     build: (_, _) => const _LibraryHeaderButton(import: true),
   ),
@@ -376,7 +385,7 @@ final builtInModules = ModuleRegistry([
   // Page
   ModuleSpec(
     id: 'action_button',
-    name: 'Tool button',
+    name: 'Button',
     description: 'One tap: a library item or your own steps, the clipboard, or another page.',
     icon: Icons.bolt,
     group: ModuleGroup.page,
@@ -393,7 +402,7 @@ final builtInModules = ModuleRegistry([
     name: 'Output',
     description: 'What this app\'s commands printed: a tidy report, the raw output, earlier runs.',
     icon: Icons.terminal,
-    group: ModuleGroup.page,
+    group: ModuleGroup.advanced,
     placements: const {Placement.grid},
     build: (_, b) => OutputBlock(appId: b.page.id, appName: b.page.title),
   ),
@@ -452,10 +461,10 @@ class _LibraryHeaderButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final loaded = ref.watch(libraryProvider.select((l) => l.hasValue));
     return SquareIconButton(
-      tooltip: import ? 'Import DuckyScript' : 'New item',
+      tooltip: import ? 'Import DuckyScript' : 'Add to library',
       onPressed: !loaded
           ? null
-          : () => import ? importDuckyScript(context, ref) : newLibraryItem(context, ref),
+          : () => import ? importDuckyScript(context, ref) : addToLibrary(context, ref),
       child: Icon(import ? Icons.file_open_outlined : Icons.add),
     );
   }

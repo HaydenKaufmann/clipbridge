@@ -78,7 +78,7 @@ class VersionMismatchScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text(body, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.5)),
+                    Text(body, style: CbType.prose(13, scheme.onSurface)),
                     const SizedBox(height: 18),
                     _VersionTable(rows: _versionRows(version)),
                     const SizedBox(height: 20),
@@ -128,13 +128,8 @@ class VersionMismatchCard extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Update needed',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.tertiary),
-        ),
+      child: BlockCard(
+        borderColor: scheme.tertiary,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -144,7 +139,7 @@ class VersionMismatchCard extends StatelessWidget {
               check == VersionCheck.updateApp
                   ? 'This dongle needs a newer ClipBridge app.'
                   : 'This dongle\'s firmware is too old to pair with this app.',
-              style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45),
+              style: CbType.prose(13, scheme.onSurface),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
@@ -171,13 +166,7 @@ class _VersionTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CbColors.inset(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
+    return InsetBox(
       child: Column(
         children: [
           for (final (k, v) in rows)

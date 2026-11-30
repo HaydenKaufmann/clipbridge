@@ -90,7 +90,7 @@ class InputBatch {
     }
   }
 
-  /// Taps a media key from [HidConsumer]. Only dongles on protocol 4 or later
+  /// Taps a media key from [HidConsumer]. Only dongles on protocol 5 or later
   /// understand it (`DongleVersion.canSendMediaKeys`); older ones reject the batch.
   void consumer(int usage) {
     if (usage < 1 || usage > HidConsumer.max) {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../workspace/model.dart';
@@ -10,6 +11,12 @@ import 'theme_presets.dart';
 class CbFonts {
   static const pixel = 'Silkscreen';
   static const mono = 'JetBrainsMono';
+
+  /// The platform's text face (SF on Apple, Roboto elsewhere).
+  static String get system => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS || TargetPlatform.macOS => 'CupertinoSystemText',
+    _ => 'Roboto',
+  };
 }
 
 class CbTheme {
@@ -66,7 +73,7 @@ class CbTheme {
         style: FilledButton.styleFrom(
           shape: shape6,
           minimumSize: const Size(64, 48),
-          textStyle: headings.style(15),
+          textStyle: CbType.button(15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -140,13 +147,37 @@ class CbTheme {
         backgroundColor: scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         titleTextStyle: headings.style(16, scheme.onSurface),
-        contentTextStyle: TextStyle(
-          fontFamily: CbFonts.mono,
-          fontSize: 13,
-          color: scheme.onSurface,
-        ),
+        contentTextStyle: CbType.prose(13, scheme.onSurface),
       ),
       listTileTheme: ListTileThemeData(iconColor: scheme.primary),
+      // Chips and segments as framed blocks: card fill, thin border, small
+      // corners, mono labels; the chosen one in the primary container.
+      chipTheme: ChipThemeData(
+        backgroundColor: CbColors.card(scheme),
+        selectedColor: scheme.primaryContainer,
+        side: BorderSide(color: scheme.outlineVariant),
+        shape: shape6,
+        showCheckmark: false,
+        labelStyle: TextStyle(fontFamily: CbFonts.mono, fontSize: 12, color: scheme.onSurface),
+        secondaryLabelStyle: TextStyle(
+          fontFamily: CbFonts.mono,
+          fontSize: 12,
+          color: scheme.onPrimaryContainer,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(shape6),
+          side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(fontFamily: CbFonts.mono, fontSize: 12),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) =>
+                s.contains(WidgetState.selected) ? scheme.primaryContainer : CbColors.card(scheme),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -221,6 +252,28 @@ class CbType {
 
   /// Always the pixel font, whatever the theme (the splash and logo).
   static TextStyle pixel(double size, Color color) => CbHeadings.pixel.style(size, color);
+
+  /// Buttons, badges and status words (SEND, LEFT, NO DONGLE): bold mono,
+  /// lightly spaced, easier to read than the pixel face at button sizes.
+  /// The pixel face is kept for short headings.
+  static TextStyle button(double size, [Color? color]) => TextStyle(
+    fontFamily: CbFonts.mono,
+    fontSize: size,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1.2,
+    color: color,
+  );
+
+  /// Full sentences (tips, notes, empty states, chat replies): the phone's
+  /// own text face, which reads faster than mono at length. One point up
+  /// from the mono size it replaces, as the system face runs smaller.
+  static TextStyle prose(double size, Color color, {FontWeight? weight}) => TextStyle(
+    fontFamily: CbFonts.system,
+    fontSize: size + 1,
+    height: 1.4,
+    color: color,
+    fontWeight: weight,
+  );
 
   static TextStyle mono(double size, Color color, {FontWeight? weight}) =>
       TextStyle(fontFamily: CbFonts.mono, fontSize: size, color: color, fontWeight: weight);

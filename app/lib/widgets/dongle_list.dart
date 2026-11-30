@@ -10,6 +10,7 @@ import '../state/dongle_controller.dart';
 import '../state/layout_controller.dart';
 import '../theme/cb_theme.dart';
 import '../workspace/edit/layouts_screen.dart';
+import '../workspace/modules/block_feedback.dart';
 import 'cb_widgets.dart';
 import 'pairing_flow.dart';
 import 'version_mismatch.dart';
@@ -93,7 +94,7 @@ class _DongleListState extends ConsumerState<DongleList> {
 
     (String, Color, String?) known(KnownDongle d) {
       if (d.id == connectedId) {
-        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.outline, null);
+        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.onSurfaceVariant, null);
         if (mismatch() case (final label, final tone, final action)) {
           return (withFirmware(label, s.version?.firmwareLabel), tone, action);
         }
@@ -101,7 +102,7 @@ class _DongleListState extends ConsumerState<DongleList> {
         if (s.paired) return (withFirmware('IN USE', fw), scheme.primary, 'open ›');
         return (withFirmware('CONNECTED · NOT PAIRED', fw), scheme.tertiary, 'pair ›');
       }
-      if (d.id == s.targetId) return ('LOOKING…', scheme.outline, null);
+      if (d.id == s.targetId) return ('LOOKING…', scheme.onSurfaceVariant, null);
       if (inRange.contains(d.id)) {
         return (withFirmware('in range', d.firmware), scheme.onSurfaceVariant, 'use ›');
       }
@@ -114,7 +115,7 @@ class _DongleListState extends ConsumerState<DongleList> {
 
     (String, Color, String?) stranger(NearbyDongle d) {
       if (d.id == connectedId) {
-        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.outline, null);
+        if (s.checkingPairing) return ('CHECKING PAIRING…', scheme.onSurfaceVariant, null);
         if (mismatch() case (final label, final tone, final action)) {
           return (withFirmware(label, s.version?.firmwareLabel), tone, action);
         }
@@ -124,7 +125,7 @@ class _DongleListState extends ConsumerState<DongleList> {
           'pair ›',
         );
       }
-      if (d.id == s.targetId) return ('CONNECTING…', scheme.outline, null);
+      if (d.id == s.targetId) return ('CONNECTING…', scheme.onSurfaceVariant, null);
       return (d.rssi > -60 ? 'close by' : 'in range', scheme.onSurfaceVariant, 'pair ›');
     }
 
@@ -144,12 +145,14 @@ class _DongleListState extends ConsumerState<DongleList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionLabel('Your dongles'),
+        const SectionLabel('Paired'),
         const SizedBox(height: 8),
         if (s.known.isEmpty)
-          Text(
-            'none paired yet · pick one below to pair',
-            style: CbType.mono(12, scheme.onSurfaceVariant),
+          const BlockCard(
+            child: TipRow(
+              Icons.link_off,
+              'None yet. Pair one from Nearby below: it takes a code and a press of its BOOT button.',
+            ),
           ),
         for (final d in s.known)
           if (known(d) case (final label, final tone, final action))
@@ -169,7 +172,7 @@ class _DongleListState extends ConsumerState<DongleList> {
                 onMore: () => _dongleActions(context, ref, d),
               ),
             ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         Row(
           children: [
             const Expanded(child: SectionLabel('Nearby')),
@@ -189,14 +192,20 @@ class _DongleListState extends ConsumerState<DongleList> {
         ),
         const SizedBox(height: 4),
         if (strangers.isEmpty)
-          Text(
-            _scanning
-                ? 'looking for dongles in range…'
-                : 'no new dongles in range\n'
-                      '· plug the dongle into a computer (any USB port)\n'
-                      '· keep your phone within a few metres of it\n'
-                      '· still nothing? unplug it, plug it back in, then scan again',
-            style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.5),
+          BlockCard(
+            child: _scanning
+                ? const TipRow(Icons.bluetooth_searching, 'Looking for dongles in range…')
+                : const Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TipRow(Icons.usb, 'Plug the dongle into a computer (any USB port).'),
+                      TipRow(Icons.near_me_outlined, 'Keep your phone within a few metres of it.'),
+                      TipRow(
+                        Icons.refresh,
+                        'Still nothing? Unplug it, plug it back in, then scan again.',
+                      ),
+                    ],
+                  ),
           ),
         for (final d in strangers)
           if (stranger(d) case (final label, final tone, final action))
@@ -291,7 +300,7 @@ class _DongleRow extends StatelessWidget {
                           style: CbType.mono(11, tone, weight: connected ? FontWeight.w700 : null),
                         ),
                         if (layout case final l?)
-                          Text('layout: $l', style: CbType.mono(11, scheme.onSurfaceVariant)),
+                          Text('home screen: $l', style: CbType.mono(11, scheme.onSurfaceVariant)),
                       ],
                     ),
                   ),
@@ -303,7 +312,7 @@ class _DongleRow extends StatelessWidget {
                   ),
                 if (onMore != null)
                   IconButton(
-                    tooltip: 'Rename, layout or forget $name',
+                    tooltip: 'Rename, home screen or forget $name',
                     icon: Icon(Icons.more_horiz, color: scheme.onSurfaceVariant),
                     onPressed: onMore,
                   ),
@@ -333,8 +342,8 @@ Future<void> _dongleActions(BuildContext context, WidgetRef ref, KnownDongle d) 
           ),
           ListTile(
             leading: const Icon(Icons.dashboard_customize_outlined),
-            title: const Text('Layout'),
-            subtitle: const Text('which pages and theme this dongle uses'),
+            title: const Text('Home screen'),
+            subtitle: const Text('which apps and colours this dongle shows'),
             onTap: () {
               Navigator.pop(ctx);
               unawaited(pickLayoutFor(context, ref, d));
@@ -412,22 +421,16 @@ Future<void> confirmForgetDongle(BuildContext context, WidgetRef ref, KnownDongl
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(ctx).colorScheme.error,
-            foregroundColor: Theme.of(ctx).colorScheme.onError,
-          ),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('FORGET'),
-        ),
+        DangerButton(label: 'FORGET', onPressed: () => Navigator.pop(ctx, true)),
       ],
     ),
   );
   if (ok == true) await ref.read(dongleProvider.notifier).forgetDongle(d);
 }
 
-/// Picks which paired dongle to send to (from the status card).
-Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref) {
+/// Picks which paired dongle to send to (from the status card). With
+/// [onManage], a last row opens the full Dongles screen.
+Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref, {VoidCallback? onManage}) {
   return showModalBottomSheet<void>(
     context: context,
     builder: (ctx) => Consumer(
@@ -459,6 +462,23 @@ Future<void> showDongleSwitcher(BuildContext context, WidgetRef ref) {
                       unawaited(ref.read(dongleProvider.notifier).switchTo(d.id));
                     },
                   ),
+                if (onManage != null) ...[
+                  const Divider(),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.settings_bluetooth),
+                    title: Text('Manage dongles', style: CbType.mono(14, scheme.onSurface)),
+                    subtitle: Text(
+                      'pair, rename, update firmware',
+                      style: CbType.mono(12, scheme.onSurfaceVariant),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onManage();
+                    },
+                  ),
+                ],
               ],
             ),
           ),
@@ -493,10 +513,10 @@ Future<void> useDongle(BuildContext context, WidgetRef ref, String id, String na
   if (!ready()) {
     if (!isNew) {
       // A paired dongle: keep looking for it in the background.
-      messenger.showSnackBar(SnackBar(content: Text('Still looking for $name. Is it plugged in?')));
+      messenger.notice('Still looking for $name. Is it plugged in?');
       return;
     }
-    messenger.showSnackBar(SnackBar(content: Text('Couldn\'t connect to $name.')));
+    messenger.notice('Couldn\'t connect to $name.');
     if (previous != null) await dongle.switchTo(previous);
     return;
   }

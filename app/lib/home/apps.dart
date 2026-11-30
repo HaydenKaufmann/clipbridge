@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ai/chat_screen.dart';
+import '../ai/chat_widget.dart';
 import '../screens/dongles_screen.dart';
+import '../share/share_screen.dart';
 import '../state/layout_controller.dart';
 import '../store/extension_manifest.dart';
 import '../store/extension_store.dart';
@@ -52,6 +54,10 @@ class AppWidgetSpec {
   /// Takes every touch it gets (a trackpad), so swiping on it doesn't turn
   /// the home page; long-press its label for its menu.
   final bool capturesTouch;
+
+  /// Only does anything with a dongle connected: without one the home
+  /// screen dims it and shows how to connect one.
+  final bool needsDongle;
   final Widget Function(BuildContext context, TileContext tile) build;
 
   const AppWidgetSpec({
@@ -60,6 +66,7 @@ class AppWidgetSpec {
     required this.description,
     required this.sizes,
     this.capturesTouch = false,
+    this.needsDongle = false,
     required this.build,
   });
 }
@@ -82,6 +89,11 @@ class AppSpec {
   /// Set for store apps.
   final ExtensionManifest? manifest;
 
+  /// Whether it can have tiles on the editable home pages. The system apps
+  /// (see [systemPageApps]) can't: they're always on the fixed page before
+  /// the first one.
+  final bool onHome;
+
   const AppSpec({
     required this.id,
     required this.name,
@@ -92,10 +104,11 @@ class AppSpec {
     this.screen,
     this.widgets = const [],
     this.manifest,
+    this.onHome = true,
   }) : assert((page == null) != (screen == null));
 
   /// Whether its tiles can be taken off the home screen.
-  bool get removable => id != AppIds.settings && id != AppIds.store;
+  bool get removable => onHome;
 
   /// Its page as [layout] has it: the user's version, else the default.
   PageSpec? pageIn(Layout layout) => page == null ? null : layout.page(id) ?? page;
@@ -113,6 +126,14 @@ class AppSpec {
   ];
 }
 
+/// The apps on the fixed page before the first home page, in order: always
+/// there, and only there.
+const systemPageApps = [AppIds.store, ...defaultExtensionIds, AppIds.share, AppIds.settings];
+
+/// Apps that were on the system page once, whose tiles saved layouts lose.
+/// Dongles left it for Share: the dongle bar at the top opens it.
+const retiredSystemApps = [...systemPageApps, AppIds.dongles];
+
 abstract final class AppIds {
   static const keysMouse = 'keys_mouse';
   static const clipboard = 'clipboard';
@@ -120,6 +141,7 @@ abstract final class AppIds {
   /// Retired: History merged into Clipboard (see [RetiredApps]).
   static const history = 'history';
   static const dongles = 'dongles';
+  static const share = 'share';
   static const settings = 'settings';
   static const store = 'store';
   static const chat = 'chat';
@@ -176,6 +198,7 @@ AppSpec extensionApp(ExtensionManifest m) => AppSpec(
   kind: AppKind.extension,
   page: m.page,
   manifest: m,
+  onHome: !defaultExtensionIds.contains(m.id),
   widgets: [
     for (final w in m.widgets)
       AppWidgetSpec(
@@ -275,6 +298,7 @@ final builtInApps = <AppSpec>[
         description: 'Move and click without opening the app.',
         sizes: const [TileSize.small, TileSize.medium, TileSize.large],
         capturesTouch: true,
+        needsDongle: true,
         build: (_, t) => TrackpadTile(size: t.size),
       ),
       AppWidgetSpec(
@@ -289,6 +313,7 @@ final builtInApps = <AppSpec>[
         name: 'Key bar',
         description: 'Sticky modifiers, esc, tab and the arrows.',
         sizes: const [TileSize.wide4],
+        needsDongle: true,
         build: (_, _) => const KeyBarTile(),
       ),
     ],
@@ -301,9 +326,7 @@ final builtInApps = <AppSpec>[
     page: _page({
       'id': AppIds.clipboard,
       'title': 'CLIPBOARD',
-      'heading': 'CLIPBRIDGE',
       'icon': 'clipboard',
-      'mark': true,
       'background': 'grid',
       'actions': [
         {
@@ -332,9 +355,10 @@ final builtInApps = <AppSpec>[
           'dock': true,
           'blocks': [
             {'id': 'cb-progress', 'module': 'transfer_progress'},
-            {'id': 'cb-send', 'module': 'send_clipboard', 'span': 2},
-            {'id': 'cb-fetch', 'module': 'fetch_clipboard', 'span': 1},
-            {'id': 'cb-compose', 'module': 'compose', 'span': 1},
+            // Two rows: SEND CLIPBOARD, then GET and WRITE.
+            {'id': 'cb-send', 'module': 'send_clipboard', 'span': 4},
+            {'id': 'cb-fetch', 'module': 'fetch_clipboard', 'span': 2},
+            {'id': 'cb-compose', 'module': 'compose', 'span': 2},
           ],
         },
       ],
@@ -345,6 +369,7 @@ final builtInApps = <AppSpec>[
         name: 'Send clipboard',
         description: 'One tap sends what your phone last copied.',
         sizes: const [TileSize.wide2, TileSize.wide3, TileSize.wide4, TileSize.small],
+        needsDongle: true,
         build: (_, t) => SendTile(size: t.size),
       ),
       AppWidgetSpec(
@@ -352,6 +377,7 @@ final builtInApps = <AppSpec>[
         name: 'Send, get and type',
         description: 'Send your clipboard, get the computer\'s, or type something.',
         sizes: const [TileSize.wide4, TileSize.medium],
+        needsDongle: true,
         build: (_, t) => ClipboardActionsTile(size: t.size),
       ),
       AppWidgetSpec(
@@ -387,10 +413,19 @@ final builtInApps = <AppSpec>[
   ),
   AppSpec(
     id: AppIds.chat,
-    name: 'Chat',
+    name: 'Ask AI',
     icon: 'chat',
     kind: AppKind.system,
     screen: (_) => const ChatsScreen(),
+    widgets: [
+      AppWidgetSpec(
+        id: 'prompt',
+        name: 'Ask AI',
+        description: 'Describe a tool and start a chat right from the home screen.',
+        sizes: const [TileSize.wide4, TileSize.medium],
+        build: (_, t) => ChatPromptTile(size: t.size),
+      ),
+    ],
   ),
   AppSpec(
     id: AppIds.dongles,
@@ -399,15 +434,16 @@ final builtInApps = <AppSpec>[
     accent: ThemeRole.secondary,
     kind: AppKind.system,
     screen: (_) => const DonglesScreen(),
-    widgets: [
-      AppWidgetSpec(
-        id: 'connection',
-        name: 'Connection',
-        description: 'Which dongle is connected; tap to switch.',
-        sizes: const [TileSize.wide2, TileSize.wide4, TileSize.small],
-        build: (_, t) => ConnectionTile(size: t.size),
-      ),
-    ],
+    onHome: false,
+  ),
+  AppSpec(
+    id: AppIds.share,
+    name: 'Share',
+    icon: 'share',
+    accent: ThemeRole.secondary,
+    kind: AppKind.system,
+    screen: (_) => const ShareScreen(),
+    onHome: false,
   ),
   AppSpec(
     id: AppIds.store,
@@ -416,6 +452,7 @@ final builtInApps = <AppSpec>[
     accent: ThemeRole.tertiary,
     kind: AppKind.system,
     screen: (_) => const StoreScreen(),
+    onHome: false,
   ),
   AppSpec(
     id: AppIds.settings,
@@ -424,5 +461,6 @@ final builtInApps = <AppSpec>[
     accent: ThemeRole.neutral,
     kind: AppKind.system,
     screen: (_) => const SettingsScreen(),
+    onHome: false,
   ),
 ];

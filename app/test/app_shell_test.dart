@@ -139,7 +139,7 @@ void main() {
     );
     await _openApp(tester, 'Dongles');
 
-    expect(find.text('YOUR DONGLES'), findsOneWidget);
+    expect(find.text('PAIRED'), findsOneWidget);
     expect(find.text('Work Mac'), findsOneWidget);
     expect(find.text('in range'), findsOneWidget);
     expect(find.text('ClipBridge-1A2B'), findsOneWidget);
@@ -155,7 +155,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(dongle.picked, ['AA:01']);
-    expect(find.text('YOUR DONGLES'), findsNothing);
+    expect(find.text('PAIRED'), findsNothing);
     expect(find.text('WORK MAC'), findsOneWidget, reason: 'the dongle bar names it');
   });
 
@@ -169,12 +169,12 @@ void main() {
 
     await tester.tap(find.text('ClipBridge-1A2B'));
     await tester.pumpAndSettle();
-    expect(find.text('Pair with ClipBridge'), findsOneWidget);
+    expect(find.text('PAIR WITH CLIPBRIDGE'), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(dongle.picked, ['BB:02', 'AA:01']);
-    expect(find.text('YOUR DONGLES'), findsNothing, reason: 'back on the paired one, so home');
+    expect(find.text('PAIRED'), findsNothing, reason: 'back on the paired one, so home');
   });
 
   testWidgets('the dongle in use goes home with "open", and the dongle bar opens Dongles', (
@@ -189,11 +189,11 @@ void main() {
 
     await tester.tap(find.text('open ›'));
     await tester.pumpAndSettle();
-    expect(find.text('YOUR DONGLES'), findsNothing);
+    expect(find.text('PAIRED'), findsNothing);
 
     await tester.tap(find.text('WORK MAC'));
     await tester.pumpAndSettle();
-    expect(find.text('YOUR DONGLES'), findsOneWidget);
+    expect(find.text('PAIRED'), findsOneWidget);
   });
 
   testWidgets('first launch shows the welcome, then the walkthrough; both are remembered', (
@@ -222,12 +222,12 @@ void main() {
     await _openClipboard(tester);
 
     expect(find.text('GETTING STARTED · 1/3'), findsOneWidget);
-    await tester.tap(find.text('Next →'));
+    await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
     expect(find.text('GETTING STARTED · 2/3'), findsOneWidget);
-    await tester.tap(find.text('Next →'));
+    await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Got it'));
+    await tester.tap(find.text('GOT IT'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('GETTING STARTED'), findsNothing);
@@ -247,7 +247,7 @@ void main() {
   testWidgets('skipping the welcome goes home and is remembered', (tester) async {
     SharedPreferences.setMockInitialValues({Walkthrough.seenKey: true});
     await _pump(tester);
-    await tester.tap(find.text('SKIP'));
+    await tester.tap(find.text('skip'));
     await tester.pumpAndSettle();
     expect(find.text('WELCOME TO CLIPBRIDGE'), findsNothing);
     expect((await SharedPreferences.getInstance()).getBool(WelcomeController.seenKey), isTrue);
@@ -257,7 +257,7 @@ void main() {
     await _pump(tester);
     await _openClipboard(tester);
     expect(find.textContaining('GETTING STARTED'), findsNothing);
-    expect(find.text('SEND CLIPBOARD'), findsOneWidget);
+    expect(find.byTooltip('Sends whatever your phone last copied'), findsOneWidget);
   });
 
   testWidgets('icons open apps, the home bar comes back, the status card opens Dongles', (
@@ -275,7 +275,7 @@ void main() {
     await _openClipboard(tester);
     await tester.tap(find.text('SEARCHING…'));
     await tester.pumpAndSettle();
-    expect(find.text('RECENT ACTIVITY'), findsOneWidget);
+    expect(find.text('ACTIVITY'), findsOneWidget);
   });
 
   testWidgets('help explains the screen and can replay the walkthrough', (tester) async {

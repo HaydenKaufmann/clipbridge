@@ -46,13 +46,18 @@ agree byte for byte) are written up in
 - **Clipboard history** on the phone, with full-text search, pins, swipe-to-delete and resend.
 - **Remote control:** trackpad (tap, two-finger tap, two-finger scroll, hold-to-drag), live
   typing through the iOS keyboard, and ⌘ ⌃ ⌥ ⇧ shortcuts with special keys.
-- **Library** of saved text, shortcuts and macros (keys, text and pauses), with Face ID-locked
-  categories. Macros can be imported from and exported to a subset of
-  [DuckyScript](docs/getting-started.md#duckyscript).
-- **Make it your own app:** pages of blocks (trackpad, key bar, lists, clipboard buttons) and
-  one-tap tool buttons, edited on the phone; a layout and theme per dongle; templates; and
-  layouts that copy between phones as text. See
-  [Make it yours](docs/getting-started.md#make-it-yours).
+- **Home screen like an iPhone's:** pages of apps and live widgets (trackpad, send/get,
+  Library, Ask AI) that you drag, resize and rearrange; search across apps, snippets and
+  history; transfer progress in the Dynamic Island.
+- **Library** of saved snippets, shortcuts and macros (keys, text and pauses), with Face
+  ID-locked categories and [DuckyScript](docs/getting-started.md#duckyscript) import/export.
+- **Build your own apps** from blocks on the phone, or get them from a **signed store**
+  whose apps can run sandboxed JavaScript. Share apps and home screens as `.clipbridge`
+  files, reviewed before import. See [Make it yours](docs/getting-started.md#make-it-yours).
+- **Ask AI** (optional, your own key): builds apps and snippets, reads clipboards and
+  history with per-use permission, and can run commands on the computer through the agent,
+  each one approved on the phone. See [docs/ai.md](docs/ai.md).
+- **Signed firmware updates over Bluetooth** (ECDSA P-256, rollback-protected).
 - **Large transfers** are chunked over BLE and reassembled in the dongle's PSRAM; images are
   downscaled on the phone first.
 
@@ -119,9 +124,9 @@ xcrun devicectl device install app --device <device-id> build/ios/iphoneos/Runne
 cargo install --path agent && clipbridge-agent install
 ```
 
-Then pair: open the app, hold the dongle's **BOOT** button for 2 s until its light blinks,
-tap **Pair**, check that the code on your phone matches the one the dongle types on your
-computer, press **BOOT** once more and tap **Codes match**.
+Then pair: open the app and tap **Pair** on the dongle it finds. A new dongle opens its
+pairing window by itself (to re-pair, hold **BOOT** for 2 s). Check that the code on your
+phone matches the one shown on your computer, then press **BOOT** once to confirm.
 
 ## Documentation
 
@@ -136,23 +141,21 @@ computer, press **BOOT** once more and tap **Codes match**.
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms and fixes |
 | [firmware/README.md](firmware/README.md) · [app/README.md](app/README.md) · [agent/README.md](agent/README.md) | Per-component guides and code maps |
 
-## Status
+## By the numbers
 
-All seven phases of the original plan are done, plus remote control and more since:
-
-1. BLE advertising and GATT service
-2. Flutter app connects and writes
-3. USB HID keyboard output
-4. End-to-end encryption and pairing
-5. Clipboard history, search and pins
-6. USB CDC desktop agent (clipboard mode)
-7. Chunked transfers for long text and images
-8. Trackpad and live keyboard
-
-Since then: signed firmware updates over Bluetooth, several dongles per phone, a library of
-snippets and macros, a home screen of apps and widgets, a signed extension store, an
-optional AI chat that builds extensions with your own key, and installing the agent from
-the phone.
+- **Three codebases, one protocol:** about 7,000 lines of C (firmware), 44,000 of Dart (app,
+  a quarter of it tests) and 1,500 of Rust (agent), plus a Python reference implementation.
+- **Tests:** ~480 Flutter tests (unit, widget and accessibility); 130 firmware unit tests
+  run on the host under AddressSanitizer and UBSan; agent tests in Rust; shared crypto test
+  vectors that the Python, C and Dart implementations must all match byte for byte, also
+  checked by a self-test on the dongle at every boot.
+- **CI** on every pull request: clang-format and cppcheck, firmware host tests, the ESP-IDF
+  build, `flutter analyze` and tests, `cargo clippy` and tests. Tagged releases build
+  firmware and agent binaries for macOS, Linux and Windows.
 
 Known limitations and ideas for what's next are listed in
 [docs/architecture.md](docs/architecture.md#limitations-and-future-work).
+
+## License
+
+[MIT](LICENSE)

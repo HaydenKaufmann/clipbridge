@@ -19,7 +19,7 @@ class PauseSegment extends MacroSegment {
 
 /// Runs library items. Text items go through the normal send path, so they
 /// paste in clipboard mode and are typed otherwise; shortcuts and macros are
-/// always keystrokes. Media key steps need a dongle on protocol 4 or later
+/// always keystrokes. Media key steps need a dongle on protocol 5 or later
 /// ([usesMediaKeys] says whether a macro has any); older ones reject the batch.
 class MacroRunner {
   final Future<void> Function(String text) sendText;

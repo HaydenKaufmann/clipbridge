@@ -23,6 +23,10 @@ pub enum DeviceLine<'a> {
     Get(&'a str),
     /// The phone is checking the agent is there; answer with [`pong`].
     Ping(&'a str),
+    /// Show this pairing code (6 digits) until [`DeviceLine::PairDone`].
+    PairCode(&'a str),
+    /// Pairing was confirmed or gave up: close the code window.
+    PairDone,
     /// A command request from the phone (JSON, docs/app-commands.md); answer with [`runout`].
     Run { id: &'a str, request: Vec<u8> },
     /// A protocol line we couldn't make sense of.
@@ -57,6 +61,13 @@ pub fn parse(line: &str) -> DeviceLine<'_> {
             Some(id) if is_request_id(id) => DeviceLine::Ping(id),
             _ => DeviceLine::Malformed(line),
         },
+        Some("PAIRCODE") => match parts.next() {
+            Some(code) if code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()) => {
+                DeviceLine::PairCode(code)
+            }
+            _ => DeviceLine::Malformed(line),
+        },
+        Some("PAIRDONE") => DeviceLine::PairDone,
         Some("RUN") => match (parts.next(), parts.next()) {
             (Some(id), Some(b64)) if is_request_id(id) => match STANDARD.decode(b64) {
                 Ok(request) => DeviceLine::Run { id, request },
@@ -94,9 +105,12 @@ pub fn runout(id: &str, reply: &str) -> String {
     format!("{PREFIX}RUNOUT {id} {}\n", STANDARD.encode(reply))
 }
 
+/// What this agent can do beyond the basics, listed after the version in HELLO.
+pub const CAPABILITIES: &str = "paircode";
+
 pub fn hello() -> String {
     format!(
-        "{PREFIX}HELLO {}/{}\n",
+        "{PREFIX}HELLO {}/{} {CAPABILITIES}\n",
         env!("CARGO_PKG_NAME"),
         env!("CARGO_PKG_VERSION")
     )
@@ -240,8 +254,26 @@ mod tests {
     }
 
     #[test]
+    fn parses_pairing_lines() {
+        assert_eq!(
+            parse("#CB1 PAIRCODE 012345\n"),
+            DeviceLine::PairCode("012345")
+        );
+        assert!(matches!(
+            parse("#CB1 PAIRCODE 12345"),
+            DeviceLine::Malformed(_)
+        ));
+        assert!(matches!(
+            parse("#CB1 PAIRCODE 12345a"),
+            DeviceLine::Malformed(_)
+        ));
+        assert_eq!(parse("#CB1 PAIRDONE\r\n"), DeviceLine::PairDone);
+    }
+
+    #[test]
     fn formats_replies() {
         assert!(hello().starts_with("#CB1 HELLO clipbridge-agent/"));
+        assert!(hello().ends_with(" paircode\n"));
         assert_eq!(ack("3"), "#CB1 ACK 3\n");
         assert_eq!(nak("3", "no\nclipboard"), "#CB1 NAK 3 no clipboard\n");
     }

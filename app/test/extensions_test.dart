@@ -10,6 +10,8 @@ import 'package:clipbridge/ble/known_dongle.dart';
 import 'package:clipbridge/home/apps.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/home_screen.dart';
+import 'package:clipbridge/home/tile_menu.dart';
+import 'package:clipbridge/home/search_screen.dart';
 import 'package:clipbridge/state/dongle_controller.dart';
 import 'package:clipbridge/state/layout_controller.dart';
 import 'package:clipbridge/store/extension_manifest.dart';
@@ -31,8 +33,6 @@ class _NoDongle extends DongleController {
   @override
   Future<List<NearbyDongle>> scanNearby({Duration duration = Duration.zero}) async => [];
 }
-
-final _catalogue = Catalogue.parse(bundledIndex);
 
 /// Extensions taken out of the Store for now, kept as fixtures for the model tests.
 ExtensionManifest _fixture(String id) => ExtensionManifest.fromJson(
@@ -153,6 +153,7 @@ void main() {
 
     Future<ProviderContainer> container() async {
       SharedPreferences.setMockInitialValues({});
+      final store = await sampleStore();
       repo = MemoryLayoutRepository();
       await repo.insert(standardLayout(), makeDefault: true);
       await repo.insert(classicLayout());
@@ -160,7 +161,7 @@ void main() {
         overrides: [
           layoutRepositoryProvider.overrideWith((_) async => repo),
           dongleProvider.overrideWith(_NoDongle.new),
-          ...offlineStore(),
+          ...store,
         ],
       );
       addTearDown(c.dispose);
@@ -212,8 +213,8 @@ void main() {
 
     test('an older installed version shows as an update', () async {
       final c = await container();
-      final newer = _catalogue.byId('library')!;
-      final older = ExtensionManifest.fromJson({...newer.toJson(), 'version': '1.0.0'});
+      final newer = ExtensionManifest.fromJson(sampleExtension);
+      final older = ExtensionManifest.fromJson({...newer.toJson(), 'version': '0.0.1'});
       await c.read(installedExtensionsProvider.notifier).install(older);
       expect(c.read(storeUpdatesProvider).map((u) => u.$2.version), [newer.version]);
 
@@ -252,7 +253,11 @@ void main() {
       expect(l.legacy, isFalse);
       expect(l.name, 'Old');
       expect(l.theme.preset, 'amber');
-      expect(l.home.hasIcon(AppIds.store), isTrue);
+      expect(
+        l.home.tiles.map((t) => t.app),
+        contains(AppIds.keysMouse),
+        reason: 'the standard home',
+      );
       expect(l.pages, isEmpty);
     });
   });
@@ -270,18 +275,20 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       repo = MemoryLayoutRepository();
+      final store = (await tester.runAsync(sampleStore))!;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             layoutRepositoryProvider.overrideWith((_) async => repo),
             firstLayoutProvider.overrideWithValue(() async => standardLayout()),
             dongleProvider.overrideWith(_NoDongle.new),
-            ...offlineStore(),
+            ...store,
           ],
           child: MaterialApp(theme: CbTheme.light(), home: const HomeScreen()),
         ),
       );
       await tester.pumpAndSettle();
+      // Page view index 0 is the system page; the standard home opens on 1.
     }
 
     Layout saved(WidgetTester tester) => repo.layouts.values.single.$1;
@@ -294,45 +301,44 @@ void main() {
 
     testWidgets('GET asks about permissions, then the icon is on the home screen', (tester) async {
       await pump(tester);
+      await showHomePage(tester, 0);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
       // Rows are built as they scroll into view.
       await tester.scrollUntilVisible(
-        button('DuckyScript Runner'),
+        button(sampleName),
         200,
         scrollable: find
             .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
             .first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(button('DuckyScript Runner'));
+      await tester.tap(button(sampleName));
       await tester.pumpAndSettle();
-      expect(find.text('GET DUCKYSCRIPT RUNNER?'), findsOneWidget);
-      expect(find.text('Runs DuckyScript'), findsOneWidget);
+      expect(find.text('GET SHORTCUT DECK?'), findsOneWidget);
+      expect(find.text('Presses keys and shortcuts'), findsOneWidget);
       await tester.tap(find.text('INSTALL'));
       await tester.pumpAndSettle();
-      expect(
-        find.descendant(of: button('DuckyScript Runner'), matching: find.text('OPEN')),
-        findsOneWidget,
-      );
-      expect(saved(tester).home.hasIcon('ducky'), isTrue);
+      expect(find.descendant(of: button(sampleName), matching: find.text('OPEN')), findsOneWidget);
+      expect(saved(tester).home.hasIcon(sampleId), isTrue);
     });
 
     testWidgets('"not now" installs nothing; search and categories filter', (tester) async {
       await pump(tester);
+      await showHomePage(tester, 0);
       await tester.tap(find.text('Store'));
       await tester.pumpAndSettle();
       expect(find.text('Library & Macros'), findsNothing, reason: 'built in now');
-      await tester.tap(button('DuckyScript Runner'));
+      expect(find.text('Computer Setup'), findsNothing, reason: 'it comes with the app');
+      await tester.tap(button(sampleName));
       await tester.pumpAndSettle();
       await tester.tap(find.text('not now'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('ducky'), isFalse);
+      expect(saved(tester).home.hasIcon(sampleId), isFalse);
 
-      await tester.enterText(find.byType(TextField), 'ducky');
+      await tester.enterText(find.byType(TextField), 'deck');
       await tester.pumpAndSettle();
-      expect(find.text('DuckyScript Runner'), findsOneWidget);
-      expect(find.text('Computer Setup'), findsNothing);
+      expect(find.text(sampleName), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), '');
       await tester.pumpAndSettle();
@@ -347,50 +353,124 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Utilities'));
       await tester.pumpAndSettle();
-      expect(find.text('Computer Setup'), findsOneWidget);
-      expect(find.text('DuckyScript Runner'), findsNothing);
+      expect(find.text(sampleName), findsNothing, reason: 'a developer tool');
     });
 
-    testWidgets('a tile\'s menu turns an icon into a widget, and back', (tester) async {
+    testWidgets('a tile\'s menu turns a widget into an icon, and back', (tester) async {
       await pump(tester);
-      await tester.longPress(find.text('Settings').last);
+      Iterable<HomeTile> clipboard() => saved(tester).home.tiles.where((t) => t.app == 'clipboard');
+      await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
-      expect(find.text('Remove from Home'), findsNothing, reason: 'Settings always stays');
-      await tester.tapAt(const Offset(20, 20));
+      await tester.tap(find.text('Change size'));
       await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('icon').first);
+      await tester.pumpAndSettle();
+      expect(clipboard().single.isIcon, isTrue);
 
       await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Change size'));
+      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('4 by 2').first);
       await tester.pumpAndSettle();
-      final grown = saved(tester).home.tiles.where((t) => t.app == 'clipboard' && !t.isIcon);
-      expect(grown.map((t) => t.size), contains(TileSize.medium));
-      expect(saved(tester).home.pages, hasLength(2), reason: 'the bigger widget pushed tiles on');
+      expect(clipboard().single.size, TileSize.medium);
+    });
+
+    testWidgets('the system page only opens apps: no menu, no remove', (tester) async {
+      await pump(tester);
+      await showHomePage(tester, 0);
+      expect(find.bySemanticsLabel('System apps page'), findsOneWidget);
+      for (final name in ['Store', 'Settings', 'Share']) {
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+      await tester.longPress(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove from home'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
     });
 
     testWidgets('remove from Home, then undo', (tester) async {
       await pump(tester);
+      bool onHome() => saved(tester).home.tiles.any((t) => t.app == 'clipboard');
       await tester.longPress(find.text('Clipboard').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remove from Home'));
+      await tester.tap(find.text('Remove from home'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('clipboard'), isFalse);
+      expect(onHome(), isFalse);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
-      expect(saved(tester).home.hasIcon('clipboard'), isTrue);
+      expect(onHome(), isTrue);
     });
 
-    testWidgets('wiggle mode shows remove badges except on Settings and Store', (tester) async {
+    testWidgets('wiggle mode shows remove badges on the home pages', (tester) async {
       await pump(tester);
       final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
       c.read(homeEditingProvider.notifier).set(true);
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.bySemanticsLabel('Remove Clipboard from Home'), findsWidgets);
       expect(find.bySemanticsLabel('Remove Settings from Home'), findsNothing);
-      expect(find.bySemanticsLabel('Remove Store from Home'), findsNothing);
       await tester.tap(find.text('DONE'));
       await tester.pumpAndSettle();
       expect(c.read(homeEditingProvider), isFalse);
+    });
+
+    testWidgets('search finds an app and opens it', (tester) async {
+      await pump(tester);
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(of: find.byType(HomeSearchScreen), matching: find.byType(TextField)),
+        'remo',
+      );
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Remote').last);
+      await tester.pumpAndSettle();
+      expect(find.text('REMOTE'), findsWidgets);
+      expect(find.byType(HomeSearchScreen), findsNothing);
+    });
+
+    testWidgets('holding the page dots hides a page; the home screen skips it', (tester) async {
+      await pump(tester);
+      // The overview draws page 2's Library widget, whose list keeps
+      // loading here (no database), so step frames instead of settling.
+      Future<void> step() async {
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+      }
+
+      expect(find.bySemanticsLabel('Page 1 of 2'), findsOneWidget);
+      await tester.longPress(find.bySemanticsLabel('Page 1 of 2'));
+      await step();
+      expect(find.text('PAGES'), findsOneWidget);
+      await tester.tap(find.byTooltip('Hide this page').last);
+      await step();
+      expect(saved(tester).home.pages[1].hidden, isTrue);
+      expect(find.byTooltip('One page must stay shown'), findsOneWidget);
+      await tester.tap(find.text('DONE'));
+      await step();
+      expect(find.bySemanticsLabel('Page 1 of 1'), findsOneWidget);
+    });
+
+    testWidgets('in wiggle mode a tap opens the menu beside the tile', (tester) async {
+      await pump(tester);
+      final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+      c.read(homeEditingProvider.notifier).set(true);
+      await tester.pump(const Duration(milliseconds: 300));
+      final label = find.text('Clipboard').last;
+      // The whole tile (a widget here), not just its name.
+      final tile = tester.getRect(
+        find.ancestor(of: label, matching: find.byType(AnimatedPositioned)).first,
+      );
+      await tester.tap(label);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final menu = tester.getRect(find.byType(TileMenu));
+      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+      // Just below or just above the tile, not in the middle of the screen.
+      final beside = (menu.top - tile.bottom).abs() < 40 || (tile.top - menu.bottom).abs() < 80;
+      expect(beside, isTrue, reason: 'tile $tile, menu $menu, screen $screen');
     });
   });
 }

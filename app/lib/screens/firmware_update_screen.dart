@@ -156,7 +156,7 @@ class _FirmwareUpdateScreenState extends ConsumerState<FirmwareUpdateScreen> {
                         'The dongle only installs firmware signed with the ClipBridge release '
                         'key, and goes back to its current firmware if the new one fails to '
                         'start. Pairing and the dongle\'s name are kept.',
-                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                        style: CbType.prose(12, scheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 14),
                       if (!sending && _phase != _Phase.done) ...[
@@ -208,7 +208,7 @@ class _FirmwareUpdateScreenState extends ConsumerState<FirmwareUpdateScreen> {
                         Text(
                           'Installed. The dongle is restarting and reconnects by itself in a few '
                           'seconds.',
-                          style: CbType.mono(13, scheme.primary).copyWith(height: 1.45),
+                          style: CbType.prose(13, scheme.primary),
                         ),
                       ],
                       if (_error case final error?) ...[
@@ -314,13 +314,8 @@ class _ImageCard extends StatelessWidget {
     return Semantics(
       container: true,
       label: 'Selected firmware',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.primary),
-        ),
+      child: BlockCard(
+        borderColor: scheme.primary,
         child: Column(
           children: [
             for (final (k, v) in rows)

@@ -9,6 +9,7 @@ import '../library/library_item.dart';
 import '../library/macro_step.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
+import '../workspace/modules/block_feedback.dart';
 import 'library_editor.dart';
 
 /// Opens the DuckyScript importer; returns the saved macro, if any.
@@ -70,9 +71,7 @@ class _DuckyImportState extends State<DuckyImport> {
     });
   }
 
-  void _snack(String msg) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
+  void _snack(String msg) => showBlockNotice(context, msg);
 
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -152,7 +151,7 @@ class _DuckyImportState extends State<DuckyImport> {
                     Text(
                       'STRING, STRINGLN, DELAY, DEFAULT_DELAY, REPEAT, REM and keys like '
                       'ENTER or GUI r. Anything else is refused.',
-                      style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                      style: CbType.prose(12, scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 12),
                     Row(

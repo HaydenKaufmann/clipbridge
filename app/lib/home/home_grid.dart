@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/dongle_controller.dart';
 import '../store/store_screen.dart';
 import '../theme/cb_theme.dart';
+import '../widgets/fit_text.dart';
 import '../workspace/model.dart';
 import '../workspace/role_colors.dart';
 import 'app_screen.dart';
@@ -15,38 +19,48 @@ import 'pixel_icons.dart';
 
 /// Cell sizes for a home page of [size]: four columns and six rows, with a
 /// tile's box inset in its cells so icons line up and there's room for
-/// labels under them.
+/// labels under them. Rows are spaced evenly: the gap above the first row,
+/// between rows, and below the last one (before the page dots) is the same.
 class TileGeometry {
   static const side = 10.0;
-  static const top = 6.0;
   static const labelGap = 4.0;
   static const labelHeight = 14.0;
 
   final Size size;
   late final double cellW = (size.width - side * 2) / HomeGrid.columns;
-  late final double cellH = size.height / HomeGrid.rows;
+  late final double _roughCellH = size.height / HomeGrid.rows;
 
   /// The side of an icon.
   late final double icon = math.min(
     64.0,
-    math.min(cellW - 18, cellH - top - labelGap - labelHeight - 6),
+    math.min(cellW - 18, _roughCellH - labelGap - labelHeight - 12),
   );
   late final double insetX = (cellW - icon) / 2;
 
+  /// One row's icon (or widget row) with its label.
+  late final double _row = icon + labelGap + labelHeight;
+
+  /// The vertical gap above, between and below the rows.
+  late final double gap = math.max(0.0, (size.height - HomeGrid.rows * _row) / (HomeGrid.rows + 1));
+
+  /// From one row's top to the next one's.
+  late final double pitch = _row + gap;
+
   TileGeometry(this.size);
 
-  /// The tile's box (icon or widget), without its label.
+  /// The tile's box (icon or widget), without its label. A widget spans the
+  /// gaps between its rows, so its label lines up with icons' labels.
   Rect box(int col, int row, TileSize s) => Rect.fromLTWH(
     side + col * cellW + insetX,
-    row * cellH + top,
+    gap + row * pitch,
     s.w * cellW - insetX * 2,
-    (s.h - 1) * cellH + icon,
+    (s.h - 1) * pitch + icon,
   );
 
   /// The cell a tile whose box's top-left is at [p] would snap to.
   (int, int) cellNear(Offset p) => (
     ((p.dx - side - insetX) / cellW).round().clamp(0, HomeGrid.columns - 1),
-    ((p.dy - top) / cellH).round().clamp(0, HomeGrid.rows - 1),
+    ((p.dy - gap) / pitch).round().clamp(0, HomeGrid.rows - 1),
   );
 }
 
@@ -62,7 +76,9 @@ class TileGrid extends StatelessWidget {
   final void Function(HomeTile, LongPressStartDetails, BuildContext) onPressStart;
   final void Function(HomeTile, LongPressMoveUpdateDetails, BuildContext) onPressMove;
   final void Function(HomeTile) onPressEnd;
-  final void Function(HomeTile) onMenu;
+
+  /// Opens [HomeTile]'s menu beside it, at its place on screen.
+  final void Function(HomeTile, Rect?) onMenu;
   final void Function(HomeTile) onRemove;
 
   const TileGrid({
@@ -110,7 +126,7 @@ class TileGrid extends StatelessWidget {
           geo: geo,
           editing: editing,
           onOpen: app == null ? null : () => onOpen(app, globalRectOf(tileContext)),
-          onMenu: () => onMenu(tile),
+          onMenu: () => onMenu(tile, globalRectOf(tileContext)),
         ),
       ),
     );
@@ -243,7 +259,7 @@ class TileView extends StatelessWidget {
 
     Widget box;
     if (app == null || (tile.widget != null && widgetSpec == null)) {
-      box = _Frame(
+      box = TileFrame(
         child: Center(
           child: Icon(Icons.help_outline, color: scheme.error, size: geo.icon * 0.4),
         ),
@@ -268,58 +284,118 @@ class TileView extends StatelessWidget {
       );
       if (editing || lifted) {
         content = IgnorePointer(child: content);
+        if (widgetSpec.needsDongle) content = _NeedsDongle(dimOnly: true, child: content);
+      } else if (widgetSpec.needsDongle) {
+        content = _NeedsDongle(child: widgetSpec.capturesTouch ? _eager(content) : content);
       } else if (widgetSpec.capturesTouch) {
-        // Keep swipes on it from turning the page.
-        content = RawGestureDetector(
-          gestures: {
-            EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-              EagerGestureRecognizer.new,
-              (_) {},
-            ),
-          },
-          child: content,
-        );
+        content = _eager(content);
       }
       box = GestureDetector(
         behavior: HitTestBehavior.translucent,
         onTap: editing ? onMenu : null,
-        child: _Frame(lifted: lifted, child: content),
+        child: TileFrame(lifted: lifted, child: content),
       );
     }
 
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: box),
         const SizedBox(height: TileGeometry.labelGap),
         SizedBox(
           height: TileGeometry.labelHeight,
+          // The same plain name under every tile. Under a widget it's also
+          // the way into the app (the widget's own taps belong to it), so
+          // the whole row takes the tap.
           child: GestureDetector(
-            // The icon above is the button for screen readers.
+            behavior: HitTestBehavior.opaque,
+            // The icon above, or "Open" on the widget, is the button for
+            // screen readers.
             excludeFromSemantics: true,
             onTap: editing ? onMenu : onOpen,
             child: ExcludeSemantics(
-              excluding: widgetSpec == null,
-              child: Text(
-                name,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: CbType.mono(10, scheme.onSurface, weight: FontWeight.w500),
-              ),
+              child: // As on iOS, a name may use the whole cell, gaps included,
+                  // and shrinks a little before it's cut off.
+                  OverflowBox(
+                    minWidth: 0,
+                    maxWidth: geo.cellW * tile.size.w - 4,
+                    child: FitText(
+                      name,
+                      textAlign: TextAlign.center,
+                      minSize: 9,
+                      style: CbType.mono(10, scheme.onSurface, weight: FontWeight.w500),
+                    ),
+                  ),
             ),
           ),
         ),
       ],
     );
+    final open = editing ? onMenu : onOpen;
+    if (widgetSpec == null || open == null) return column;
+    return Semantics(
+      container: true,
+      label: name,
+      customSemanticsActions: {CustomSemanticsAction(label: 'Open $name'): open},
+      child: column,
+    );
   }
 }
 
-class _Frame extends StatelessWidget {
+/// Keeps swipes on a widget that takes every touch (a trackpad) from
+/// turning the page.
+Widget _eager(Widget child) => RawGestureDetector(
+  gestures: {
+    EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+      EagerGestureRecognizer.new,
+      (_) {},
+    ),
+  },
+  child: child,
+);
+
+/// A widget that needs a dongle, as it is: live with one connected; without,
+/// dimmed and untouchable. The header already says there's no dongle, so the
+/// widget adds no prompt of its own; tapping it opens Dongles. [dimOnly]
+/// dims it without the tap, for wiggle mode, where taps open the tile's menu.
+class _NeedsDongle extends ConsumerWidget {
+  final Widget child;
+  final bool dimOnly;
+
+  const _NeedsDongle({required this.child, this.dimOnly = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (canSend, paired) = ref.watch(
+      dongleProvider.select((s) => (s.canSend, s.known.isNotEmpty)),
+    );
+    if (canSend) return child;
+    final dimmed = Opacity(
+      opacity: 0.3,
+      child: ExcludeSemantics(child: IgnorePointer(child: child)),
+    );
+    if (dimOnly) return dimmed;
+    return Semantics(
+      button: true,
+      label: paired ? 'Connect your dongle to use this' : 'Pair a dongle to use this',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(openApp(context, AppIds.dongles)),
+        child: dimmed,
+      ),
+    );
+  }
+}
+
+/// A widget tile's card: the frame the home screen draws around a widget.
+class TileFrame extends StatelessWidget {
   final Widget child;
   final bool lifted;
 
-  const _Frame({required this.child, this.lifted = false});
+  const TileFrame({super.key, required this.child, this.lifted = false});
+
+  static const radius = 14.0;
 
   @override
   Widget build(BuildContext context) {
@@ -328,7 +404,7 @@ class _Frame extends StatelessWidget {
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: CbColors.card(scheme),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: scheme.outlineVariant),
         boxShadow: lifted ? CbColors.glow(scheme, blur: 20) : null,
       ),
@@ -431,29 +507,43 @@ class _RemoveBadge extends StatelessWidget {
   }
 }
 
+/// The page dots under the grid: a hollow square for the fixed system page,
+/// then a dot per home page.
 class PageDots extends StatelessWidget {
   final int count;
   final int current;
 
-  const PageDots({super.key, required this.count, required this.current});
+  /// On the system page (then [current] is ignored).
+  final bool onSystem;
+  const PageDots({super.key, required this.count, required this.current, this.onSystem = false});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: 'Page ${current + 1} of $count',
+      label: onSystem ? 'System apps page' : 'Page ${current + 1} of $count',
       child: SizedBox(
         height: 22,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Container(
+              width: 7,
+              height: 7,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: onSystem ? scheme.primary : null,
+                border: Border.all(color: onSystem ? scheme.primary : scheme.outline),
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
             for (var i = 0; i < count; i++)
               Container(
                 width: 7,
                 height: 7,
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
-                  color: i == current ? scheme.primary : scheme.outlineVariant,
+                  color: i == current && !onSystem ? scheme.primary : scheme.outline,
                   borderRadius: BorderRadius.circular(1),
                 ),
               ),

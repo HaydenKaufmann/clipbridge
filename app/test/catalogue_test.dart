@@ -213,13 +213,13 @@ void main() {
       final live = (await tester.runAsync(() => signWithTestKey(indexWith(sequence: 2))))!;
       await pump(tester, () async => live);
       expect(find.textContaining('Up to date'), findsOneWidget);
-      expect(find.text('DuckyScript Runner'), findsOneWidget);
+      expect(find.text(sampleName), findsOneWidget);
     });
 
     testWidgets('offline, it shows the list that came with the app and says so', (tester) async {
       await pump(tester, () async => throw const CatalogueError('Couldn\'t reach the store.'));
       expect(find.textContaining('Showing the list that came with the app'), findsOneWidget);
-      expect(find.text('DuckyScript Runner'), findsOneWidget);
+      expect(find.text(sampleName), findsOneWidget);
     });
   });
 }

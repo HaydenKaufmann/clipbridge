@@ -51,5 +51,13 @@ bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t
 /* Press and release a consumer-control usage (HID page 0x0C), e.g. 0xCD play/pause. */
 bool usb_hid_consumer(uint16_t usage);
 
+/*
+ * Open the computer's search box, for a host type from cb_protocol.h: Cmd+Space
+ * (Spotlight) on CB_HOST_MACOS, a lone Windows/Super key tap on CB_HOST_WINDOWS and
+ * CB_HOST_LINUX. Returns false for CB_HOST_UNKNOWN or if the key can't be queued.
+ * The box takes a moment to open: wait before typing into it.
+ */
+bool usb_keyboard_open_search(uint8_t host);
+
 /* Release all keys, mouse buttons and media keys. */
 void usb_hid_release_all(void);

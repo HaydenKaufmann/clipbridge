@@ -7,13 +7,10 @@ import 'model.dart';
 /// Home screen setups bundled with the app (`assets/templates/*.json`), in
 /// the same format as a saved or exported layout.
 enum LayoutTemplate {
-  /// Connection, send clipboard, trackpad and recent clips widgets, and the
-  /// built-in apps. Every install starts here.
-  standard(
-    'home',
-    'Standard',
-    'The built-in apps, with connection, send, trackpad and recent widgets.',
-  );
+  /// The trackpad (with its keyboard button) over the clipboard buttons on
+  /// the first page; Ask AI over the library on the second. The system apps
+  /// are on the fixed page before. Every install starts here.
+  standard('home', 'Standard', 'Trackpad and clipboard, then Ask AI and your library.');
 
   final String file;
   final String title;

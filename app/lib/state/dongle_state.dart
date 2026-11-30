@@ -38,7 +38,7 @@ class DongleState {
   /// The connected dongle's firmware can be updated from the app (protocol 3 or later).
   bool get canUpdateFirmware => version?.canUpdateOverBle ?? false;
 
-  /// The connected dongle can press media keys (protocol 4 or later).
+  /// The connected dongle can press media keys (protocol 5 or later).
   bool get canSendMediaKeys => version?.canSendMediaKeys ?? false;
 
   /// The connected dongle and this app can't work together: one of them needs updating.

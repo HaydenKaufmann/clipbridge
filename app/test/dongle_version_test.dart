@@ -45,8 +45,9 @@ void main() {
   });
 
   group('compatibility', () {
-    test('this app speaks protocol 4 and needs a dongle on 2 or later', () {
-      expect(DongleVersion.appProtocol, 4);
+    test('this app speaks protocol 5 and needs a dongle on 2 or later', () {
+      expect(DongleVersion.appProtocol, 5);
+      expect(DongleVersion.easyPairingProtocol, 4);
       expect(DongleVersion.minDongleProtocol, 2);
     });
 
@@ -57,11 +58,11 @@ void main() {
       expect(DongleVersion.legacy.canUpdateOverBle, isFalse);
     });
 
-    test('only protocol 4 dongles press media keys', () {
-      expect(const DongleVersion(protocol: 3, minAppProtocol: 2).canSendMediaKeys, isFalse);
-      expect(const DongleVersion(protocol: 3, minAppProtocol: 2).check, VersionCheck.ok);
-      expect(const DongleVersion(protocol: 4, minAppProtocol: 2).canSendMediaKeys, isTrue);
-      expect(const DongleVersion(protocol: 4, minAppProtocol: 2).canUpdateOverBle, isTrue);
+    test('only protocol 5 dongles press media keys', () {
+      expect(const DongleVersion(protocol: 4, minAppProtocol: 2).canSendMediaKeys, isFalse);
+      expect(const DongleVersion(protocol: 4, minAppProtocol: 2).check, VersionCheck.ok);
+      expect(const DongleVersion(protocol: 5, minAppProtocol: 2).canSendMediaKeys, isTrue);
+      expect(const DongleVersion(protocol: 5, minAppProtocol: 2).canUpdateOverBle, isTrue);
       expect(DongleVersion.legacy.canSendMediaKeys, isFalse);
     });
 
@@ -70,7 +71,7 @@ void main() {
     });
 
     test('newer firmware that still accepts this app is fine', () {
-      expect(DongleVersion.fromBytes(_encode(5, 2, 'v2.0.0')).check, VersionCheck.ok);
+      expect(DongleVersion.fromBytes(_encode(6, 2, 'v2.0.0')).check, VersionCheck.ok);
     });
 
     test('firmware without the Version characteristic is older than v2', () {
@@ -83,7 +84,7 @@ void main() {
     });
 
     test('a dongle that needs a newer app says so', () {
-      expect(DongleVersion.fromBytes(_encode(6, 5, 'v5.0.0')).check, VersionCheck.updateApp);
+      expect(DongleVersion.fromBytes(_encode(7, 6, 'v5.0.0')).check, VersionCheck.updateApp);
     });
 
     test('an old dongle is reported before anything else', () {

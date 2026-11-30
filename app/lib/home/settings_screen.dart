@@ -10,12 +10,10 @@ import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
 import '../welcome/welcome.dart';
 import '../welcome/welcome_screen.dart';
-import '../widgets/walkthrough.dart';
 import '../workspace/edit/layouts_screen.dart';
 import '../workspace/edit/theme_picker.dart';
 import 'app_screen.dart';
 import 'apps.dart';
-import 'home_screen.dart';
 
 /// The Settings app: the home screen and its theme, layouts, extensions,
 /// history, and the licences.
@@ -30,7 +28,7 @@ class SettingsScreen extends ConsumerWidget {
         content: const Text('Deletes everything in history. The library isn\'t touched.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('CLEAR')),
+          DangerButton(label: 'CLEAR', onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -50,7 +48,7 @@ class SettingsScreen extends ConsumerWidget {
       VoidCallback? onTap, {
       Color? color,
     }) => ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14),
       leading: Icon(icon, color: color ?? scheme.primary),
       title: Text(title, style: color == null ? null : TextStyle(color: color)),
       subtitle: subtitle == null ? null : Text(subtitle),
@@ -58,97 +56,115 @@ class SettingsScreen extends ConsumerWidget {
       onTap: onTap,
     );
 
-    Widget label(String text) =>
-        Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 4), child: SectionLabel(text));
+    Widget section(String text, List<Widget> rows) => LabelledSection(
+      label: text,
+      child: BlockGroup(children: rows),
+    );
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const ScreenHeader(title: 'SETTINGS'),
-            Expanded(
-              child: ListView(
-                children: [
-                  label('Home screen'),
-                  item(
-                    Icons.dashboard_customize_outlined,
-                    'Edit Home Screen',
-                    'move, resize, add and remove apps',
-                    () {
-                      ref.read(homeEditingProvider.notifier).set(true);
-                      unawaited(Navigator.of(context).maybePop());
-                    },
-                  ),
-                  item(
-                    Icons.palette_outlined,
-                    'Theme',
-                    'colours, light or dark, heading font',
-                    layoutId == null ? null : () => editTheme(context, layoutId),
-                  ),
-                  item(
-                    Icons.layers_outlined,
-                    'Layouts',
-                    'more home screens: one per dongle if you like',
-                    () => openLayouts(context),
-                  ),
-                  label('Extensions'),
-                  item(
-                    Icons.storefront_outlined,
-                    'Store',
-                    installed == 0 ? 'nothing installed yet' : '$installed installed',
-                    () => openApp(context, AppIds.store),
-                  ),
-                  label('Help'),
-                  item(
-                    Icons.waving_hand_outlined,
-                    'Welcome tour',
-                    'what ClipBridge does, the agent, and where your data goes',
-                    () => replayWelcome(context, ref),
-                  ),
-                  label('Clipboard'),
-                  item(Icons.school_outlined, 'Replay the walkthrough', null, () {
-                    ref.read(walkthroughProvider.notifier).start();
-                    unawaited(openApp(context, AppIds.clipboard));
-                  }),
-                  item(
-                    Icons.delete_sweep_outlined,
-                    'Clear history',
-                    'the library stays',
-                    () => _confirmClear(context, ref),
-                    color: scheme.error,
-                  ),
-                  label('About'),
-                  item(
-                    Icons.description_outlined,
-                    'Open-source licences',
-                    null,
-                    () => showLicensePage(
-                      context: context,
-                      applicationName: 'ClipBridge',
-                      applicationIcon: const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: GliderMark(size: 36),
+      body: CellBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScreenHeader(
+                title: 'SETTINGS',
+                actions: [HelpButton(onPressed: () => _showHelp(context))],
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                  children: [
+                    section('Home screen', [
+                      item(
+                        Icons.palette_outlined,
+                        'Theme',
+                        'colours, light or dark, heading font',
+                        layoutId == null ? null : () => editTheme(context, layoutId),
+                      ),
+                      item(
+                        Icons.layers_outlined,
+                        'Home screens',
+                        'switch between sets of apps and colours',
+                        () => openLayouts(context),
+                      ),
+                    ]),
+                    section('Apps', [
+                      item(
+                        Icons.storefront_outlined,
+                        'Store',
+                        installed == 0 ? 'nothing installed yet' : '$installed installed',
+                        () => openApp(context, AppIds.store),
+                      ),
+                    ]),
+                    section('Help', [
+                      item(
+                        Icons.waving_hand_outlined,
+                        'Welcome tour',
+                        'what ClipBridge does, the agent, and where your data goes',
+                        () => replayWelcome(context, ref),
+                      ),
+                    ]),
+                    section('Clipboard', [
+                      item(
+                        Icons.delete_sweep_outlined,
+                        'Clear history',
+                        'the library stays',
+                        () => _confirmClear(context, ref),
+                        color: scheme.error,
+                      ),
+                    ]),
+                    section('About', [
+                      item(
+                        Icons.description_outlined,
+                        'Open-source licences',
+                        null,
+                        () => showLicensePage(
+                          context: context,
+                          applicationName: 'ClipBridge',
+                          applicationIcon: const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: GliderMark(size: 36),
+                          ),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 24),
+                    Center(
+                      child: Text(
+                        'CLIPBRIDGE',
+                        style: CbType.heading(context, 11, scheme.onSurfaceVariant),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  Center(
-                    child: Text(
-                      'CLIPBRIDGE',
-                      style: CbType.heading(context, 11, scheme.onSurfaceVariant),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                    const SizedBox(height: 4),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+
+  void _showHelp(BuildContext context) => unawaited(
+    showHelpSheet(
+      context,
+      title: 'SETTINGS',
+      tips: const [
+        (
+          Icons.palette_outlined,
+          'Theme changes the colours and heading font of the home screen in use.',
+        ),
+        (
+          Icons.layers_outlined,
+          'Keep more than one home screen and switch between them. Each dongle can have its own.',
+        ),
+        (Icons.touch_app_outlined, 'To move or remove tiles, hold the home screen.'),
+      ],
+    ),
+  );
 }
 
 /// Shows the welcome again, and its one-off hints.

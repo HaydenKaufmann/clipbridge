@@ -40,7 +40,7 @@ extension HomeEdits on HomeSpec {
     if (hasIcon(app)) return this;
     final tile = HomeTile.icon(app);
     for (final (i, p) in pages.indexed) {
-      if (HomeGrid.fits([...p.tiles, tile])) return addTile(tile, pageIndex: i);
+      if (!p.hidden && HomeGrid.fits([...p.tiles, tile])) return addTile(tile, pageIndex: i);
     }
     return HomeSpec(
       pages: [
@@ -182,5 +182,38 @@ extension RetiredApps on Layout {
           if (p.id != old) p,
       ],
     );
+  }
+
+  /// Apps that no longer exist ([ids]) come off: their tiles and any saved
+  /// copy of their page. Unchanged (identical) if it had none.
+  Layout retireApps(Iterable<String> ids) {
+    final gone = ids.toSet();
+    if (!home.tiles.any((t) => gone.contains(t.app)) && !pages.any((p) => gone.contains(p.id))) {
+      return this;
+    }
+    var h = home;
+    for (final id in gone) {
+      h = h.removeApp(id);
+    }
+    return copyWith(
+      home: h,
+      pages: [
+        for (final p in pages)
+          if (!gone.contains(p.id)) p,
+      ],
+    );
+  }
+
+  /// The system apps ([ids]: Store, Settings, Dongles, Computer Setup) live
+  /// on the fixed page before the first one, so their tiles come off the
+  /// editable pages. Unchanged (identical) if it had none.
+  Layout retireSystemApps(Iterable<String> ids) {
+    final gone = ids.toSet();
+    if (!home.tiles.any((t) => gone.contains(t.app))) return this;
+    var h = home;
+    for (final id in gone) {
+      h = h.removeApp(id);
+    }
+    return copyWith(home: h);
   }
 }

@@ -9,6 +9,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod autostart;
+mod pair_popup;
 mod protocol;
 mod shell;
 
@@ -204,6 +205,7 @@ fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<
     let mut ready_reported = false;
     let mut line = String::new();
     let mut jobs = shell::Jobs::default();
+    let mut popup = pair_popup::PairPopup::default();
 
     loop {
         if last_hello.is_none_or(|t| t.elapsed() >= HELLO_INTERVAL) {
@@ -270,6 +272,11 @@ fn session(port_name: &str, clipboard: &mut Clipboard, verbose: bool) -> Result<
                 let reply = jobs.handle(&shell::Config::load(), &request);
                 send_paced(&mut port, &protocol::runout(id, &reply))?;
             }
+            DeviceLine::PairCode(code) => {
+                println!("Pairing code {}", pair_popup::spaced(code));
+                popup.show(code);
+            }
+            DeviceLine::PairDone => popup.close(),
             DeviceLine::Malformed(l) => println!("Ignoring malformed line from dongle: {l}"),
             DeviceLine::Log(l) => {
                 if verbose && !l.trim().is_empty() {

@@ -31,7 +31,7 @@ class AddSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final apps = ref.watch(appCatalogProvider).all.toList();
+    final apps = ref.watch(appCatalogProvider).all.where((a) => a.onHome).toList();
     return FractionallySizedBox(
       heightFactor: 0.85,
       child: ListView(

@@ -120,15 +120,25 @@ size_t pairing_core_kx_read(const pairing_core_t *p, uint8_t out[CB_KX_MAX_LEN])
 }
 
 int pairing_core_kx_write(pairing_core_t *p, const pairing_store_t *store, const uint8_t *data,
-                          size_t len, uint32_t now_ms, bool *have_code, uint32_t *code)
+                          size_t len, uint32_t now_ms, bool *have_code, uint32_t *code,
+                          uint8_t *host)
 {
     *have_code = false;
+    *host = CB_HOST_UNKNOWN;
     if (len < 1) {
         return CB_ATT_ERR_BAD_FORMAT;
     }
     if (data[0] == CB_KX_APP_KEY && len == 1 + CBC_KEY_LEN) {
-        /* Restarting from COMMITTED is allowed, e.g. after an app-side retry. */
-        if (p->phase != PAIRING_PHASE_WINDOW && p->phase != PAIRING_PHASE_COMMITTED) {
+        /*
+         * Restarting from COMMITTED is allowed, e.g. after an app-side retry. Once a
+         * code is shown only the same app key may restart (the phone retrying after
+         * a dropped connection): anyone else could swap in their own exchange just
+         * before the user presses BOOT. A restart with the same key binds nothing an
+         * attacker can use, since the session key needs that app's private key.
+         */
+        bool same_app = p->phase == PAIRING_PHASE_AWAITING_CONFIRM &&
+                        memcmp(p->pending_app_pub, data + 1, CBC_KEY_LEN) == 0;
+        if (p->phase != PAIRING_PHASE_WINDOW && p->phase != PAIRING_PHASE_COMMITTED && !same_app) {
             return CB_ATT_ERR_PAIRING_NOT_OPEN;
         }
         memcpy(p->pending_app_pub, data + 1, CBC_KEY_LEN);
@@ -138,13 +148,18 @@ int pairing_core_kx_write(pairing_core_t *p, const pairing_store_t *store, const
         ESP_LOGI(TAG, "app key received, commitment ready");
         return 0;
     }
-    if (data[0] == CB_KX_NONCE && len == 1 + CBC_NONCE_LEN) {
+    /* An optional last byte says what computer the dongle is in (CB_HOST_*), so it can
+       show the code where it will be seen. Unauthenticated: it only picks where to type. */
+    if (data[0] == CB_KX_NONCE && (len == 1 + CBC_NONCE_LEN || len == 2 + CBC_NONCE_LEN)) {
         if (p->phase != PAIRING_PHASE_COMMITTED) {
             return CB_ATT_ERR_PAIRING_SEQUENCE;
         }
         memcpy(p->na, data + 1, CBC_NONCE_LEN);
         *code = cbc_pair_code(p->dev_pub, p->pending_app_pub, p->nd, p->na);
         *have_code = true;
+        if (len == 2 + CBC_NONCE_LEN && data[1 + CBC_NONCE_LEN] <= CB_HOST_MAX) {
+            *host = data[1 + CBC_NONCE_LEN];
+        }
         set_phase(p, PAIRING_PHASE_AWAITING_CONFIRM, now_ms);
         ESP_LOGI(TAG, "pairing code %06lu; short-press BOOT to confirm", (unsigned long)*code);
         return 0;
@@ -241,9 +256,16 @@ bool pairing_core_tick(pairing_core_t *p, const pairing_store_t *store, bool dow
     }
     p->btn_down = down;
 
-    if (p->phase != PAIRING_PHASE_IDLE && after(now_ms, p->deadline_ms)) {
+    /* A dongle waiting for its first phone keeps its window open without a deadline. */
+    bool open_ended = p->open_when_unpaired && !p->paired && p->phase == PAIRING_PHASE_WINDOW;
+    if (p->phase != PAIRING_PHASE_IDLE && !open_ended && after(now_ms, p->deadline_ms)) {
         ESP_LOGW(TAG, "pairing timed out");
         set_phase(p, PAIRING_PHASE_IDLE, now_ms);
+        changed = true;
+    }
+    if (p->open_when_unpaired && !p->paired && p->phase == PAIRING_PHASE_IDLE) {
+        set_phase(p, PAIRING_PHASE_WINDOW, now_ms);
+        ESP_LOGI(TAG, "not paired: pairing window open");
         changed = true;
     }
     return changed;

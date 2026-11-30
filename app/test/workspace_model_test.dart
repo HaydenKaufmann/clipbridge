@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:clipbridge/home/apps.dart';
+import 'package:clipbridge/home/home_edits.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/library/macro_step.dart';
 import 'package:clipbridge/workspace/button_action.dart';
@@ -23,19 +24,37 @@ void main() {
     late Layout standard;
     setUpAll(() async => standard = await LayoutTemplate.standard.load());
 
-    test('is the built-in apps and their widgets, on one page', () {
+    test('is trackpad and clipboard, then Ask AI and the library', () {
       expect(standard.legacy, isFalse);
       expect(standard.pages, isEmpty, reason: 'built-in apps bring their own pages');
-      expect(standard.home.pages, hasLength(1));
       final apps = buildCatalog(layout: standard);
       for (final t in standard.home.tiles) {
         final app = apps[t.app];
         expect(app, isNotNull, reason: t.app);
+        expect(app!.onHome, isTrue, reason: '${t.app} can go on the home screen');
         if (t.widget case final w?) {
-          expect(app!.widget(w)?.sizes, contains(t.size), reason: '${t.app} $w');
+          expect(app.widget(w)?.sizes, contains(t.size), reason: '${t.app} $w');
         }
       }
-      expect(HomeGrid.pack(standard.home.pages.single.tiles).overflow, isEmpty);
+      String tiles(int page) => [
+        for (final t in standard.home.pages[page].tiles)
+          '${t.app}/${t.widget} ${t.size.w}x${t.size.h}',
+      ].join(', ');
+      expect(standard.home.pages, hasLength(2));
+      expect(tiles(0), 'keys_mouse/trackpad 4x4, clipboard/actions 4x2');
+      expect(standard.homeVersion, Layout.currentHomeVersion);
+      expect(tiles(1), 'chat/prompt 4x2, library/items 4x2');
+      for (final p in standard.home.pages) {
+        expect(HomeGrid.pack(p.tiles).overflow, isEmpty);
+      }
+      // Nothing gets added on top of it on first launch.
+      expect(
+        standard.offerNewApps([
+          for (final a in builtInApps)
+            if (a.onHome) a.id,
+        ]),
+        same(standard),
+      );
       expect(standard.theme.preset, ThemeSpec.defaultPreset);
     });
 

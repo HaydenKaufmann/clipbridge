@@ -94,17 +94,14 @@ class HintOverlay extends ConsumerWidget {
             const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                text,
-                style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
-              ),
+              child: Text(text, style: CbType.prose(12, scheme.onSurfaceVariant)),
             ),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(88, 44)),
                 onPressed: () => ref.read(hintsSeenProvider.notifier).dismiss(id),
-                child: const Text('GOT IT'),
+                child: const Text('got it'),
               ),
             ),
           ],

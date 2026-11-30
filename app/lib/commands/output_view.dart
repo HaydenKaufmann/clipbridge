@@ -81,13 +81,9 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
+    return BlockCard(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: CbColors.card(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: border ?? scheme.outlineVariant),
-      ),
+      borderColor: border ?? scheme.outlineVariant,
       child: child,
     );
   }
@@ -201,7 +197,7 @@ class _OutputViewState extends ConsumerState<OutputView> {
                   style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                   onPressed: () => setState(() => _raw = !showRaw),
                   icon: Icon(showRaw ? Icons.expand_less : Icons.expand_more, size: 18),
-                  label: const Text('RAW OUTPUT'),
+                  label: const Text('raw output'),
                 ),
                 const Spacer(),
                 if (showRaw)
@@ -226,7 +222,7 @@ class _OutputViewState extends ConsumerState<OutputView> {
                   TextButton(
                     style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
                     onPressed: _showEarlier,
-                    child: Text('EARLIER (${widget.earlier.length})'),
+                    child: Text('earlier (${widget.earlier.length})'),
                   ),
                 if (canChat)
                   e.failed
@@ -240,7 +236,7 @@ class _OutputViewState extends ConsumerState<OutputView> {
                           style: OutlinedButton.styleFrom(minimumSize: const Size(44, 44)),
                           onPressed: _sendToChat,
                           icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                          label: const Text('SEND TO CHAT'),
+                          label: const Text('send to chat'),
                         ),
               ],
             ),

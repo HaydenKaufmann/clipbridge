@@ -9,14 +9,19 @@ class DongleVersion {
   ///   1  session key from the two public keys only
   ///   2  per-pairing session keys ("ClipBridge session v2")
   ///   3  firmware updates over BLE (x-cb/ota)
-  ///   4  media keys (consumer-control input op 0x05)
-  static const appProtocol = 4;
+  ///   4  easier pairing: window opens by itself when unpaired, host byte on the nonce
+  ///   5  media keys (consumer-control input op 0x05)
+  static const appProtocol = 5;
+
+  /// The first dongle protocol that opens pairing by itself when unpaired and
+  /// takes the computer type, so it can show the code in the computer's search.
+  static const easyPairingProtocol = 4;
 
   /// The first dongle protocol that takes firmware updates over Bluetooth.
   static const otaProtocol = 3;
 
   /// The first dongle protocol that takes media keys ([InputBatch.consumer]).
-  static const mediaKeysProtocol = 4;
+  static const mediaKeysProtocol = 5;
 
   /// The oldest dongle protocol this app can talk to.
   static const minDongleProtocol = 2;

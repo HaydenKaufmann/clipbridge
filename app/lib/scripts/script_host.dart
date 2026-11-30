@@ -74,7 +74,7 @@ class ExtensionScriptHost implements ScriptHost {
   final AgentProbe? agent;
   final CommandHost? commands;
 
-  /// Whether the dongle understands media keys (protocol 4); older firmware
+  /// Whether the dongle understands media keys (protocol 5); older firmware
   /// rejects a whole batch that has one. Unknown (null) counts as yes.
   final bool Function()? canSendMediaKeys;
 

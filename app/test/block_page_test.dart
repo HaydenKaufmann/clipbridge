@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:clipbridge/ai/chat_widget.dart';
 import 'package:clipbridge/ble/clipbridge_device.dart';
 import 'package:clipbridge/history/clip_entry.dart';
 import 'package:clipbridge/home/app_screen.dart';
+import 'package:clipbridge/home/apps.dart';
 import 'package:clipbridge/home/home_edits.dart';
 import 'package:clipbridge/home/home_model.dart';
 import 'package:clipbridge/home/home_screen.dart';
@@ -23,6 +27,7 @@ import 'package:clipbridge/workspace/layout_repository.dart';
 import 'package:clipbridge/workspace/model.dart';
 import 'package:clipbridge/workspace/modules/action_button.dart';
 import 'package:clipbridge/workspace/modules/key_bar.dart';
+import 'package:clipbridge/workspace/modules/trackpad.dart';
 import 'package:clipbridge/workspace/modules/live_keyboard.dart';
 import 'package:clipbridge/workspace/modules/remote_session.dart';
 
@@ -114,7 +119,7 @@ void main() {
     );
     expect(find.text('This block needs a newer version of ClipBridge.'), findsNWidgets(2));
     expect(find.byTooltip('Needs a newer ClipBridge'), findsOneWidget);
-    expect(find.text('SEND CLIPBOARD'), findsOneWidget);
+    expect(find.byTooltip('Sends whatever your phone last copied'), findsOneWidget);
   });
 
   testWidgets('a hidden block leaves no gap', (tester) async {
@@ -200,7 +205,7 @@ void main() {
     );
     final fetch = tester.getSize(find.byTooltip('Get your computer\'s clipboard'));
     expect(fetch.width, fetch.height);
-    final send = tester.getSize(find.text('SEND CLIPBOARD').hitTestable());
+    final send = tester.getSize(find.text('SEND').hitTestable());
     expect(send.width, greaterThan(fetch.width));
   });
 
@@ -256,37 +261,116 @@ void main() {
       expect(c.read(liveKeyboardProvider), isFalse);
     });
 
-    testWidgets('the Keyboard widget types from the home screen, with the key bar', (tester) async {
+    testWidgets('the trackpad\'s keyboard button types from the home screen, with the key bar', (
+      tester,
+    ) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout(), connected: true);
       expect(find.byType(LiveKeyboardCapture), findsOneWidget, reason: 'home holds the field');
+      final keyboard = find.bySemanticsLabel('Keyboard: type live on your computer');
 
-      await tester.tap(find.text('TYPE ON COMPUTER'));
+      await tester.tap(keyboard);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isTrue);
       expect(find.byType(AppScreen), findsNothing, reason: 'still on the home screen');
-      expect(find.text('TYPING · TAP TO STOP'), findsOneWidget);
       expect(find.byType(KeyBar), findsOneWidget, reason: 'the bar above the keyboard');
 
-      await tester.tap(find.byTooltip('Hide keyboard'));
+      // The same button puts it away (the key bar has none of its own here).
+      expect(find.byTooltip('Hide keyboard'), findsNothing);
+      await tester.tap(keyboard.last);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
       expect(find.byType(KeyBar), findsNothing);
 
       // An open app holds its own field; home lets go of its one.
-      await tester.tap(find.text('TYPE ON COMPUTER'));
+      await tester.tap(keyboard);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Remote').last);
+      // The Remote app (its icon isn't on the standard home pages).
+      unawaited(openApp(tester.element(find.byType(HomeScreen)), AppIds.keysMouse));
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse, reason: 'opening an app drops it');
       expect(find.byType(LiveKeyboardCapture, skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('without a dongle the Keyboard widget opens Dongles', (tester) async {
+    testWidgets(
+      'typing from the trackpad keeps the dongle button and the trackpad above the keys',
+      (tester) async {
+        final c = await pump(tester, const HomeScreen(), layout: standardLayout(), connected: true);
+        await tester.tap(find.bySemanticsLabel('Keyboard: type live on your computer'));
+        // The phone keyboard comes up.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        expect(c.read(liveKeyboardProvider), isTrue);
+        expect(
+          find.bySemanticsLabel(RegExp('Open dongles|Switch dongle')),
+          findsOneWidget,
+          reason: 'the dongle button stays on screen',
+        );
+        expect(find.byType(KeyBar), findsOneWidget);
+        expect(
+          find.byTooltip('Hide keyboard'),
+          findsNothing,
+          reason: 'the trackpad has the button',
+        );
+        final pad = tester.getRect(find.byType(Trackpad).last);
+        final keys = tester.getRect(find.byType(KeyBar));
+        expect(pad.bottom, lessThanOrEqualTo(keys.top), reason: 'the trackpad sits above the keys');
+      },
+    );
+
+    Layout onePage(List<HomeTile> tiles) => standardLayout().copyWith(
+      home: HomeSpec(
+        pages: [HomePage(id: 'p', tiles: tiles)],
+      ),
+    );
+
+    testWidgets('typing from a trackpad low on the page slides it up into view', (tester) async {
+      final layout = onePage(const [
+        HomeTile(id: 'c', app: 'clipboard', widget: 'actions', size: TileSize.medium),
+        HomeTile(id: 't', app: 'keys_mouse', widget: 'trackpad', size: TileSize.large),
+      ]);
+      await pump(tester, const HomeScreen(), layout: layout, connected: true);
+      final home = tester.getRect(find.byType(Trackpad));
+      await tester.tap(find.bySemanticsLabel('Keyboard: type live on your computer'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      final pad = tester.getRect(find.byType(Trackpad).last);
+      final keys = tester.getRect(find.byType(KeyBar));
+      expect(pad.bottom, lessThanOrEqualTo(keys.top), reason: 'above the keys');
+      expect(pad.top, lessThan(home.top), reason: 'it moved up rather than being squashed');
+      expect(pad.height, greaterThan(150), reason: 'still a usable trackpad');
+    });
+
+    testWidgets('a text field at the top of home doesn\'t get pushed off by the keyboard', (
+      tester,
+    ) async {
+      final layout = onePage(const [
+        HomeTile(id: 'a', app: 'chat', widget: 'prompt', size: TileSize.wide4),
+      ]);
+      await pump(tester, const HomeScreen(), layout: layout);
+      final field = find.descendant(
+        of: find.byType(ChatPromptTile),
+        matching: find.byType(TextField),
+      );
+      final before = tester.getRect(field);
+      tester
+          .state<EditableTextState>(find.descendant(of: field, matching: find.byType(EditableText)))
+          .requestKeyboard();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.pump();
+      expect(tester.getRect(field), before, reason: 'it already clears the keys');
+    });
+
+    testWidgets('without a dongle the trackpad is dimmed and opens Dongles', (tester) async {
       final c = await pump(tester, const HomeScreen(), layout: standardLayout());
-      await tester.tap(find.text('CONNECT TO TYPE'));
+      expect(find.bySemanticsLabel('Keyboard: connect a dongle first'), findsNothing);
+      await tester.tap(find.bySemanticsLabel(RegExp('dongle to use this')).first);
       await tester.pumpAndSettle();
       expect(c.read(liveKeyboardProvider), isFalse);
-      expect(find.text('YOUR DONGLES'), findsOneWidget);
+      expect(find.text('PAIRED'), findsOneWidget);
     });
 
     testWidgets('a layout that can\'t be read says so and offers to start afresh', (tester) async {

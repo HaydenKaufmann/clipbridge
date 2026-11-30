@@ -104,9 +104,11 @@ static bool short_press(void)
     return tick(false, now + 100);
 }
 
+static uint8_t last_host;
+
 static int kx(const uint8_t *data, size_t len, bool *have_code, uint32_t *code)
 {
-    return pairing_core_kx_write(&p, &store, data, len, now, have_code, code);
+    return pairing_core_kx_write(&p, &store, data, len, now, have_code, code, &last_host);
 }
 
 /* Runs the exchange as the app with app_pub and Na; returns the code and, like the app, reads Nd. */
@@ -713,6 +715,87 @@ static void test_pairing_again_keeps_the_outbound_counter(void)
     TEST_ASSERT_EQUAL_UINT64(501, encrypt_once());
 }
 
+/* ---------- Easier pairing (protocol 4) ---------- */
+
+static void test_unpaired_dongle_opens_window_by_itself(void)
+{
+    p.open_when_unpaired = true;
+    TEST_ASSERT_TRUE(tick(false, now + 20));
+    TEST_ASSERT_EQUAL_HEX8(CB_PAIR_WINDOW_OPEN, status0());
+    /* No deadline while waiting for the first phone. */
+    TEST_ASSERT_FALSE(tick(false, now + 10 * PAIRING_WINDOW_MS));
+    TEST_ASSERT_EQUAL_HEX8(CB_PAIR_WINDOW_OPEN, status0());
+    exchange();
+    TEST_ASSERT_TRUE(short_press()); /* one press pairs */
+    TEST_ASSERT_TRUE(p.paired);
+    TEST_ASSERT_EQUAL_HEX8(CB_PAIR_PAIRED, status0());
+}
+
+static void test_unconfirmed_exchange_times_out_back_to_open_window(void)
+{
+    p.open_when_unpaired = true;
+    tick(false, now + 20);
+    exchange();
+    TEST_ASSERT_TRUE(tick(false, p.deadline_ms + 1));
+    TEST_ASSERT_EQUAL_HEX8(CB_PAIR_WINDOW_OPEN, status0());
+    TEST_ASSERT_EACH_EQUAL_HEX8(0, p.na, 16);
+}
+
+static void test_paired_dongle_does_not_open_window_by_itself(void)
+{
+    pair();
+    p.open_when_unpaired = true;
+    TEST_ASSERT_FALSE(tick(false, now + 20));
+    TEST_ASSERT_EQUAL_HEX8(CB_PAIR_PAIRED, status0());
+    long_press(); /* pairing again still needs the hold, and has a deadline */
+    TEST_ASSERT_TRUE(tick(false, p.deadline_ms + 1));
+    TEST_ASSERT_EQUAL_HEX8(CB_PAIR_PAIRED, status0());
+}
+
+static void test_same_app_key_can_restart_after_code_shown(void)
+{
+    long_press();
+    exchange();
+    uint8_t m1[33] = { CB_KX_APP_KEY };
+    memcpy(m1 + 1, vectors()->app_pub, 32);
+    bool have;
+    uint32_t code;
+    TEST_ASSERT_EQUAL_INT(0, kx(m1, sizeof(m1), &have, &code));
+    TEST_ASSERT_EQUAL_HEX8(CB_PAIR_EXCHANGING, status0());
+}
+
+static void test_nonce_write_carries_host(void)
+{
+    long_press();
+    bool have;
+    uint32_t code;
+    uint8_t m1[33] = { CB_KX_APP_KEY };
+    memcpy(m1 + 1, vectors()->app_pub, 32);
+    TEST_ASSERT_EQUAL_INT(0, kx(m1, sizeof(m1), &have, &code));
+    uint8_t m2[18] = { CB_KX_NONCE };
+    memcpy(m2 + 1, vectors()->na, 16);
+    m2[17] = CB_HOST_WINDOWS;
+    TEST_ASSERT_EQUAL_INT(0, kx(m2, sizeof(m2), &have, &code));
+    TEST_ASSERT_TRUE(have);
+    TEST_ASSERT_EQUAL_UINT8(CB_HOST_WINDOWS, last_host);
+    TEST_ASSERT_EQUAL_UINT32(vectors()->code, code);
+}
+
+static void test_unknown_host_byte_is_ignored(void)
+{
+    long_press();
+    bool have;
+    uint32_t code;
+    uint8_t m1[33] = { CB_KX_APP_KEY };
+    TEST_ASSERT_EQUAL_INT(0, kx(m1, sizeof(m1), &have, &code));
+    uint8_t m2[18] = { CB_KX_NONCE };
+    m2[17] = 0xEE;
+    TEST_ASSERT_EQUAL_INT(0, kx(m2, sizeof(m2), &have, &code));
+    TEST_ASSERT_EQUAL_UINT8(CB_HOST_UNKNOWN, last_host);
+    uint8_t m3[19] = { CB_KX_NONCE };
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, kx(m3, sizeof(m3), &have, &code));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -750,5 +833,11 @@ int main(void)
     RUN_TEST(test_failed_reservation_save_is_retried);
     RUN_TEST(test_reservation_saturates_instead_of_wrapping);
     RUN_TEST(test_led_patterns);
+    RUN_TEST(test_unpaired_dongle_opens_window_by_itself);
+    RUN_TEST(test_unconfirmed_exchange_times_out_back_to_open_window);
+    RUN_TEST(test_paired_dongle_does_not_open_window_by_itself);
+    RUN_TEST(test_same_app_key_can_restart_after_code_shown);
+    RUN_TEST(test_nonce_write_carries_host);
+    RUN_TEST(test_unknown_host_byte_is_ignored);
     return UNITY_END();
 }

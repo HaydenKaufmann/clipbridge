@@ -112,6 +112,21 @@ String manifest(PageSpec page) => jsonEncode({
   'author': 'Made with AI',
   'summary': 'A test.',
   'page': page.toJson(),
+  // AI-made apps need a 4x1 widget; this one says hi.
+  'widgets': [
+    {
+      'id': 'row',
+      'name': 'Row',
+      'sizes': ['4x1'],
+      'blocks': [
+        {
+          'id': 'w-note',
+          'module': 'note',
+          'settings': {'text': 'Hi'},
+        },
+      ],
+    },
+  ],
 });
 
 void main() {
@@ -139,6 +154,44 @@ void main() {
       expect(maxButtonLabel(2, 1), lessThan(maxButtonLabel(3, 1)));
       expect(maxButtonLabel(3, 1), lessThan(maxButtonLabel(4, 1)));
       expect(maxButtonLabel(1, 2), lessThan(maxButtonLabel(2, 2)));
+    });
+
+    test('an AI-made app needs a 4x1 widget that fits in one row', () async {
+      final page = PageSpec(
+        id: 'p',
+        title: 'P',
+        sections: [
+          GridSection(id: 's', blocks: [button('ok', 'Restart')]),
+        ],
+      );
+      final none = (jsonDecode(manifest(page)) as Map<String, Object?>)..remove('widgets');
+      final missing = await checkExtension(jsonEncode(none));
+      expect(missing.problems.single, contains('Add a 4x1 widget'));
+
+      final tooWide = (jsonDecode(manifest(page)) as Map<String, Object?>)
+        ..['widgets'] = [
+          {
+            'id': 'row',
+            'name': 'Row',
+            'sizes': ['4x1'],
+            'blocks': [
+              {
+                'id': 'w1',
+                'module': 'note',
+                'span': 4,
+                'settings': {'text': 'a'},
+              },
+              {
+                'id': 'w2',
+                'module': 'note',
+                'span': 2,
+                'settings': {'text': 'b'},
+              },
+            ],
+          },
+        ];
+      final wide = await checkExtension(jsonEncode(tooWide));
+      expect(wide.problems.single, contains('a 4x1 widget is one row'));
     });
 
     test('an AI-made app with a label too long for its button fails the checks', () async {

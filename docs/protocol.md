@@ -54,7 +54,8 @@ without this characteristic counts as protocol 1.
 | 1 | session key from the two public keys only |
 | 2 | per-pairing session keys (`ClipBridge session v2`, [below](#session-key)) |
 | 3 | firmware updates over BLE (`x-cb/ota`, [below](#firmware-update)); the app offers *update firmware* only from 3 on |
-| 4 | media keys (the CONSUMER input op, [below](#remote-control-trackpad-and-keyboard)); the app sends them only from 4 on (`canSendMediaKeys`) |
+| 4 | easier pairing: an unpaired dongle keeps its window open by itself; optional host byte on the nonce write; the same app key may restart an exchange waiting for BOOT |
+| 5 | media keys (the CONSUMER input op, [below](#remote-control-trackpad-and-keyboard)); the app sends them only from 5 on (`canSendMediaKeys`) |
 
 The app has its own protocol number and the oldest dongle protocol it supports, and
 decides:
@@ -99,19 +100,31 @@ A plain hash of the two public keys would make a weak pairing code: a man in the
 can grind through ~10^6 key pairs until both sides' codes collide. So both sides commit to
 a random nonce before seeing the other's, which leaves an attacker a 1-in-10^6 guess.
 
-1. User holds the dongle's BOOT button for 2 s. The LED blinks; the window stays open for 60 s.
+1. A dongle with no pairing keeps its window open by itself, with no deadline (protocol 4).
+   To pair again, the user holds BOOT for 2 s; that window stays open for 60 s. The LED
+   blinks slowly while a window is open. The app waits for Pairing Status to say the window
+   is open before it starts, so the order of BOOT and **Pair** doesn't matter.
 2. App reads Key Exchange → `[0x00][dev_pub 32]` (not needed yet, but lets the app show the dongle).
 3. App writes `[0x01][app_pub 32]`. Dongle picks `Nd` (16 random bytes) and computes
    `Cd = SHA-256("ClipBridge commit v1" ‖ dev_pub ‖ app_pub ‖ Nd)`.
 4. App reads Key Exchange → `[0x01][dev_pub 32][Cd 32]`.
-5. App picks `Na` (16 random bytes) and writes `[0x02][Na 16]`.
+5. App picks `Na` (16 random bytes) and writes `[0x02][Na 16]`, plus on protocol 4 an
+   optional host byte saying where to show the code: 0 unknown, 1 macOS, 2 Windows, 3 Linux.
+   It isn't authenticated; it only picks where the code is typed.
 6. App reads Key Exchange → `[0x02][Nd 16]` and checks `Cd`. A mismatch aborts pairing.
 7. Both sides compute the code:
    `code = u32be(SHA-256("ClipBridge pair v1" ‖ dev_pub ‖ app_pub ‖ Nd ‖ Na)[0:4]) mod 1 000 000`,
-   shown as 6 digits. The dongle types it on the computer; the app shows it.
-8. If the codes match, the user taps **Codes match** in the app and short-presses BOOT on
-   the dongle. Both sides store the peer key and both nonces only after their own
-   confirmation; the app waits until Pairing Status shows this pairing's id.
+   shown as 6 digits. The app shows it. On the computer: a desktop agent that sent the
+   `paircode` capability shows it in a window (`#CB1 PAIRCODE`); otherwise the dongle opens
+   the search box for the host byte (Cmd+Space, or a lone Windows/Super key tap) and types
+   `ClipBridge pairing code 123456` there, or types it where the cursor is for host 0.
+8. If the codes match, the user short-presses BOOT on the dongle. That press is the
+   confirmation: there is nothing to tap in the app. The dongle stores the peer key and both
+   nonces; the app stores them once Pairing Status shows this pairing's id.
+
+While the code is shown, a new `[0x01][app_pub]` write is refused unless it carries the
+same app key (the phone retrying after a dropped link). A different key could otherwise
+swap in its own exchange just before the user presses BOOT.
 
 ## Session key
 
@@ -182,7 +195,7 @@ always goes to USB HID, even while the desktop agent is running. Integers are bi
 | CHAR | `[0x02][mods][ascii]` | tap the key for an ASCII char, plus modifiers (⌘C) |
 | MOUSE | `[0x03][buttons][dx i16][dy i16][wheel i8][pan i8]` | relative move with button state |
 | TEXT | `[0x04][len u16][utf8…]` | type a string (US layout) |
-| CONSUMER | `[0x05][usage u16]` | tap a media key (protocol 4+) |
+| CONSUMER | `[0x05][usage u16]` | tap a media key (protocol 5+) |
 
 Modifier bits: Ctrl `0x01`, Shift `0x02`, Alt/Option `0x04`, GUI/Command `0x08`.
 Buttons: left `0x01`, right `0x02`, middle `0x04`.
@@ -191,7 +204,7 @@ Consumer usages (HID Consumer page `0x0C`, 1–`0x03FF`; others are `0x83`): pla
 mute `0xE2`. The dongle presses the usage, then releases it.
 
 An op the dongle doesn't know rejects the batch with `0x83` (ops before it have already
-run), so the app sends CONSUMER only to dongles that report protocol 4 or later
+run), so the app sends CONSUMER only to dongles that report protocol 5 or later
 (`DongleVersion.canSendMediaKeys`, `DongleController.canSendMediaKeys`).
 
 The app batches pointer motion every 16 ms and sends these as write-without-response
@@ -320,7 +333,7 @@ Agent lines start with `#CB1 ` and end with `\n`; the agent ignores every other 
 
 | Direction | Line | Meaning |
 |---|---|---|
-| agent → dongle | `#CB1 HELLO <agent>/<version>` | sent every 2 s while the agent runs |
+| agent → dongle | `#CB1 HELLO <agent>/<version> [capabilities]` | sent every 2 s while the agent runs; `paircode` = it can show the pairing code |
 | dongle → agent | `#CB1 READY <firmware version>` | reply to each HELLO |
 | dongle → agent | `#CB1 CLIP <id> <mime> <base64>` | set the clipboard: `text/plain`, `text/html`, `image/png`, `image/jpeg` |
 | agent → dongle | `#CB1 ACK <id>` / `#CB1 NAK <id> <reason>` | result |
@@ -329,6 +342,8 @@ Agent lines start with `#CB1 ` and end with `\n`; the agent ignores every other 
 | agent → dongle | `#CB1 NONE <request id hex> <reason>` | nothing to send: `empty`, `image` (not sent yet), `too-large` |
 | dongle → agent | `#CB1 PING <request id hex>` | the phone is checking the agent is there |
 | agent → dongle | `#CB1 PONG <request id hex> <agent>/<version> <os>/<arch>` | the answer |
+| dongle → agent | `#CB1 PAIRCODE <6 digits>` | show the pairing code in a window |
+| dongle → agent | `#CB1 PAIRDONE` | pairing was confirmed or gave up: close that window |
 | dongle → agent | `#CB1 RUN <request id hex> <base64 JSON>` | a command request from the phone ([app-commands.md](app-commands.md)) |
 | agent → dongle | `#CB1 RUNOUT <request id hex> <base64 JSON>` | its reply, under 60 KB of JSON |
 

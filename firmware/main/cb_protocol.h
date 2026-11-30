@@ -35,7 +35,14 @@ typedef enum {
 /* Key Exchange message types (first byte) */
 #define CB_KX_DEVICE_KEY 0x00 /* read:  [0x00][dev_pub 32] */
 #define CB_KX_APP_KEY    0x01 /* write: [0x01][app_pub 32]   read: [0x01][dev_pub 32][Cd 32] */
-#define CB_KX_NONCE      0x02 /* write: [0x02][Na 16]        read: [0x02][Nd 16] */
+#define CB_KX_NONCE      0x02 /* write: [0x02][Na 16][host?] read: [0x02][Nd 16] */
+
+/* Optional last byte of the nonce write (protocol 4): where the dongle shows the code. */
+#define CB_HOST_UNKNOWN 0 /* type it into whatever has focus */
+#define CB_HOST_MACOS   1 /* open Spotlight (Cmd+Space) and type it there */
+#define CB_HOST_WINDOWS 2 /* open Start search (Windows key) and type it there */
+#define CB_HOST_LINUX   3 /* open the desktop's search (Super) and type it there */
+#define CB_HOST_MAX     3
 
 #define CB_KX_MAX_LEN 65
 
@@ -78,7 +85,7 @@ typedef enum {
  *   [0x02][mods][ascii]                            CHAR: tap an ASCII key (+ extra mods)
  *   [0x03][buttons][dx i16][dy i16][wheel i8][pan i8]  MOUSE (BE)
  *   [0x04][len u16][utf8...]                       TEXT: type a string
- *   [0x05][usage u16]                              CONSUMER: tap a media key (BE, protocol 4+)
+ *   [0x05][usage u16]                              CONSUMER: tap a media key (BE, protocol 5+)
  *
  * Consumer usages (HID Consumer page 0x0C) fit in 10 bits; larger ones are rejected.
  * Common ones: play/pause 0xCD, next 0xB5, previous 0xB6, volume up 0xE9,
@@ -157,9 +164,10 @@ typedef enum {
  *   1  session key from the two public keys only
  *   2  per-pairing session keys ("ClipBridge session v2")
  *   3  firmware updates over BLE (x-cb/ota)
- *   4  media keys (CB_OP_CONSUMER input op)
+ *   4  easier pairing: window opens by itself when unpaired, host byte on the nonce write
+ *   5  media keys (CB_OP_CONSUMER input op)
  */
-#define CB_PROTOCOL_VERSION   4
+#define CB_PROTOCOL_VERSION   5
 #define CB_MIN_APP_PROTOCOL   2
 #define CB_FW_VERSION_MAX     31 /* esp_app_desc_t.version holds 31 chars + NUL */
 #define CB_VERSION_HEADER_LEN 3

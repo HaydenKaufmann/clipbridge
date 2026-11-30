@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/cb_theme.dart';
+import '../../widgets/cb_widgets.dart';
 import 'block_feedback.dart';
 
 /// Text that explains, and does nothing else: what a button does, the
@@ -19,13 +20,8 @@ class NoteBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
+    return BlockCard(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: CbColors.card(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -36,8 +32,7 @@ class NoteBlock extends StatelessWidget {
               child: Text(title, style: CbType.heading(context, 12, scheme.primary)),
             ),
           if (title.isNotEmpty && (text.isNotEmpty || code.isNotEmpty)) const SizedBox(height: 6),
-          if (text.isNotEmpty)
-            Text(text, style: CbType.mono(12, scheme.onSurface).copyWith(height: 1.4)),
+          if (text.isNotEmpty) Text(text, style: CbType.prose(12, scheme.onSurface)),
           if (code.isNotEmpty) ...[if (text.isNotEmpty) const SizedBox(height: 8), _Code(code)],
         ],
       ),

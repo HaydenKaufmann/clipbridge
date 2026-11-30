@@ -105,7 +105,7 @@ class WaitStep extends MacroStep {
 }
 
 /// Taps a media key: one of the names in [MediaKeys.usages]. Needs a dongle on
-/// protocol 4 or later (`DongleVersion.canSendMediaKeys`).
+/// protocol 5 or later (`DongleVersion.canSendMediaKeys`).
 class MediaKeyStep extends MacroStep {
   final String key;
 

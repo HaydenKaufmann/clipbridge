@@ -213,7 +213,7 @@ class ActionButtonBlock extends ConsumerWidget {
           return _Resolved(
             label: label('Script'),
             icon: icon('code'),
-            problem: 'This button runs an extension\'s script, so it only works on that extension\'s page.',
+            problem: 'This button runs an app\'s script, so it only works inside that app.',
           );
         }
         return _Resolved(
@@ -347,7 +347,7 @@ class ActionButtonBlock extends ConsumerWidget {
                   r.label,
                   maxLines: tall ? 2 : 1,
                   textAlign: tall ? TextAlign.center : TextAlign.start,
-                  style: CbType.heading(context, 12, fg),
+                  style: CbType.button(12, fg),
                 );
                 final content = Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -405,7 +405,7 @@ class ActionButtonBlock extends ConsumerWidget {
               children: [
                 Text(label, style: CbType.heading(ctx, 14, scheme.primary)),
                 const SizedBox(height: 10),
-                Text(info, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45)),
+                Text(info, style: CbType.prose(13, scheme.onSurface)),
               ],
             ),
           ),

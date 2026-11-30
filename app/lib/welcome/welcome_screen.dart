@@ -72,7 +72,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       TextButton(
                         onPressed: widget.onDone,
                         style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-                        child: const Text('SKIP'),
+                        child: const Text('skip'),
                       ),
                   ],
                 ),
@@ -99,7 +99,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       OutlinedButton(
                         onPressed: () => _go(_page - 1),
                         style: OutlinedButton.styleFrom(minimumSize: const Size(96, 48)),
-                        child: const Text('BACK'),
+                        child: const Text('back'),
                       ),
                     const Spacer(),
                     FilledButton(
@@ -188,7 +188,7 @@ class _Page extends StatelessWidget {
             ),
             if (lead case final l?) ...[
               const SizedBox(height: 10),
-              Text(l, style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.45)),
+              Text(l, style: CbType.prose(13, scheme.onSurfaceVariant)),
             ],
             const SizedBox(height: 18),
             ...children,
@@ -222,7 +222,7 @@ class _Row extends StatelessWidget {
               children: [
                 Text(title, style: CbType.mono(13, scheme.onSurface, weight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(text, style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4)),
+                Text(text, style: CbType.prose(12, scheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -318,14 +318,14 @@ class _AppsPage extends StatelessWidget {
               icon: icon('store', scheme.tertiary),
               title: 'Store',
               text:
-                  'Extensions: presenter remotes, shortcut decks, dev tools and more. Each shows what '
+                  'More apps: presenter remotes, shortcut decks, dev tools and more. Each shows what '
                   'it can do before you install it.',
             ),
             _Row(
               icon: icon('chat'),
-              title: 'Chat',
+              title: 'Ask AI',
               text:
-                  'Describe a tool and an AI builds it as an extension, with your own Claude or '
+                  'Describe a tool and an AI builds it as an app, with your own Claude or '
                   'OpenRouter key.',
             ),
           ],
@@ -392,9 +392,9 @@ class _DataPage extends StatelessWidget {
               icon: icon(Icons.phone_iphone),
               title: 'On this phone',
               text:
-                  'History, Library, layouts and chats are in an encrypted database. Its key, your '
+                  'History, Library, home screens and chats are in an encrypted database. Its key, your '
                   'dongle pairings and any AI keys are in the iOS Keychain, kept on this device. '
-                  'Settings and extensions\' saved values are in the app\'s ordinary storage.',
+                  'Settings and apps\' saved values are in the app\'s ordinary storage.',
             ),
             _Row(
               icon: icon(Icons.bluetooth),
@@ -416,7 +416,7 @@ class _DataPage extends StatelessWidget {
               title: 'The internet',
               text:
                   'Only the Store list (signed, from GitHub), firmware updates (from GitHub) and, '
-                  'when you use Chat, your messages to the AI service you chose. No analytics.',
+                  'when you use Ask AI, your messages to the AI service you chose. No analytics.',
             ),
           ],
         ),
@@ -578,40 +578,27 @@ class _Step extends StatelessWidget {
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: CbColors.card(scheme),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: done ? scheme.primary : scheme.outlineVariant),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                SizedBox(width: 26, child: Center(child: badge)),
-                const SizedBox(width: 10),
-                SizedBox(width: 30, child: icon),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: CbType.heading(context, 14, scheme.onSurface)),
-                      const SizedBox(height: 3),
-                      Text(
-                        state.text,
-                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.35),
-                      ),
-                    ],
-                  ),
-                ),
-                if (onTap != null) Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-              ],
+      child: BlockCard(
+        onTap: onTap,
+        borderColor: done ? scheme.primary : scheme.outlineVariant,
+        child: Row(
+          children: [
+            SizedBox(width: 26, child: Center(child: badge)),
+            const SizedBox(width: 10),
+            SizedBox(width: 30, child: icon),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: CbType.heading(context, 14, scheme.onSurface)),
+                  const SizedBox(height: 3),
+                  Text(state.text, style: CbType.prose(12, scheme.onSurfaceVariant)),
+                ],
+              ),
             ),
-          ),
+            if (onTap != null) Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+          ],
         ),
       ),
     );
