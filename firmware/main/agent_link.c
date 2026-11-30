@@ -313,7 +313,7 @@ static void handle_line(char *line)
         s_last_hello = xTaskGetTickCount();
         /* HELLO <version> [capability ...]; older agents send just the version. */
         bool shows = false;
-        for (char *w = strchr(cmd, ' '); w; w = strchr(w + 1, ' ')) {
+        for (const char *w = strchr(cmd, ' '); w; w = strchr(w + 1, ' ')) {
             if (strncmp(w + 1, "paircode", 8) == 0 && (w[9] == ' ' || w[9] == '\0')) {
                 shows = true;
             }

@@ -272,13 +272,13 @@ static void show_code_task(void *arg)
 {
     uint32_t packed = (uint32_t)(uintptr_t)arg;
     uint32_t code = packed & 0xFFFFFF;
-    uint8_t host = packed >> 24;
 
     if (agent_link_show_pair_code(code)) {
         ESP_LOGI(TAG, "pairing code sent to the agent");
     } else if (!usb_keyboard_mounted()) {
         ESP_LOGW(TAG, "no USB host to show the pairing code on");
     } else {
+        uint8_t host = packed >> 24;
         if (usb_keyboard_open_search(host)) {
             vTaskDelay(pdMS_TO_TICKS(SEARCH_OPEN_MS));
         }

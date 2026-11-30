@@ -255,9 +255,18 @@ mod tests {
 
     #[test]
     fn parses_pairing_lines() {
-        assert_eq!(parse("#CB1 PAIRCODE 012345\n"), DeviceLine::PairCode("012345"));
-        assert!(matches!(parse("#CB1 PAIRCODE 12345"), DeviceLine::Malformed(_)));
-        assert!(matches!(parse("#CB1 PAIRCODE 12345a"), DeviceLine::Malformed(_)));
+        assert_eq!(
+            parse("#CB1 PAIRCODE 012345\n"),
+            DeviceLine::PairCode("012345")
+        );
+        assert!(matches!(
+            parse("#CB1 PAIRCODE 12345"),
+            DeviceLine::Malformed(_)
+        ));
+        assert!(matches!(
+            parse("#CB1 PAIRCODE 12345a"),
+            DeviceLine::Malformed(_)
+        ));
         assert_eq!(parse("#CB1 PAIRDONE\r\n"), DeviceLine::PairDone);
     }
 
