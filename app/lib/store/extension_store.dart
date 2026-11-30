@@ -18,6 +18,12 @@ import 'extension_manifest.dart';
 /// app takes over its icon, widget and saved page.
 const builtInExtensionIds = {'library'};
 
+/// Extensions taken out of the store whose job the app now does itself
+/// (DuckyScript Runner: import is in the Library). The store doesn't offer
+/// them, and an old install of one goes quietly, tiles and saved page too;
+/// what it saved in the Library stays.
+const retiredExtensionIds = {'ducky'};
+
 /// The store's list of extensions.
 class Catalogue {
   final List<ExtensionManifest> extensions;
@@ -243,7 +249,9 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
     for (final e in jsonDecode(raw) as List) {
       try {
         final m = ExtensionManifest.fromJson((e as Map).cast());
-        if (!builtInExtensionIds.contains(m.id)) out.add(m);
+        if (!builtInExtensionIds.contains(m.id) && !retiredExtensionIds.contains(m.id)) {
+          out.add(m);
+        }
       } on Object catch (err) {
         debugPrint('Dropped an unreadable installed extension: $err');
       }
@@ -260,12 +268,16 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
   Future<List<ExtensionManifest>> get _current async => state.value ?? await future;
 
   /// Installs [m] (or updates it to this version). A new install puts its
-  /// icon on every layout's home screen.
+  /// icon on every layout's home screen (a default one is on the system
+  /// page already).
   Future<void> install(ExtensionManifest m) async {
     final list = await _current;
     final had = list.any((e) => e.id == m.id);
     await _save([for (final e in list) e.id == m.id ? m : e, if (!had) m]);
-    if (!had) await _forEachLayout((l) => l.copyWith(home: l.home.addIcon(m.id)));
+    // Default ones live on the fixed system page instead.
+    if (!had && !defaultExtensionIds.contains(m.id)) {
+      await _forEachLayout((l) => l.copyWith(home: l.home.addIcon(m.id)));
+    }
   }
 
   /// Removes it, its tiles from every home screen and any changes made to its page.
@@ -296,8 +308,9 @@ class InstalledExtensions extends AsyncNotifier<List<ExtensionManifest>> {
 }
 
 /// Store extensions every phone gets: installed once, on a new install or
-/// the first launch of a version that adds one. Uninstalling one is
-/// remembered; it isn't put back.
+/// the first launch of a version that adds one. They come with the app, so
+/// they can't be uninstalled (only taken off Home) and the Store doesn't
+/// list them; their updates still show there.
 const defaultExtensionIds = ['computer-setup'];
 
 /// Installs [defaultExtensionIds] not offered yet, from the verified

@@ -163,7 +163,7 @@ void main() {
     await tester.pump(IncomingTextController.connectTimeout);
     expect(find.text('NOT SENT'), findsOneWidget);
     expect(find.text('Couldn\'t reach Desk.'), findsOneWidget);
-    expect(find.text('RETRY'), findsOneWidget);
+    expect(find.text('retry'), findsOneWidget);
 
     await tester.tap(find.text('DONE'));
     await tester.pump();

@@ -44,6 +44,25 @@ Map<String, Object?> goodExtension({String? script, String call = 'hello'}) => {
       },
     ],
   },
+  'widgets': [
+    {
+      'id': 'row',
+      'name': 'Greeter',
+      'sizes': ['4x1'],
+      'blocks': [
+        {
+          'id': 'w-hi',
+          'module': 'action_button',
+          'span': 4,
+          'settings': {
+            'label': 'Hello',
+            'icon': 'play',
+            'action': {'type': 'script', 'call': call},
+          },
+        },
+      ],
+    },
+  ],
   'script': script ?? 'async function hello() { await cb.type("hello"); }',
 };
 

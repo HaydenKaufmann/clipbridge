@@ -364,7 +364,7 @@ void main() {
       expect(find.textContaining('raw line'), findsNothing, reason: 'behind RAW OUTPUT now');
       expect(find.widgetWithText(FilledButton, 'SEND TO CHAT'), findsOneWidget, reason: 'failed');
 
-      await tester.tap(find.text('RAW OUTPUT'));
+      await tester.tap(find.text('raw output'));
       await tester.pump();
       expect(find.textContaining('raw line'), findsOneWidget);
     });
@@ -381,7 +381,7 @@ void main() {
         const CommandResult(mode: RunMode.typed, exit: 0, output: 'a', secs: 1),
       );
       await tester.pump();
-      expect(find.text('SEND TO CHAT'), findsNothing);
+      expect(find.textContaining(RegExp('send to chat', caseSensitive: false)), findsNothing);
       expect(find.textContaining('less reliable'), findsOneWidget);
 
       final c2 = await show(tester, 'ai.ok');
@@ -393,7 +393,7 @@ void main() {
         const CommandResult(mode: RunMode.agent, exit: 0, output: 'a', secs: 1),
       );
       await tester.pump();
-      expect(find.widgetWithText(OutlinedButton, 'SEND TO CHAT'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'send to chat'), findsOneWidget);
     });
   });
 
@@ -422,6 +422,20 @@ void main() {
       },
       'commands': commands,
       'script': ?script,
+      'widgets': [
+        {
+          'id': 'row',
+          'name': 'Row',
+          'sizes': ['4x1'],
+          'blocks': [
+            {
+              'id': 'w-note',
+              'module': 'note',
+              'settings': {'text': 'Hi'},
+            },
+          ],
+        },
+      ],
     };
 
     test('commands round-trip and ask for permission to run commands', () {

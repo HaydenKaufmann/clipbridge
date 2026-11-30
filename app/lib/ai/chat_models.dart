@@ -11,6 +11,7 @@ sealed class ChatPart {
 
   static ChatPart? fromJson(Map<String, Object?> j) => switch (j['t']) {
     'text' => TextPart('${j['text'] ?? ''}'),
+    'context' => ContextPart('${j['text'] ?? ''}'),
     'call' => ToolCallPart(
       id: '${j['id']}',
       name: '${j['name']}',
@@ -31,6 +32,15 @@ class TextPart extends ChatPart {
 
   @override
   Map<String, Object?> toJson() => {'t': 'text', 'text': text};
+}
+
+/// What the app tells the model alongside the user's message (the dongle and
+/// computer it's using). Sent like text, never shown as the user's words.
+class ContextPart extends TextPart {
+  const ContextPart(super.text);
+
+  @override
+  Map<String, Object?> toJson() => {'t': 'context', 'text': text};
 }
 
 /// The model asking to use a tool.
@@ -75,7 +85,12 @@ class ChatMessage {
 
   ChatMessage.user(String text) : this(role: ChatRole.user, parts: [TextPart(text)]);
 
-  String get text => parts.whereType<TextPart>().map((p) => p.text).join();
+  /// What the user (or model) wrote, without the app's [ContextPart]s.
+  String get text =>
+      parts.whereType<TextPart>().where((p) => p is! ContextPart).map((p) => p.text).join();
+
+  /// Everything the model reads as text, the app's context first.
+  String get modelText => parts.whereType<TextPart>().map((p) => p.text).join('\n\n');
   Iterable<ToolCallPart> get toolCalls => parts.whereType<ToolCallPart>();
   Iterable<ToolResultPart> get toolResults => parts.whereType<ToolResultPart>();
 

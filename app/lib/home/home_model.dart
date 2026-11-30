@@ -76,9 +76,13 @@ class HomePage {
   final String id;
   final List<HomeTile> tiles;
 
-  const HomePage({required this.id, required this.tiles});
+  /// Left out of the home screen (but kept, tiles and all) until shown
+  /// again from the page overview, as on iOS.
+  final bool hidden;
 
-  HomePage.of(this.tiles) : id = newId();
+  const HomePage({required this.id, required this.tiles, this.hidden = false});
+
+  HomePage.of(this.tiles) : id = newId(), hidden = false;
 
   factory HomePage.fromJson(Map<String, Object?> j) => HomePage(
     id: j['id'] is String ? j['id']! as String : newId(),
@@ -87,14 +91,18 @@ class HomePage {
         for (final t in list)
           if (t is Map) HomeTile.fromJson(t.cast()),
     ],
+    hidden: j['hidden'] == true,
   );
 
   Map<String, Object?> toJson() => {
     'id': id,
     'tiles': [for (final t in tiles) t.toJson()],
+    if (hidden) 'hidden': true,
   };
 
-  HomePage withTiles(List<HomeTile> tiles) => HomePage(id: id, tiles: tiles);
+  HomePage withTiles(List<HomeTile> tiles) => HomePage(id: id, tiles: tiles, hidden: hidden);
+
+  HomePage withHidden(bool hidden) => HomePage(id: id, tiles: tiles, hidden: hidden);
 }
 
 class HomeSpec {
@@ -118,6 +126,32 @@ class HomeSpec {
   };
 
   Iterable<HomeTile> get tiles => pages.expand((p) => p.tiles);
+
+  /// The indexes of the pages the home screen shows, in order: those not
+  /// hidden, or the first page if every one is.
+  List<int> get shownPages {
+    final shown = [
+      for (final (i, p) in pages.indexed)
+        if (!p.hidden) i,
+    ];
+    return shown.isEmpty ? const [0] : shown;
+  }
+
+  /// Hides or shows page [index]. The last shown page can't be hidden.
+  HomeSpec withPageHidden(int index, bool hidden) {
+    if (hidden && shownPages.length <= 1 && shownPages.single == index) return this;
+    return HomeSpec(
+      pages: [for (final (i, p) in pages.indexed) i == index ? p.withHidden(hidden) : p],
+    );
+  }
+
+  /// Moves page [from] to position [to] (an index in the new order).
+  HomeSpec movePage(int from, int to) {
+    final list = [...pages];
+    final page = list.removeAt(from);
+    list.insert(to.clamp(0, list.length), page);
+    return HomeSpec(pages: list);
+  }
 
   /// Where tile [id] is: (page index, tile index), or null.
   (int, int)? find(String id) {
@@ -206,21 +240,24 @@ abstract final class HomeGrid {
   static bool fits(List<HomeTile> tiles) => pack(tiles).overflow.isEmpty;
 
   /// The order of [tiles] (which mustn't include [moving]) with [moving]
-  /// inserted where it lands closest to cell ([col], [row]). Null if it
-  /// can't go on this page at all.
+  /// inserted where it lands closest to cell ([col], [row]). On a full page
+  /// it still goes in, as on iOS: the tiles that no longer fit overflow, and
+  /// [HomeEdits.normalized] carries them to the next page on drop. Orders
+  /// that push fewer tiles off win. Null only if [moving] can't be placed
+  /// even then.
   static List<HomeTile>? insertNear(List<HomeTile> tiles, HomeTile moving, int col, int row) {
     List<HomeTile>? best;
-    var bestDistance = double.infinity;
+    var bestScore = double.infinity;
     for (var i = 0; i <= tiles.length; i++) {
       final order = [...tiles]..insert(i, moving);
       final packed = pack(order);
-      if (packed.overflow.isNotEmpty) continue;
-      final at = packed.of(moving.id)!;
+      final at = packed.of(moving.id);
+      if (at == null) continue;
       final dx = (at.col - col).toDouble(), dy = (at.row - row).toDouble();
       // Rows count more than columns, so a tile stays on the row it's dragged to.
-      final d = dx * dx + dy * dy * 4;
-      if (d < bestDistance) {
-        bestDistance = d;
+      final score = packed.overflow.length * 1000 + dx * dx + dy * dy * 4;
+      if (score < bestScore) {
+        bestScore = score;
         best = order;
       }
     }

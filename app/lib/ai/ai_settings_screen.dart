@@ -23,37 +23,35 @@ class AiSettingsScreen extends ConsumerWidget {
     final service = settings.service;
 
     Widget label(String text) =>
-        Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 6), child: SectionLabel(text));
-    Widget pad(Widget child) =>
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: child);
+        Padding(padding: const EdgeInsets.only(top: 18, bottom: 8), child: SectionLabel(text));
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ScreenHeader(
-              title: 'AI SETTINGS',
-              leading: SquareIconButton(
-                tooltip: 'Back',
-                onPressed: () => Navigator.of(context).maybePop(),
-                child: const Icon(Icons.arrow_back),
+      body: CellBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScreenHeader(
+                title: 'AI SETTINGS',
+                leading: SquareIconButton(
+                  tooltip: 'Back',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Icon(Icons.arrow_back),
+                ),
               ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 32),
-                children: [
-                  pad(
-                    Text(
-                      'Chat uses your own API key. You pay ${service.company} for what you use; '
-                      'a long chat can cost dollars. Every chat shows what it has cost.',
-                      style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                  children: [
+                    BlockCard(
+                      child: TipRow(
+                        Icons.payments_outlined,
+                        'Chat uses your own key. You pay ${service.company} for what you use: short '
+                        'chats cost cents, long ones can reach dollars. Every chat shows its cost.',
+                      ),
                     ),
-                  ),
-                  label('Service'),
-                  pad(
+                    label('Service'),
                     SegmentedButton<AiService>(
                       segments: [
                         for (final s in AiService.values)
@@ -67,43 +65,18 @@ class AiSettingsScreen extends ConsumerWidget {
                       showSelectedIcon: false,
                       onSelectionChanged: (s) => controller.setService(s.first),
                     ),
-                  ),
-                  label('${service.label} key'),
-                  pad(_KeyEditor(service: service, saved: saved.contains(service))),
-                  label('Model'),
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                    title: Text(settings.model),
-                    subtitle: const Text('used for new chats'),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () async {
-                      final m = await pickModel(context, service, current: settings.model);
-                      if (m != null) await controller.setModel(service, m);
-                    },
-                  ),
-                  label('Thinking'),
-                  pad(
-                    SegmentedButton<Effort>(
-                      segments: [
-                        for (final e in Effort.values)
-                          ButtonSegment(value: e, label: Text(e.label)),
-                      ],
-                      selected: {settings.effort},
-                      showSelectedIcon: false,
-                      onSelectionChanged: (e) => controller.setEffort(e.first),
-                    ),
-                  ),
-                  pad(
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        'Deeper thinking gives better answers to hard requests, and costs more.',
+                        'Claude is made by Anthropic. OpenRouter lets you pick from many AIs.',
                         style: CbType.mono(11, scheme.onSurfaceVariant),
                       ),
                     ),
-                  ),
-                  label('Ask before a chat costs more than'),
-                  pad(
+                    label('${service.label} key'),
+                    BlockCard(
+                      child: _KeyEditor(service: service, saved: saved.contains(service)),
+                    ),
+                    label('Ask before a chat costs more than'),
                     Wrap(
                       spacing: 8,
                       children: [
@@ -115,11 +88,46 @@ class AiSettingsScreen extends ConsumerWidget {
                           ),
                       ],
                     ),
-                  ),
-                ],
+                    // The finer choices wait until there's a key to use them with.
+                    if (saved.contains(service)) ...[
+                      label('Model'),
+                      BlockGroup(
+                        children: [
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                            title: Text(settings.model),
+                            subtitle: const Text('used for new chats'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () async {
+                              final m = await pickModel(context, service, current: settings.model);
+                              if (m != null) await controller.setModel(service, m);
+                            },
+                          ),
+                        ],
+                      ),
+                      label('Thinking'),
+                      SegmentedButton<Effort>(
+                        segments: [
+                          for (final e in Effort.values)
+                            ButtonSegment(value: e, label: Text(e.label)),
+                        ],
+                        selected: {settings.effort},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (e) => controller.setEffort(e.first),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Deeper thinking gives better answers to hard requests, and costs more.',
+                          style: CbType.mono(11, scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -218,25 +226,32 @@ class _KeyEditorState extends ConsumerState<_KeyEditor> {
               Expanded(
                 child: Text('Saved on this phone only', style: CbType.mono(12, scheme.onSurface)),
               ),
-              TextButton(onPressed: _remove, child: const Text('REMOVE')),
+              TextButton(onPressed: _remove, child: const Text('remove')),
             ],
           )
         else ...[
-          Text(
-            'Make a key at ${s.keyPage}, then paste it here.',
-            style: CbType.mono(12, scheme.onSurfaceVariant),
+          TipRow(
+            Icons.looks_one_outlined,
+            'Copy this link and open it in your browser: ${s.keyPage}',
           ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               icon: const Icon(Icons.copy, size: 16),
-              label: const Text('COPY LINK'),
+              label: const Text('copy link'),
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: s.keyPage));
                 if (context.mounted) showBlockNotice(context, 'Link copied');
               },
             ),
           ),
+          TipRow(
+            Icons.looks_two_outlined,
+            'Sign in or make an account, and add some credit: ${s.company} charges as you go.',
+          ),
+          const TipRow(Icons.looks_3_outlined, 'Make a new key and copy it.'),
+          const TipRow(Icons.looks_4_outlined, 'Paste it below and tap SAVE AND TEST.'),
+          const SizedBox(height: 6),
         ],
         const SizedBox(height: 4),
         TextField(
@@ -283,11 +298,17 @@ class _ModelPicker extends ConsumerStatefulWidget {
 }
 
 class _ModelPickerState extends ConsumerState<_ModelPicker> {
+  final _search = TextEditingController();
   String _query = '';
 
   @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final models = ref.watch(aiModelsProvider(widget.service));
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.75,
@@ -300,21 +321,22 @@ class _ModelPickerState extends ConsumerState<_ModelPicker> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search models',
-                prefixIcon: Icon(Icons.search),
-              ),
-              onChanged: (q) => setState(() => _query = q.toLowerCase()),
+            child: SearchField(
+              hint: 'search models',
+              controller: _search,
+              searching: _query.isNotEmpty,
+              onChanged: (q) => setState(() => _query = q.trim().toLowerCase()),
+              onClear: () => setState(() {
+                _search.clear();
+                _query = '';
+              }),
             ),
           ),
           Expanded(
             child: switch (models) {
-              AsyncData(:final value) when value.isEmpty => Center(
-                child: Text(
-                  'Save a ${widget.service.label} key to see its models.',
-                  style: CbType.mono(12, scheme.onSurfaceVariant),
-                ),
+              AsyncData(:final value) when value.isEmpty => _notice(
+                Icons.key_outlined,
+                'Save a ${widget.service.label} key to see its models.',
               ),
               AsyncData(:final value) => ListView(
                 children: [
@@ -333,12 +355,7 @@ class _ModelPickerState extends ConsumerState<_ModelPicker> {
                       ),
                 ],
               ),
-              AsyncError(:final error) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text('$error', style: CbType.mono(12, scheme.error)),
-                ),
-              ),
+              AsyncError(:final error) => _notice(Icons.error_outline, '$error'),
               _ => const Center(child: CircularProgressIndicator()),
             },
           ),
@@ -346,6 +363,11 @@ class _ModelPickerState extends ConsumerState<_ModelPicker> {
       ),
     );
   }
+
+  Widget _notice(IconData icon, String text) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+    children: [BlockCard(child: TipRow(icon, text))],
+  );
 
   static String _price(double p) => p == 0
       ? 'free'

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../remote/input_ops.dart';
 import '../../remote/remote_input.dart';
@@ -34,9 +35,44 @@ class TrackpadSurface extends StatefulWidget {
   State<TrackpadSurface> createState() => _TrackpadState();
 }
 
+/// How many trackpad gestures this phone has made, so the gesture legend
+/// shows while someone is learning it and then steps aside behind a "?".
+class TrackpadTips {
+  static const key = 'trackpad.gestures';
+
+  /// Gestures before the legend hides by itself.
+  static const learnedAfter = 25;
+
+  static final uses = ValueNotifier<int?>(null);
+
+  static Future<void> load() async {
+    if (uses.value != null) return;
+    uses.value = (await SharedPreferences.getInstance()).getInt(key) ?? 0;
+  }
+
+  static void count() {
+    final n = uses.value;
+    if (n == null || n >= learnedAfter) return;
+    uses.value = n + 1;
+    unawaited(SharedPreferences.getInstance().then((p) => p.setInt(key, n + 1)));
+  }
+
+  static bool get learned => (uses.value ?? 0) >= learnedAfter;
+}
+
 class _TrackpadState extends State<TrackpadSurface> with SingleTickerProviderStateMixin {
   static const _tapMaxTime = Duration(milliseconds: 220);
   static const _tapMaxTravel = 10.0;
+
+  /// The legend opened with "?" after it has hidden itself.
+  bool _legendOpen = false;
+  bool _counted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(TrackpadTips.load());
+  }
 
   final _pointers = <int, Offset>{};
   int _maxFingers = 0;
@@ -73,6 +109,7 @@ class _TrackpadState extends State<TrackpadSurface> with SingleTickerProviderSta
       _gestureStart = DateTime.now();
       _maxFingers = 0;
       _travel = 0;
+      _counted = false;
     }
     _pointers[e.pointer] = e.position;
     if (_pointers.length > _maxFingers) _maxFingers = _pointers.length;
@@ -96,6 +133,10 @@ class _TrackpadState extends State<TrackpadSurface> with SingleTickerProviderSta
   void _up(PointerEvent e) {
     _pointers.remove(e.pointer);
     if (_pointers.isNotEmpty || !widget.enabled) return;
+    if (!_counted) {
+      _counted = true;
+      TrackpadTips.count();
+    }
     final quick = _gestureStart != null && DateTime.now().difference(_gestureStart!) < _tapMaxTime;
     if (quick && _travel < _tapMaxTravel) {
       unawaited(HapticFeedback.lightImpact());
@@ -106,7 +147,7 @@ class _TrackpadState extends State<TrackpadSurface> with SingleTickerProviderSta
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Semantics(
+    final surface = Semantics(
       label: 'Trackpad',
       hint: 'Drag to move, tap to click, two fingers to scroll or right-click',
       child: Listener(
@@ -128,18 +169,76 @@ class _TrackpadState extends State<TrackpadSurface> with SingleTickerProviderSta
               glow: scheme.brightness == Brightness.dark,
               trail: _trail,
             ),
-            // The legend only where it fits (not on a small home widget).
-            child: LayoutBuilder(
-              builder: (context, box) => Stack(
-                children: [
-                  if (box.maxWidth >= 260 && box.maxHeight >= 160)
-                    Positioned(left: 12, right: 12, bottom: 12, child: _Legend(scheme: scheme)),
-                ],
-              ),
-            ),
+            child: const SizedBox.expand(),
           ),
         ),
       ),
+    );
+    // The legend only where it fits (not on a small home widget). It sits
+    // over the surface without taking touches; the "?" sits beside the
+    // surface in the stack, so tapping it never clicks the computer.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final fits = box.maxWidth >= 260 && box.maxHeight >= 160;
+        return ValueListenableBuilder<int?>(
+          valueListenable: TrackpadTips.uses,
+          builder: (context, uses, _) {
+            if (uses == null || !fits) return surface;
+            final learned = TrackpadTips.learned;
+            final showLegend = !learned || _legendOpen;
+            return Stack(
+              children: [
+                Positioned.fill(child: surface),
+                if (showLegend)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    bottom: 12,
+                    child: IgnorePointer(child: _Legend(scheme: scheme)),
+                  ),
+                if (learned)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Semantics(
+                      button: true,
+                      label: _legendOpen ? 'Hide gestures' : 'Show gestures',
+                      excludeSemantics: true,
+                      onTap: () => setState(() => _legendOpen = !_legendOpen),
+                      // A raw listener: the home widget claims every touch
+                      // for the trackpad, which would beat a tap recogniser.
+                      child: Listener(
+                        behavior: HitTestBehavior.opaque,
+                        onPointerUp: (_) => setState(() => _legendOpen = !_legendOpen),
+                        child: SizedBox.square(
+                          dimension: 44,
+                          child: Center(
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: _legendOpen
+                                    ? scheme.primaryContainer
+                                    : CbColors.card(scheme),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: scheme.outlineVariant),
+                              ),
+                              child: Text(
+                                _legendOpen ? '×' : '?',
+                                style: CbType.button(12, scheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }

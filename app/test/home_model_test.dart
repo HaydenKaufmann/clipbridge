@@ -52,16 +52,24 @@ void main() {
       expect(order.first.id, 'm');
       final later = HomeGrid.insertNear(others, moving, 2, 1)!;
       expect(where(later), contains('m@2,1'));
-      // A 4x4 can't go on a page already holding a 4x4 and a 4x2.
-      expect(
-        HomeGrid.insertNear(
-          [widget('a', TileSize.large), widget('b', TileSize.medium)],
-          widget('c', TileSize.large),
-          0,
-          0,
-        ),
-        isNull,
-      );
+    });
+
+    test('a tile dragged onto a full page goes in and pushes the last one off', () {
+      // Dragging an icon from page 2 onto a full page 1 used to find no spot.
+      final full = [for (var i = 0; i < 24; i++) icon('$i')];
+      final order = HomeGrid.insertNear(full, icon('m'), 1, 0)!;
+      final packed = HomeGrid.pack(order);
+      expect(where(order), contains('m@1,0'));
+      expect(packed.overflow.map((t) => t.id), ['23'], reason: 'only the last tile moves on');
+
+      // A big widget pushes off as many as it needs to, and still lands.
+      final big = HomeGrid.insertNear(
+        [widget('a', TileSize.large), widget('b', TileSize.medium)],
+        widget('c', TileSize.large),
+        0,
+        0,
+      )!;
+      expect(HomeGrid.pack(big).of('c'), isNotNull);
     });
   });
 
@@ -218,6 +226,54 @@ void main() {
     expect(b.home.tiles.map((t) => t.id), ['c']);
   });
 
+  test('system apps come off the editable pages: icons and widgets go', () {
+    final l = Layout(
+      name: 'd',
+      pages: const [],
+      home: HomeSpec(
+        pages: [
+          HomePage(
+            id: 'p',
+            tiles: [
+              icon('a'),
+              const HomeTile(id: 'd', app: 'dongles'),
+              const HomeTile(id: 'w', app: 'dongles', widget: 'connection', size: TileSize.wide4),
+            ],
+          ),
+        ],
+      ),
+    );
+    final done = l.retireSystemApps(const ['store', 'dongles']);
+    expect(done.home.tiles.map((t) => t.id), ['a']);
+    expect(done.retireSystemApps(const ['store', 'dongles']), same(done));
+  });
+
+  test('retired Store apps go: their tiles and saved page, nothing else', () {
+    final l = Layout(
+      name: 'r',
+      pages: [
+        PageSpec(id: 'ducky', title: 'DUCKY', sections: const []),
+        PageSpec(id: 'mine', title: 'MINE', sections: const []),
+      ],
+      home: HomeSpec(
+        pages: [
+          HomePage(
+            id: 'p',
+            tiles: [
+              icon('a'),
+              const HomeTile(id: 'd', app: 'ducky'),
+              const HomeTile(id: 'w', app: 'ducky', widget: 'payloads', size: TileSize.medium),
+            ],
+          ),
+        ],
+      ),
+    );
+    final done = l.retireApps(const {'ducky'});
+    expect(done.home.tiles.map((t) => t.id), ['a']);
+    expect(done.pages.map((p) => p.id), ['mine']);
+    expect(done.retireApps(const {'ducky'}), same(done));
+  });
+
   test('tiles round-trip, and bad sizes become icons', () {
     final h = HomeSpec(
       pages: [
@@ -238,5 +294,50 @@ void main() {
         expect(row, matches(RegExp(r'^[.#]+$')), reason: key);
       }
     }
+  });
+
+  group('hidden pages', () {
+    HomeSpec three() => HomeSpec(
+      pages: [
+        HomePage.of([HomeTile.icon('a')]),
+        HomePage.of([HomeTile.icon('b')]),
+        HomePage.of([HomeTile.icon('c')]),
+      ],
+    );
+
+    test('a hidden page keeps its tiles, round-trips, and is left out of the shown ones', () {
+      final h = three().withPageHidden(1, true);
+      expect(h.shownPages, [0, 2]);
+      expect(h.pages[1].tiles.single.app, 'b');
+      final back = HomeSpec.fromJson(jsonDecode(jsonEncode(h.toJson())) as Map<String, Object?>);
+      expect(back.pages[1].hidden, isTrue);
+      expect(back.shownPages, [0, 2]);
+      expect(h.withPageHidden(1, false).shownPages, [0, 1, 2]);
+    });
+
+    test('the last shown page can\'t be hidden', () {
+      final h = three().withPageHidden(0, true).withPageHidden(1, true);
+      expect(h.shownPages, [2]);
+      expect(h.withPageHidden(2, true).shownPages, [2]);
+    });
+
+    test('pages move, keeping whether they\'re hidden', () {
+      final h = three().withPageHidden(0, true).movePage(0, 2);
+      expect([for (final p in h.pages) p.tiles.single.app], ['b', 'c', 'a']);
+      expect(h.pages[2].hidden, isTrue);
+    });
+
+    test('a new icon never lands on a hidden page', () {
+      final h = HomeSpec(pages: [HomePage.of(const [])]).withPageHidden(0, false);
+      final hidden = HomeSpec(
+        pages: [
+          HomePage.of([HomeTile.icon('a')]).withHidden(true),
+          HomePage.of([HomeTile.icon('b')]),
+        ],
+      ).addIcon('x');
+      expect([for (final t in hidden.pages[0].tiles) t.app], ['a']);
+      expect([for (final t in hidden.pages[1].tiles) t.app], ['b', 'x']);
+      expect(h.addIcon('y').pages.single.tiles.single.app, 'y');
+    });
   });
 }

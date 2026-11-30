@@ -1,5 +1,7 @@
 #include "usb_keyboard.h"
 
+#include "cb_protocol.h"
+
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -320,6 +322,16 @@ static void hid_task(void *arg)
             }
             more = uxQueueMessagesWaiting(s_events) > 0 || !xStreamBufferIsEmpty(s_queue);
         } while (more);
+    }
+}
+
+bool usb_keyboard_open_search(uint8_t host)
+{
+    switch (host) {
+    case CB_HOST_MACOS: return usb_hid_key(KEYBOARD_MODIFIER_LEFTGUI, HID_KEY_SPACE);
+    case CB_HOST_WINDOWS:
+    case CB_HOST_LINUX: return usb_hid_key(KEYBOARD_MODIFIER_LEFTGUI, 0);
+    default: return false;
     }
 }
 

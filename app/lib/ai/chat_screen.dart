@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
+import '../workspace/modules/block_feedback.dart';
 import 'ai_settings.dart';
 import 'ai_settings_screen.dart';
 import 'artifacts.dart';
@@ -30,67 +31,101 @@ class ChatsScreen extends ConsumerWidget {
     final noKey = keys.value?.isEmpty ?? false;
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ScreenHeader(
-              title: 'CHAT',
-              actions: [
-                SquareIconButton(
-                  tooltip: 'AI settings',
-                  onPressed: () => openAiSettings(context),
-                  child: const Icon(Icons.tune),
-                ),
-                SquareIconButton(
-                  tooltip: 'New chat',
-                  onPressed: noKey ? () => openAiSettings(context) : () => _new(context, ref),
-                  child: const Icon(Icons.add),
-                ),
-              ],
-            ),
-            if (noKey) const _SetupCard(),
-            Expanded(
-              child: switch (chats) {
-                AsyncData(:final value) when value.isEmpty && !noKey => _Empty(
-                  onStart: () => _new(context, ref),
-                ),
-                AsyncData(:final value) => ListView(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  children: [
-                    for (final c in value)
-                      Dismissible(
-                        key: ValueKey(c.id),
-                        direction: DismissDirection.endToStart,
-                        background: Container(
-                          color: scheme.errorContainer,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.only(right: 20),
-                          child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
-                        ),
-                        onDismissed: (_) => ref.read(chatListProvider.notifier).delete(c.id),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                          title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(
-                            '${c.model} · ${formatCost(c.cost)} · ${_ago(c.updatedAt)}',
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => openChat(context, c.id),
-                        ),
+      body: CellBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScreenHeader(
+                title: 'ASK AI',
+                actions: [
+                  SquareIconButton(
+                    tooltip: 'AI settings',
+                    onPressed: () => openAiSettings(context),
+                    child: const Icon(Icons.tune),
+                  ),
+                  SquareIconButton(
+                    tooltip: 'New chat',
+                    onPressed: noKey ? () => openAiSettings(context) : () => _new(context, ref),
+                    child: const Icon(Icons.add),
+                  ),
+                  HelpButton(onPressed: () => _showHelp(context)),
+                ],
+              ),
+              Expanded(
+                // Before a key there's only the setup card, scrolled so large
+                // text still fits.
+                child: switch (chats) {
+                  _ when noKey => ListView(children: const [_SetupCard()]),
+                  AsyncData(:final value) when value.isEmpty => _Empty(
+                    onStart: () => _new(context, ref),
+                  ),
+                  AsyncData(:final value) => ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    children: [
+                      BlockGroup(
+                        children: [
+                          for (final c in value)
+                            Dismissible(
+                              key: ValueKey(c.id),
+                              direction: DismissDirection.endToStart,
+                              background: Container(
+                                color: scheme.errorContainer,
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 20),
+                                child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
+                              ),
+                              onDismissed: (_) => ref.read(chatListProvider.notifier).delete(c.id),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+                                title: Text(c.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                subtitle: Text(
+                                  '${c.model} · ${formatCost(c.cost)} · ${_ago(c.updatedAt)}',
+                                ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () => openChat(context, c.id),
+                              ),
+                            ),
+                        ],
                       ),
-                  ],
-                ),
-                AsyncError(:final error) => Center(child: Text('$error')),
-                _ => const Center(child: CircularProgressIndicator()),
-              },
-            ),
-          ],
+                    ],
+                  ),
+                  AsyncError(:final error) => ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    children: [
+                      BlockCard(
+                        child: TipRow(Icons.error_outline, 'Couldn\'t load your chats: $error'),
+                      ),
+                    ],
+                  ),
+                  _ => const Center(child: CircularProgressIndicator()),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  void _showHelp(BuildContext context) => unawaited(
+    showHelpSheet(
+      context,
+      title: 'ASK AI',
+      tips: const [
+        (
+          Icons.auto_awesome_outlined,
+          'Describe a tool, like "buttons for Zoom", and the AI makes it as an app for your home screen.',
+        ),
+        (
+          Icons.key_outlined,
+          'It uses your own API key, kept on this phone. Each chat shows its cost.',
+        ),
+        (Icons.swipe_left_outlined, 'Swipe a chat left to delete it.'),
+      ],
+    ),
+  );
 
   static String _ago(DateTime t) {
     final d = DateTime.now().difference(t);
@@ -101,8 +136,29 @@ class ChatsScreen extends ConsumerWidget {
   }
 }
 
-Future<void> openChat(BuildContext context, int id) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatScreen(chatId: id)));
+/// Starts a new chat with [text] (from History or the Library) quoted in the
+/// composer, for the user to say what they want done with it.
+Future<void> askAiAbout(BuildContext context, WidgetRef ref, String text, {String? from}) async {
+  const max = 20000;
+  final quoted = text.length > max ? '${text.substring(0, max)}\n… (cut off)' : text;
+  final chat = await ref.read(chatListProvider.notifier).create();
+  if (!context.mounted) return;
+  final fence = quoted.contains('```') ? '~~~' : '```';
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          ChatScreen(chatId: chat.id, draft: '${from ?? 'This'}:\n$fence\n$quoted\n$fence\n\n'),
+    ),
+  );
+}
+
+/// Opens chat [id]; with [message], sends it as soon as the chat has loaded.
+Future<void> openChat(BuildContext context, int id, {String? message}) => Navigator.of(context)
+    .push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChatScreen(chatId: id, message: message),
+      ),
+    );
 
 Future<void> openAiSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiSettingsScreen()));
@@ -113,28 +169,45 @@ class _SetupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: CbColors.card(scheme),
-        border: Border.all(color: scheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('MAKE THINGS BY ASKING', style: CbType.heading(context, 15, scheme.onSurface)),
-          const SizedBox(height: 8),
-          Text(
-            'Describe a tool and the AI builds it as an extension for your home screen, or writes '
-            'text and code you can type on your computer.\n\nIt uses your own Claude or OpenRouter '
-            'API key, kept on this phone. You pay them for what you use.',
-            style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: () => openAiSettings(context), child: const Text('SET UP')),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      child: BlockCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('MAKE THINGS BY ASKING', style: CbType.heading(context, 16, scheme.onSurface)),
+            const SizedBox(height: 8),
+            Text(
+              'Describe what you want and the AI makes it: an app for your home screen, or text '
+              'to type on your computer. For example:',
+              style: CbType.prose(12, scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            const TipRow(
+              Icons.dashboard_customize_outlined,
+              '"make me buttons for Zoom: mute, camera, share screen"',
+            ),
+            const TipRow(Icons.notes, '"write a polite out-of-office reply"'),
+            const SizedBox(height: 14),
+            const SectionLabel('To start'),
+            const SizedBox(height: 6),
+            const TipRow(
+              Icons.looks_one_outlined,
+              'Make an account with Claude (by Anthropic), or OpenRouter, which offers many AIs.',
+            ),
+            const TipRow(
+              Icons.looks_two_outlined,
+              'Make a key there and paste it here. We show you how.',
+            ),
+            const TipRow(
+              Icons.looks_3_outlined,
+              'You pay them as you go: short chats cost cents, long ones can reach dollars. '
+              'You set a limit, and every chat shows its cost.',
+            ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: () => openAiSettings(context), child: const Text('SET UP')),
+          ],
+        ),
       ),
     );
   }
@@ -145,27 +218,26 @@ class _Empty extends StatelessWidget {
   const _Empty({required this.onStart});
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+    children: [
+      BlockCard(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Try "make me buttons for Zoom: mute, camera, share screen" or "a snippet with my '
-              'git aliases".',
-              textAlign: TextAlign.center,
-              style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+            const TipRow(Icons.chat_bubble_outline, 'No chats yet. Try:'),
+            const TipRow(
+              Icons.dashboard_customize_outlined,
+              '"make me buttons for Zoom: mute, camera, share screen"',
             ),
-            const SizedBox(height: 16),
+            const TipRow(Icons.notes, '"a snippet with my git aliases"'),
+            const SizedBox(height: 10),
             FilledButton(onPressed: onStart, child: const Text('NEW CHAT')),
           ],
         ),
       ),
-    );
-  }
+    ],
+  );
 }
 
 /// One conversation.
@@ -176,7 +248,11 @@ class ChatScreen extends ConsumerStatefulWidget {
   /// chat made, to say what went wrong).
   final String? draft;
 
-  const ChatScreen({super.key, required this.chatId, this.draft});
+  /// A first message to send once the chat has loaded (from the home
+  /// screen's Chat widget).
+  final String? message;
+
+  const ChatScreen({super.key, required this.chatId, this.draft, this.message});
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -185,9 +261,25 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   late final _input = TextEditingController(text: widget.draft);
   final _scroll = ScrollController();
+  ProviderSubscription<ChatState>? _first;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.message case final message?) {
+      // The session loads asynchronously; send once it has the chat.
+      _first = ref.listenManual(chatSessionProvider(widget.chatId), (_, s) {
+        if (s.chat == null || s.busy) return;
+        _first?.close();
+        _first = null;
+        unawaited(_session.send(message));
+      }, fireImmediately: true);
+    }
+  }
 
   @override
   void dispose() {
+    _first?.close();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -219,7 +311,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     final s = ref.watch(chatSessionProvider(widget.chatId));
     ref.listen(chatSessionProvider(widget.chatId), (a, b) {
-      if (a?.messages.length != b.messages.length || a?.draft.length != b.draft.length) _toEnd();
+      if (a?.messages.length != b.messages.length ||
+          a?.draft.length != b.draft.length ||
+          a?.pendingAccess != b.pendingAccess) {
+        _toEnd();
+      }
     });
     final chat = s.chat;
     final results = {
@@ -232,7 +328,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (s.busy && s.thinking.isNotEmpty && s.draft.isEmpty) Thinking(text: s.thinking),
       if (s.draft.isNotEmpty) AssistantText(text: s.draft),
       for (final t in s.draftTools.values) DraftToolCard(tool: t),
-      if (s.busy && s.draft.isEmpty && s.draftTools.isEmpty && s.thinking.isEmpty)
+      if (s.pendingAccess case final access?)
+        AccessCard(access: access, onAnswer: _session.answerAccess),
+      if (s.busy &&
+          s.pendingAccess == null &&
+          s.draft.isEmpty &&
+          s.draftTools.isEmpty &&
+          s.thinking.isEmpty)
         const Padding(
           padding: EdgeInsets.all(12),
           child: Align(
@@ -457,8 +559,7 @@ Future<void> openSourceChat(
   if (!context.mounted) return;
   if (a == null || chatId == null || await repo.chat(chatId) == null) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('The chat that made this app was deleted.')));
+      showBlockNotice(context, 'The chat that made this app was deleted.');
     }
     return;
   }

@@ -118,18 +118,50 @@ class SquareIconButton extends StatelessWidget {
   }
 }
 
-/// The "?" button that opens a screen's help.
+/// The button that opens a screen's help: says HELP rather than a lone "?",
+/// which read as unclear on its own.
 class HelpButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   const HelpButton({super.key, required this.onPressed});
 
   @override
-  Widget build(BuildContext context) => SquareIconButton(
-    tooltip: 'Help and tips',
-    onPressed: onPressed,
-    child: Text('?', style: CbType.heading(context, 18, Theme.of(context).colorScheme.primary)),
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Help and tips',
+      child: Semantics(
+        button: true,
+        label: 'Help and tips',
+        excludeSemantics: true,
+        child: Material(
+          color: CbColors.card(scheme),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onPressed,
+            child: SizedBox(
+              height: 44,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.help_outline, size: 16, color: scheme.primary),
+                    const SizedBox(width: 6),
+                    Text('HELP', style: CbType.button(11, scheme.primary)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A small uppercase pixel label above a group.
@@ -146,6 +178,163 @@ class SectionLabel extends StatelessWidget {
       style: CbType.heading(context, 12, Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
+}
+
+/// A framed block, as app pages draw theirs: card colour, a thin border,
+/// small corners. [highlight] draws the border in the primary colour and
+/// [borderColor] in any other (a status tone, say); with [onTap] the whole
+/// block is a button.
+class BlockCard extends StatelessWidget {
+  final Widget child;
+  final bool highlight;
+  final Color? borderColor;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  const BlockCard({
+    super.key,
+    required this.child,
+    this.highlight = false,
+    this.borderColor,
+    this.padding = const EdgeInsets.all(14),
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+      side: BorderSide(color: borderColor ?? (highlight ? scheme.primary : scheme.outlineVariant)),
+    );
+    return Material(
+      color: CbColors.card(scheme),
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? Padding(padding: padding, child: child)
+          : InkWell(
+              onTap: onTap,
+              child: Padding(padding: padding, child: child),
+            ),
+    );
+  }
+}
+
+/// A sunken box inside a block: a log, a list of facts, a placeholder.
+class InsetBox extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  const InsetBox({super.key, required this.child, this.padding = const EdgeInsets.all(12)});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: CbColors.inset(scheme),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The filled button that confirms something destructive (delete, forget,
+/// clear, uninstall): drawn in the error colour.
+class DangerButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+
+  const DangerButton({super.key, required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return FilledButton(
+      style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+      onPressed: onPressed,
+      child: Text(label),
+    );
+  }
+}
+
+/// Rows (usually [ListTile]s) in one framed block, with a line between each,
+/// as a settings-style list draws a section.
+class BlockGroup extends StatelessWidget {
+  final List<Widget> children;
+
+  const BlockGroup({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) => BlockCard(
+    padding: EdgeInsets.zero,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, c) in children.indexed) ...[if (i > 0) const Divider(height: 1), c],
+      ],
+    ),
+  );
+}
+
+/// A labelled section of a screen: its [SectionLabel] and what's under it.
+class LabelledSection extends StatelessWidget {
+  final String label;
+  final Widget child;
+
+  /// Beside the label, e.g. a small text button.
+  final Widget? trailing;
+
+  const LabelledSection({super.key, required this.label, required this.child, this.trailing});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (trailing case final t?)
+          Row(
+            children: [
+              Expanded(child: SectionLabel(label)),
+              t,
+            ],
+          )
+        else
+          SectionLabel(label),
+        const SizedBox(height: 8),
+        child,
+      ],
+    ),
+  );
+}
+
+/// An icon and a line of text, as in a block's tips or empty state.
+class TipRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const TipRow(this.icon, this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.primary),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: CbType.prose(12, scheme.onSurfaceVariant))),
+        ],
+      ),
+    );
+  }
 }
 
 /// The "> grep …" search box with a SEARCH label.
@@ -284,7 +473,7 @@ Future<void> showHelpSheet(
                     Navigator.pop(ctx);
                     onEditPage();
                   },
-                  label: const Text('edit this page'),
+                  label: const Text('edit this app'),
                 ),
               ],
               if (onReplayWalkthrough != null) ...[

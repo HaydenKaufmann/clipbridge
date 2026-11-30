@@ -14,6 +14,7 @@ import '../state/dongle_controller.dart';
 import '../store/extension_manifest.dart';
 import '../theme/cb_theme.dart';
 import '../widgets/cb_widgets.dart';
+import '../workspace/modules/block_feedback.dart';
 import 'script_engine.dart';
 import 'script_host.dart';
 
@@ -285,9 +286,7 @@ Future<void> runExtensionScript(
   final navigator = Navigator.of(context, rootNavigator: true);
   void notice(String message) {
     if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    messenger.notice(message);
   }
 
   final active = container.read(activeScriptProvider);
@@ -383,7 +382,7 @@ class SheetScriptPrompts implements ScriptPrompts {
             children: [
               SectionLabel('$extension asks'),
               const SizedBox(height: 8),
-              Text(prompt, style: CbType.mono(14, scheme.onSurface).copyWith(height: 1.4)),
+              Text(prompt, style: CbType.prose(14, scheme.onSurface)),
               const SizedBox(height: 12),
               Flexible(child: body(ctx)),
             ],
@@ -440,9 +439,7 @@ class SheetScriptPrompts implements ScriptPrompts {
   @override
   void notify(String extension, String message) {
     if (!messenger.mounted) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$extension: $message')));
+    messenger.notice('$extension: $message');
   }
 }
 
@@ -496,7 +493,7 @@ class _Buttons extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     children: [
       Expanded(
-        child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('CANCEL')),
+        child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       ),
       const SizedBox(width: 10),
       Expanded(

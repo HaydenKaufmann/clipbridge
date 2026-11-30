@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ai/artifacts.dart' show aiExtensionPrefix;
@@ -124,15 +125,11 @@ class AppRoute extends PageRoute<void> {
 
 /// The one-off hint an app shows the first time it opens, if it has one.
 (String, String)? _hintFor(String appId) => switch (appId) {
-  Hints.chat => (
-    'BUILD BY ASKING',
-    'Describe a tool, like "buttons for Zoom", and the AI makes it as an extension you can '
-        'install. It uses your own key; each chat shows what it has cost.',
-  ),
+  // Chat explains itself on its own setup card.
   Hints.store => (
-    'EXTENSIONS',
+    'MORE APPS',
     // The list's own footer says to check what each can do; this adds the rest.
-    'Extensions add apps and widgets to your home screen. The list is signed, so the app '
+    'Add apps and widgets to your home screen. The list is signed, so the app '
         'knows it\'s genuine.',
   ),
   Hints.computerSetup => (
@@ -170,27 +167,30 @@ class AppScreen extends ConsumerWidget {
     final fromWelcome = ref.watch(welcomeProvider).value == false;
 
     if (current.screen case final screen?) {
-      return Material(
-        color: scheme.surface,
-        child: Column(
-          children: [
-            Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeBottom: !keyboardUp,
-                child: switch (_hintFor(current.id)) {
-                  (final title, final text) => FirstTimeHint(
-                    id: current.id,
-                    title: title,
-                    text: text,
-                    child: Builder(builder: screen),
-                  ),
-                  null => Builder(builder: screen),
-                },
+      return _EdgeSwipe(
+        onSwipe: home,
+        child: Material(
+          color: scheme.surface,
+          child: Column(
+            children: [
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeBottom: !keyboardUp,
+                  child: switch (_hintFor(current.id)) {
+                    (final title, final text) => FirstTimeHint(
+                      id: current.id,
+                      title: title,
+                      text: text,
+                      child: Builder(builder: screen),
+                    ),
+                    null => Builder(builder: screen),
+                  },
+                ),
               ),
-            ),
-            if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
-          ],
+              if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
+            ],
+          ),
         ),
       );
     }
@@ -225,52 +225,103 @@ class AppScreen extends ConsumerWidget {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ref.read(editModeProvider.notifier).set(false);
       },
-      child: Material(
-        color: scheme.surface,
-        child: Column(
-          children: [
-            const SafeArea(bottom: false, child: DongleHeader()),
-            Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                removeBottom: !keyboardUp,
-                child: Stack(
-                  children: [
-                    BlockPage(
-                      key: ValueKey(page.id),
-                      page: page,
-                      editing: editing && saved ? pageEditing(context, ref, stored.id, page) : null,
-                      extraActions: [
-                        // An AI-made app leads back to the chat that made it.
-                        if (!editing && current.id.startsWith(aiExtensionPrefix))
-                          SquareIconButton(
-                            tooltip: 'Fix in chat',
-                            onPressed: () =>
-                                unawaited(openSourceChat(context, ref, current.id, current.name)),
-                            child: const Icon(Icons.chat_bubble_outline),
-                          ),
-                      ],
-                    ),
-                    // One hint at a time: where the walkthrough can show
-                    // (it points at SEND CLIPBOARD and the history), it
-                    // takes the place of the screen's own hint.
-                    if (!editing && coached)
-                      const WalkthroughCard()
-                    else if (!editing)
-                      if (_hintFor(current.id) case (final title, final text))
-                        HintOverlay(id: current.id, title: title, text: text),
-                  ],
+      child: _EdgeSwipe(
+        onSwipe: home,
+        child: Material(
+          color: scheme.surface,
+          child: Column(
+            children: [
+              const SafeArea(bottom: false, child: DongleHeader()),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  removeBottom: !keyboardUp,
+                  child: Stack(
+                    children: [
+                      BlockPage(
+                        key: ValueKey(page.id),
+                        page: page,
+                        editing: editing && saved
+                            ? pageEditing(context, ref, stored.id, page)
+                            : null,
+                        extraActions: [
+                          // An AI-made app leads back to the chat that made it.
+                          if (!editing && current.id.startsWith(aiExtensionPrefix))
+                            SquareIconButton(
+                              tooltip: 'Fix in chat',
+                              onPressed: () =>
+                                  unawaited(openSourceChat(context, ref, current.id, current.name)),
+                              child: const Icon(Icons.chat_bubble_outline),
+                            ),
+                        ],
+                      ),
+                      // One hint at a time: where the walkthrough can show
+                      // (it points at SEND CLIPBOARD and the history), it
+                      // takes the place of the screen's own hint.
+                      if (!editing && coached)
+                        const WalkthroughCard()
+                      else if (!editing)
+                        if (_hintFor(current.id) case (final title, final text))
+                          HintOverlay(id: current.id, title: title, text: text),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (editing && !keyboardUp) _EditToolbar(layoutId: stored.id, page: page),
-            if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
-          ],
+              if (editing && !keyboardUp) _EditToolbar(layoutId: stored.id, page: page),
+              if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// A swipe in from the left edge goes home (or back), as iOS's back swipe
+/// does: easier to reach than the pill, and well away from the system's own
+/// swipe up from the bottom edge. Only a thin strip listens, so trackpads
+/// and lists keep the rest of the screen.
+class _EdgeSwipe extends StatefulWidget {
+  final VoidCallback onSwipe;
+  final Widget child;
+
+  const _EdgeSwipe({required this.onSwipe, required this.child});
+
+  @override
+  State<_EdgeSwipe> createState() => _EdgeSwipeState();
+}
+
+class _EdgeSwipeState extends State<_EdgeSwipe> {
+  static const _edge = 20.0;
+  static const _distance = 80.0;
+  static const _speed = 400.0;
+
+  double _dx = 0;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      widget.child,
+      Positioned(
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: _edge,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) => _dx = 0,
+          onHorizontalDragUpdate: (d) => _dx += d.delta.dx,
+          onHorizontalDragEnd: (d) {
+            if (_dx > _distance || (d.primaryVelocity ?? 0) > _speed) {
+              unawaited(HapticFeedback.lightImpact());
+              widget.onSwipe();
+            }
+          },
+        ),
+      ),
+    ],
+  );
 }
 
 /// Edit mode's bar at the bottom of an app: undo, theme, page settings, done.

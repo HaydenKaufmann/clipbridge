@@ -18,10 +18,10 @@ static void test_layout(void)
     TEST_ASSERT_EQUAL_MEMORY("v0.3.0-2-gabc1234", out + 3, 17);
 }
 
-/* The app depends on these exact values: protocol 3 adds firmware updates over BLE. */
+/* The app depends on these exact values: protocol 4 adds the easier pairing flow. */
 static void test_current_versions(void)
 {
-    TEST_ASSERT_EQUAL_INT(3, CB_PROTOCOL_VERSION);
+    TEST_ASSERT_EQUAL_INT(4, CB_PROTOCOL_VERSION);
     TEST_ASSERT_EQUAL_INT(2, CB_MIN_APP_PROTOCOL);
     TEST_ASSERT_LESS_OR_EQUAL_INT(CB_PROTOCOL_VERSION, CB_MIN_APP_PROTOCOL);
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../remote/input_ops.dart' show MouseButton;
 import '../state/dongle_controller.dart';
 import '../state/history_controller.dart';
 import '../theme/cb_theme.dart';
@@ -34,10 +35,93 @@ class TrackpadTile extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Expanded(child: Trackpad()),
-      // Big enough for buttons under the pad.
-      if (size.h >= 2 && size.w == 4) ...[const SizedBox(height: 8), const MouseButtons()],
+      // Big enough for buttons under the pad: the mouse buttons, with the
+      // keyboard between them, so the whole remote is one widget.
+      if (size.h >= 2 && size.w == 4) ...[
+        const SizedBox(height: 8),
+        const IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: MouseButtonPad(button: MouseButton.left, label: 'LEFT'),
+              ),
+              SizedBox(width: 10),
+              _KeyboardToggle(),
+              SizedBox(width: 10),
+              Expanded(
+                child: MouseButtonPad(button: MouseButton.right, label: 'RIGHT'),
+              ),
+            ],
+          ),
+        ),
+      ],
     ],
   );
+}
+
+/// The keyboard button between the trackpad's mouse buttons: types live on
+/// the computer from the home screen. Without a dongle, opens Dongles. It
+/// reacts to raw pointer events, like the mouse buttons beside it: the
+/// trackpad widget claims every touch so swipes on it don't turn the page,
+/// which a tap recognizer would lose to.
+class _KeyboardToggle extends ConsumerStatefulWidget {
+  const _KeyboardToggle();
+
+  @override
+  ConsumerState<_KeyboardToggle> createState() => _KeyboardToggleState();
+}
+
+class _KeyboardToggleState extends ConsumerState<_KeyboardToggle> {
+  bool _down = false;
+
+  void _activate() {
+    final canSend = ref.read(dongleProvider).canSend;
+    if (canSend) {
+      ref.read(liveKeyboardProvider.notifier).toggle();
+    } else {
+      unawaited(openApp(context, AppIds.dongles));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final canSend = ref.watch(dongleProvider.select((s) => s.canSend));
+    final open = ref.watch(liveKeyboardProvider);
+    final on = canSend && open;
+    return Semantics(
+      button: true,
+      toggled: canSend ? open : null,
+      label: canSend ? 'Keyboard: type live on your computer' : 'Keyboard: connect a dongle first',
+      excludeSemantics: true,
+      onTap: _activate,
+      child: Listener(
+        onPointerDown: (_) => setState(() => _down = true),
+        onPointerUp: (_) {
+          if (!_down) return;
+          setState(() => _down = false);
+          _activate();
+        },
+        onPointerCancel: (_) => setState(() => _down = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 90),
+          width: 64,
+          decoration: BoxDecoration(
+            color: on || _down ? scheme.primary : CbColors.card(scheme),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: on || _down ? scheme.primary : scheme.outlineVariant),
+          ),
+          child: Icon(
+            on ? Icons.keyboard_hide_outlined : Icons.keyboard_outlined,
+            color: on || _down
+                ? scheme.onPrimary
+                : (canSend ? scheme.primary : scheme.onSurfaceVariant),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class KeyBarTile extends StatelessWidget {
@@ -63,20 +147,32 @@ class ClipboardActionsTile extends StatelessWidget {
   const ClipboardActionsTile({super.key, required this.size});
 
   @override
-  Widget build(BuildContext context) {
-    if (size.h == 1) return const Center(child: ClipboardActionRow());
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: SendClipboardButton()),
-        SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [FetchClipboardButton(), SizedBox(width: 10), ComposeButton()],
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      // While a tile grows or shrinks into this size it's briefly smaller
+      // than the full row needs: nothing while it's tiny, then just Send.
+      if (box.maxWidth < 120 || box.maxHeight < 32) return const SizedBox.expand();
+      if (box.maxWidth < 200 || box.maxHeight < 40) {
+        return const SizedBox.expand(child: SendClipboardButton());
+      }
+      if (size.h == 1 || box.maxHeight < 110) return const Center(child: ClipboardActionRow());
+      // As at the bottom of Clipboard: SEND CLIPBOARD, then GET and WRITE.
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: SendClipboardButton()),
+          SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: FetchClipboardButton(labeled: true)),
+              SizedBox(width: 10),
+              Expanded(child: ComposeButton(labeled: true)),
+            ],
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// Puts the phone keyboard up to type live on the computer, without leaving
@@ -99,7 +195,7 @@ class KeyboardTile extends ConsumerWidget {
       (true, false) => wide ? 'TYPE ON COMPUTER' : 'TYPE',
     };
     final style = ButtonStyle(
-      textStyle: WidgetStatePropertyAll(CbType.heading(context, 14)),
+      textStyle: WidgetStatePropertyAll(CbType.button(14)),
       shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6))),
     );
     void tap() {
@@ -158,11 +254,32 @@ class RecentClipsTile extends ConsumerWidget {
       _ => 3,
     };
     if (entries.isEmpty) {
+      // What it's for, and the way to fill it.
       return Center(
-        child: Text(
-          'Nothing sent yet',
-          textAlign: TextAlign.center,
-          style: CbType.mono(12, scheme.onSurfaceVariant),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'What you send shows up here, to send again.',
+                textAlign: TextAlign.center,
+                style: CbType.prose(12, scheme.onSurfaceVariant),
+              ),
+              if (size.h > 1) ...[
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final message = await ref
+                        .read(clipboardActionsProvider.notifier)
+                        .sendClipboard();
+                    if (message != null && context.mounted) showBlockNotice(context, message);
+                  },
+                  icon: const Icon(Icons.content_paste_go, size: 18),
+                  label: const Text('send clipboard'),
+                ),
+              ],
+            ],
+          ),
         ),
       );
     }
@@ -202,73 +319,9 @@ class RecentClipsTile extends ConsumerWidget {
   }
 }
 
-/// Which dongle is connected, and how; tap for the Dongles app.
-class ConnectionTile extends ConsumerWidget {
-  final TileSize size;
-
-  const ConnectionTile({super.key, required this.size});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final s = ref.watch(dongleProvider);
-    final summary = statusSummary(s);
-    final tone = toneColor(scheme, summary.tone);
-    final name = s.known.isEmpty ? 'No dongle yet' : s.name;
-    return Semantics(
-      button: true,
-      label: '$name: ${summary.title}. Opens your dongles.',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: () => unawaited(openApp(context, AppIds.dongles)),
-        child: Row(
-          children: [
-            StatusDot(color: tone, glow: summary.tone == StatusTone.ready),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CbType.heading(context, 12, scheme.onSurface),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    s.known.isEmpty
-                        ? 'tap to pair'
-                        : size.h > 1
-                        ? summary.title.toLowerCase()
-                        : '${summary.title.toLowerCase()} · ${summary.detail}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: CbType.mono(11, tone),
-                  ),
-                  if (size.h > 1 && s.known.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      summary.detail,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: CbType.mono(11, scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 Color toneColor(ColorScheme scheme, StatusTone tone) => switch (tone) {
   StatusTone.ready => scheme.primary,
-  StatusTone.waiting => scheme.outline,
+  StatusTone.waiting => scheme.onSurfaceVariant,
   StatusTone.attention => scheme.tertiary,
 };
 

@@ -85,8 +85,9 @@ After editing `sdkconfig.defaults`, delete `sdkconfig` so it's regenerated.
 **LED** (GPIO21, orange): off normally; slow blink = pairing window open; fast blink =
 exchanging keys; solid = waiting for the confirming BOOT press.
 
-**BOOT button** (GPIO0): hold 2 s to open a 60 s pairing window; short-press to confirm a
-pairing while the LED is solid.
+**BOOT button** (GPIO0): a dongle with no pairing keeps its pairing window open by itself;
+hold 2 s to open a 60 s window to pair again. Short-press to confirm a pairing while the
+LED is solid.
 
 **NVS** (namespace `cbpair`): `dev_priv`, `peer_pub`, `counter` (replay-counter reservation).
 Flashing doesn't erase NVS, so pairings survive firmware updates.

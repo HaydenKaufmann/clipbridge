@@ -113,16 +113,18 @@ int pairing_kx_write(const uint8_t *data, size_t len)
 {
     bool have_code = false;
     uint32_t code = 0;
+    uint8_t host = CB_HOST_UNKNOWN;
 
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    int rc = pairing_core_kx_write(&s_core, &s_store, data, len, now_ms(), &have_code, &code);
+    int rc =
+        pairing_core_kx_write(&s_core, &s_store, data, len, now_ms(), &have_code, &code, &host);
     xSemaphoreGive(s_lock);
 
     if (rc == 0) {
         emit_status();
     }
     if (have_code && s_cb.show_code) {
-        s_cb.show_code(code);
+        s_cb.show_code(code, host);
     }
     return rc;
 }
@@ -197,7 +199,7 @@ static void load_pairing(void)
         if (nvs_get_blob(s_nvs, NVS_OLD_PEER, NULL, &old_len) == ESP_OK) {
             ESP_LOGW(TAG, "pairing from older firmware can't be used; pair again");
         }
-        ESP_LOGI(TAG, "not paired; hold BOOT for 2 s to pair");
+        ESP_LOGI(TAG, "not paired; the pairing window stays open until a phone pairs");
         return;
     }
     const uint8_t *peer_pub = blob;
@@ -227,6 +229,7 @@ void pairing_init(const pairing_callbacks_t *cb)
     uint8_t priv[CBC_KEY_LEN];
     load_or_create_device_key(priv);
     ESP_ERROR_CHECK(pairing_core_init(&s_core, priv) ? ESP_OK : ESP_FAIL);
+    s_core.open_when_unpaired = true;
     memset(priv, 0, sizeof(priv));
     load_pairing();
 

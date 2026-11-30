@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:clipbridge/ai/ai_http.dart';
 import 'package:clipbridge/ai/ai_settings.dart';
 import 'package:clipbridge/ai/chat_controller.dart';
 import 'package:clipbridge/ai/chat_models.dart';
 import 'package:clipbridge/ai/claude_provider.dart';
+import 'package:clipbridge/ai/context_tools.dart';
+import 'package:clipbridge/ble/clipboard_reply.dart';
 import 'package:clipbridge/ai/openrouter_provider.dart';
 import 'package:clipbridge/data/app_database.dart';
 import 'package:clipbridge/state/history_controller.dart';
@@ -438,6 +441,7 @@ void main() {
   group('chat session', () {
     late ProviderContainer c;
     late _ScriptedProvider ai;
+    late _Computer computer;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
@@ -451,6 +455,7 @@ void main() {
           chatProviderFactory.overrideWithValue((_, _) => ai),
           systemPromptProvider.overrideWith((_) async => 'sys'),
           aiModelsProvider.overrideWith((_, _) async => ClaudeProvider.knownModels),
+          chatComputerProvider.overrideWithValue(computer = _Computer()),
         ],
       );
       addTearDown(c.dispose);
@@ -499,6 +504,57 @@ void main() {
       // Saved, so reopening shows the same.
       final repo = await c.read(chatRepositoryProvider.future);
       expect((await repo.messages(s.chat!.id)).length, 4);
+    });
+
+    test('tells the model about the computer, only when it changes', () async {
+      ai.turns.addAll([
+        for (var i = 0; i < 3; i++) _turn([const TextPart('ok')], StopReason.endTurn),
+      ]);
+      final session = await open();
+      await session.send('one');
+      await session.send('two');
+      computer.info = const ComputerInfo(paired: true, usb: true, agent: true, os: 'linux');
+      await session.send('three');
+      final users = [
+        for (final m in session.state.messages)
+          if (m.role == ChatRole.user) m,
+      ];
+      expect(users.map((m) => m.text), ['one', 'two', 'three']);
+      expect(users[0].parts.first, isA<ContextPart>());
+      expect(users[1].parts.whereType<ContextPart>(), isEmpty);
+      expect((users[2].parts.first as ContextPart).text, contains('running Linux'));
+    });
+
+    test('reads the computer clipboard only once the user allows it', () async {
+      ai.turns.addAll([
+        _turn([
+          const ToolCallPart(id: 't1', name: 'read_computer_clipboard', input: {}),
+        ], StopReason.toolUse),
+        _turn([const TextPart('ok')], StopReason.endTurn),
+        _turn([
+          const ToolCallPart(id: 't2', name: 'read_computer_clipboard', input: {}),
+        ], StopReason.toolUse),
+        _turn([const TextPart('ok')], StopReason.endTurn),
+      ]);
+      final session = await open();
+      final sent = session.send('fix what I copied');
+      while (session.state.pendingAccess == null) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(session.state.pendingAccess, ContextAccess.computerClipboard);
+      session.answerAccess(AccessAnswer.chat);
+      await sent;
+      expect(session.state.pendingAccess, isNull);
+      final result = session.state.messages[2].toolResults.single;
+      expect(result.isError, isFalse);
+      expect(result.content, contains('copied'));
+      // Allowed in this chat: the second read doesn't ask.
+      await session.send('again');
+      expect(session.state.messages.last.text, 'ok');
+      expect(
+        session.state.messages[session.state.messages.length - 2].toolResults.single.isError,
+        isFalse,
+      );
     });
 
     test('stops at the cost cap until the user allows more', () async {
@@ -600,4 +656,18 @@ class _Http implements AiHttp {
     Map<String, String> headers = const {},
     String? body,
   }) async => answer(method, url);
+}
+
+class _Computer implements ChatComputer {
+  ComputerInfo info = ComputerInfo.unknown;
+
+  @override
+  String get stateKey => info.describe();
+
+  @override
+  Future<ComputerInfo> probe() async => info;
+
+  @override
+  Future<ComputerClipboard> clipboard() async =>
+      ComputerClipboard('text/plain', Uint8List.fromList(utf8.encode('copied')));
 }

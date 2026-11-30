@@ -24,7 +24,7 @@ const _workMac = KnownDongle(id: 'AA:01', name: 'Work Mac', publicKey: 'AAAA', f
 const _stranger = NearbyDongle(id: 'BB:02', advertisedName: 'ClipBridge-1A2B', rssi: -50);
 
 const _current = DongleVersion(protocol: 2, minAppProtocol: 2, firmware: 'v0.3.0');
-const _future = DongleVersion(protocol: 5, minAppProtocol: 4, firmware: 'v9.0.0');
+const _future = DongleVersion(protocol: 6, minAppProtocol: 5, firmware: 'v9.0.0');
 
 /// No Bluetooth: picking a dongle connects at once and reports [versions] for it.
 class _FakeDongle extends DongleController {
@@ -130,14 +130,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('UPDATE THE DONGLE FIRMWARE'), findsOneWidget);
-    expect(find.text('Pair with ClipBridge'), findsNothing);
+    expect(find.text('PAIR WITH CLIPBRIDGE'), findsNothing);
     expect(find.text('older than v2'), findsOneWidget);
     expect(find.textContaining('./flash.sh'), findsOneWidget);
 
     await tester.tap(find.text('BACK TO DONGLES'));
     await tester.pumpAndSettle();
     expect(dongle.picked, ['BB:02', 'AA:01'], reason: 'back to the dongle that was in use');
-    expect(find.text('YOUR DONGLES'), findsNothing, reason: 'it\'s paired, so back home');
+    expect(find.text('PAIRED'), findsNothing, reason: 'it\'s paired, so back home');
   });
 
   testWidgets('a dongle that needs a newer app says to update the app', (tester) async {

@@ -61,7 +61,7 @@ enum HelpTopic {
     ),
     (
       Icons.bolt,
-      'Tool buttons do one thing: run a library item or your own keys and text, send or get the clipboard, or open an app.',
+      'Buttons do one thing: run a library item or your own keys and text, send or get the clipboard, or open an app.',
     ),
     (
       Icons.undo,
@@ -69,11 +69,11 @@ enum HelpTopic {
     ),
     (
       Icons.usb_rounded,
-      'Each dongle can have its own home screen and theme: ⋯ beside it in Dongles, then Layout.',
+      'Each dongle can have its own home screen: ⋯ beside it in Dongles, then Home screen.',
     ),
     (
       Icons.ios_share,
-      'Copy a layout as text to back it up or move it to another phone. Importing shows what its buttons press first.',
+      'Share a home screen from the Share app to back it up or move it to another phone.',
     ),
   ]);
 

@@ -57,7 +57,18 @@ class Layout {
 
   /// What a layout from before [seenApps] existed has seen: the first
   /// home screen's built-in apps.
-  static const firstApps = {'keys_mouse', 'clipboard', 'library', 'dongles', 'store', 'settings'};
+  static const firstApps = {'keys_mouse', 'clipboard', 'library', 'chat', 'store', 'settings'};
+
+  /// Which default home screen design this layout's [home] was last set
+  /// from. When the bundled design changes, the default layout's home is
+  /// reset to it once (see `LayoutController`). New layouts are current.
+  final int homeVersion;
+
+  /// The bundled default home screen's design version: 4 is page 1 filled
+  /// by the trackpad (4×4) and the clipboard widget (4×2), page 2 Ask AI
+  /// and the library at 4×2 each (2026-11-29; 3 had a 4×4 library, 2 had
+  /// icons under a 4×1 clipboard row).
+  static const currentHomeVersion = 4;
 
   Layout({
     required this.name,
@@ -66,6 +77,7 @@ class Layout {
     required this.pages,
     this.legacy = false,
     this.seenApps = firstApps,
+    this.homeVersion = currentHomeVersion,
   }) : home = home ?? HomeSpec.empty;
 
   factory Layout.fromJson(Map<String, Object?> j) {
@@ -86,6 +98,7 @@ class Layout {
         final List<Object?> l => {...l.whereType<String>()},
         _ => firstApps,
       },
+      homeVersion: _get(j, 'homeVersion', 1),
     );
   }
 
@@ -95,6 +108,7 @@ class Layout {
     'theme': theme.toJson(),
     'home': home.toJson(),
     'seenApps': [...seenApps],
+    'homeVersion': homeVersion,
     'pages': [for (final p in pages) p.toJson()],
   };
 
@@ -106,12 +120,14 @@ class Layout {
     HomeSpec? home,
     List<PageSpec>? pages,
     Set<String>? seenApps,
+    int? homeVersion,
   }) => Layout(
     name: name ?? this.name,
     theme: theme ?? this.theme,
     home: home ?? this.home,
     pages: pages ?? this.pages,
     seenApps: seenApps ?? this.seenApps,
+    homeVersion: homeVersion ?? this.homeVersion,
   );
 }
 

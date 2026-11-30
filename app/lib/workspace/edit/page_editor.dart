@@ -100,7 +100,12 @@ Future<void> _blockMenu(
                   children: [
                     for (final span in spans)
                       KeyChip(
-                        label: '$span/${GridSection.columns}',
+                        label: switch (span) {
+                          1 => 'QUARTER',
+                          2 => 'HALF',
+                          3 => 'THREE QUARTERS',
+                          _ => 'FULL',
+                        },
                         tooltip: '$span of ${GridSection.columns} columns',
                         selected: block.span == span,
                         onTap: () => close(
@@ -187,8 +192,8 @@ Future<void> _sectionMenu(BuildContext context, PageSpec page, Section section, 
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SectionLabel(switch (section) {
-                GridSection() => 'Grid section',
-                FillSection() => 'Fill section',
+                GridSection() => 'Section',
+                FillSection() => 'Stretching section',
                 UnknownSection() => 'Unknown section',
               }),
               const SizedBox(height: 10),
@@ -214,8 +219,8 @@ Future<void> _sectionMenu(BuildContext context, PageSpec page, Section section, 
               if (section case GridSection(:final docked))
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Dock to the bottom'),
-                  subtitle: const Text('stays at the bottom edge; the keyboard covers it'),
+                  title: const Text('Pin to bottom'),
+                  subtitle: const Text('stays at the bottom of the screen; hidden while you type'),
                   value: docked,
                   onChanged: docked || canDock || (dockedAt >= 0 && i >= dockedAt)
                       ? (v) => close(() => edit((p) => p.setDocked(section.id, v)))
@@ -223,15 +228,16 @@ Future<void> _sectionMenu(BuildContext context, PageSpec page, Section section, 
                 ),
               if (section case FillSection(:final flex)) ...[
                 const SizedBox(height: 10),
-                const SectionLabel('Share of the leftover height'),
+                const SectionLabel('Size'),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   children: [
                     for (final f in [1, 2, 3])
                       KeyChip(
-                        label: '×$f',
-                        tooltip: '$f share${f == 1 ? '' : 's'}',
+                        label: const ['SMALL', 'MEDIUM', 'LARGE'][f - 1],
+                        tooltip:
+                            'Takes a ${const ['small', 'medium', 'large'][f - 1]} share of the free space',
                         selected: flex == f,
                         onTap: () => close(() => edit((p) => p.setFlex(section.id, f))),
                       ),
@@ -293,6 +299,13 @@ Future<ModuleSpec?> pickModule(
   builder: (ctx) {
     final scheme = Theme.of(ctx).colorScheme;
     final available = modules.all.where((m) => placements.any(m.canGo)).toList();
+    Widget tile(ModuleSpec m) => ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+      leading: Icon(m.icon, color: scheme.primary),
+      title: Text(m.name),
+      subtitle: Text(m.description),
+      onTap: () => Navigator.pop(ctx, m),
+    );
     return FractionallySizedBox(
       heightFactor: 0.8,
       child: ListView(
@@ -301,20 +314,26 @@ Future<ModuleSpec?> pickModule(
           Text('ADD A BLOCK', style: CbType.heading(ctx, 16, scheme.onSurface)),
           for (final group in ModuleGroup.values)
             if (available.where((m) => m.group == group).toList() case final list
-                when list.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(0, 16, 0, 6),
-                child: SectionLabel(group.label),
-              ),
-              for (final m in list)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  leading: Icon(m.icon, color: scheme.primary),
-                  title: Text(m.name),
-                  subtitle: Text(m.description),
-                  onTap: () => Navigator.pop(ctx, m),
+                when list.isNotEmpty)
+              if (group == ModuleGroup.advanced)
+                // Folded shut: builder pieces most apps don't need.
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    title: SectionLabel(group.label),
+                    children: [for (final m in list) tile(m)],
+                  ),
+                )
+              else ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 16, 0, 6),
+                  child: SectionLabel(group.label),
                 ),
-            ],
+                for (final m in list) tile(m),
+              ],
         ],
       ),
     );
@@ -407,14 +426,6 @@ Future<void> editPageSettings(
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Glider before the title'),
-                    value: current.showMark,
-                    onChanged: current.showHeader
-                        ? (v) => editPage((p) => p.copyWith(showMark: v))
-                        : null,
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
                     title: const Text('Dot grid background'),
                     value: current.background == PageBackground.grid,
                     onChanged: (v) => editPage(
@@ -490,15 +501,6 @@ Future<void> editPageSettings(
                   const SizedBox(height: 16),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.ios_share),
-                    title: const Text('Copy page as text'),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      unawaited(copyAsText(context, page: current));
-                    },
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.copy),
                     title: const Text('Duplicate as a new app'),
                     subtitle: const Text('its icon goes on your home screen'),
@@ -542,7 +544,7 @@ Future<void> editPageSettings(
 }
 
 /// Makes a new app of the user's own in layout [layoutId]: a blank page, a
-/// copy of another app's page, or one pasted as text. Puts its icon on the
+/// copy of another app's page. Puts its icon on the
 /// home screen and returns its id, or null if nothing was made.
 Future<String?> newApp(BuildContext context, WidgetRef ref, int layoutId) async {
   final choice = await showModalBottomSheet<Future<PageSpec?> Function()>(
@@ -560,15 +562,8 @@ Future<String?> newApp(BuildContext context, WidgetRef ref, int layoutId) async 
           ListTile(
             leading: const Icon(Icons.copy),
             title: const Text('Start from an app'),
-            subtitle: const Text('a copy of another app\'s page'),
+            subtitle: const Text('a copy of another app'),
             onTap: () => Navigator.pop(ctx, () => pickAppPage(context, ref)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.content_paste_go),
-            title: const Text('Paste an app'),
-            subtitle: const Text('a page copied as text'),
-            onTap: () =>
-                Navigator.pop(ctx, () => pickAppPage(context, ref, source: ImportSource.clipboard)),
           ),
         ],
       ),

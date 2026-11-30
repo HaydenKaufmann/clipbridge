@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../home/home_model.dart' show TileSize;
 import '../scripts/script_engine.dart';
 import '../store/extension_manifest.dart';
 import '../workspace/button_action.dart';
@@ -31,6 +32,12 @@ class ExtensionCheck {
 /// Ids of AI-made extensions start with this, so they never clash with (or
 /// get mistaken for) a Store extension.
 const aiExtensionPrefix = 'ai.';
+
+/// The author every AI-made extension gets.
+const aiAuthor = 'Made with AI';
+
+/// Whether [m] was made in Chat (on any phone) rather than by a person.
+bool madeInChat(ExtensionManifest m) => m.author == aiAuthor;
 
 const maxExtensionBytes = 200 * 1024;
 const maxSnippetBytes = 100 * 1024;
@@ -86,7 +93,10 @@ List<String> _labelProblems(ExtensionManifest m) {
 /// Checks an extension the AI wrote, the way the Store's CI checks one:
 /// it parses, its blocks exist and fit where they are, ids are unique, its
 /// script parses and has every function its buttons call.
-Future<ExtensionCheck> checkExtension(String json) async {
+///
+/// With [fromAi] false (an extension imported from a file) its id and
+/// author are kept and the AI's house rules (a 4x1 widget) don't apply.
+Future<ExtensionCheck> checkExtension(String json, {bool fromAi = true}) async {
   if (utf8.encode(json).length > maxExtensionBytes) {
     return ExtensionCheck(content: json, problems: ['It\'s over 200 KB.']);
   }
@@ -102,13 +112,13 @@ Future<ExtensionCheck> checkExtension(String json) async {
   final map = decoded.cast<String, Object?>();
   final notes = <String>[];
   final id = '${map['id'] ?? ''}'.toLowerCase();
-  if (!id.startsWith(aiExtensionPrefix)) {
+  if (fromAi && !id.startsWith(aiExtensionPrefix)) {
     final slug = id.replaceAll(RegExp(r'[^a-z0-9._-]+'), '-').replaceAll(RegExp(r'^[-._]+'), '');
     final fixed = '$aiExtensionPrefix${slug.isEmpty ? 'extension' : slug}';
     map['id'] = fixed.length > 64 ? fixed.substring(0, 64) : fixed;
     notes.add('The id became "${map['id']}": AI-made extension ids start with "ai.".');
   }
-  map['author'] = 'Made with AI';
+  if (fromAi) map['author'] = aiAuthor;
   final content = const JsonEncoder.withIndent('  ').convert(map);
   final ExtensionManifest m;
   try {
@@ -134,6 +144,23 @@ Future<ExtensionCheck> checkExtension(String json) async {
       }
       if (!ids.add(b.id)) problems.add('widget ${w.id}/${b.id}: duplicate id');
     }
+    // A 4x1 widget is one row: its blocks must fit side by side in it.
+    if (w.sizes.contains(TileSize.wide4)) {
+      final span = w.blocks.fold(0, (sum, b) => sum + b.span);
+      if (span > GridSection.columns || w.blocks.any((b) => b.rows > 1)) {
+        problems.add(
+          'widget ${w.id}: a 4x1 widget is one row, so its blocks\' spans must add up to '
+          '4 or less, each one row tall.',
+        );
+      }
+    }
+  }
+  // Every AI-made app can sit on the home screen as a single row.
+  if (fromAi && !m.widgets.any((w) => w.sizes.contains(TileSize.wide4))) {
+    problems.add(
+      'Add a 4x1 widget ("sizes": ["4x1"]) with the app\'s one to four most-used buttons, '
+      'so it fits on the home screen as one row.',
+    );
   }
 
   final calls = {

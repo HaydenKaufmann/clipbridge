@@ -11,7 +11,6 @@ import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
 import '../widgets/version_mismatch.dart';
-import '../workspace/edit/layouts_screen.dart';
 
 /// The Dongles app: the dongles to pick from, then the connected one's
 /// status, pairing and recent activity. The Dongles app, and the dongle bar
@@ -30,14 +29,7 @@ class DonglesScreen extends ConsumerWidget {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-              foregroundColor: Theme.of(ctx).colorScheme.onError,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('FORGET'),
-          ),
+          DangerButton(label: 'FORGET', onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -70,7 +62,7 @@ class DonglesScreen extends ConsumerWidget {
       ),
       (
         Icons.dashboard_customize_outlined,
-        'The layouts button (top right) holds your home screens and their themes. Each dongle can use its own: ⋯ beside it, then Layout.',
+        'Each dongle can use its own home screen: ⋯ beside it, then Home screen.',
       ),
       (
         Icons.refresh,
@@ -98,26 +90,20 @@ class DonglesScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ScreenHeader(
-                title: 'CLIPBRIDGE',
-                showMark: true,
-                actions: [
-                  SquareIconButton(
-                    tooltip: 'Layouts and themes',
-                    onPressed: () => openLayouts(context),
-                    child: const Icon(Icons.dashboard_customize_outlined),
-                  ),
-                  HelpButton(onPressed: () => _showHelp(context)),
-                ],
+                title: 'DONGLES',
+                // Home screens live in Settings; Dongles keeps to dongles.
+                actions: [HelpButton(onPressed: () => _showHelp(context))],
               ),
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                   children: [
-                    const DongleList(),
-                    const SizedBox(height: 18),
-                    const SectionLabel('Connection'),
-                    const SizedBox(height: 8),
-                    _ConnectionCard(state: s),
+                    // The dongle in use first, when there is one to show.
+                    if (s.known.isNotEmpty || s.device != null) ...[
+                      const SectionLabel('Connection'),
+                      const SizedBox(height: 8),
+                      _ConnectionCard(state: s),
+                    ],
                     if (s.device != null) ...[
                       const SizedBox(height: 14),
                       if ((s.mismatch, s.version) case (final check?, final version?))
@@ -141,9 +127,11 @@ class DonglesScreen extends ConsumerWidget {
                       Text(
                         'To update this dongle from the app, flash it over USB once '
                         '(firmware/flash.sh). After that, updates come over Bluetooth.',
-                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                        style: CbType.prose(12, scheme.onSurfaceVariant),
                       ),
                     ],
+                    if (s.known.isNotEmpty || s.device != null) const SizedBox(height: 18),
+                    const DongleList(),
                     const SizedBox(height: 18),
                     _RecentActivity(log: s.log),
                   ],
@@ -169,8 +157,8 @@ class _ConnectionCard extends ConsumerWidget {
     final connected = s.connection == DongleConnection.connected;
     final (label, tone) = switch (s.connection) {
       DongleConnection.bluetoothOff => ('BLUETOOTH OFF', scheme.tertiary),
-      DongleConnection.searching => ('SEARCHING', scheme.outline),
-      DongleConnection.connecting => ('CONNECTING', scheme.outline),
+      DongleConnection.searching => ('SEARCHING', scheme.onSurfaceVariant),
+      DongleConnection.connecting => ('CONNECTING', scheme.onSurfaceVariant),
       DongleConnection.connected => ('CONNECTED', scheme.primary),
     };
     final status = s.status;
@@ -185,13 +173,8 @@ class _ConnectionCard extends ConsumerWidget {
     return Semantics(
       container: true,
       label: 'Connection',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: connected ? scheme.primary : scheme.outlineVariant),
-        ),
+      child: BlockCard(
+        borderColor: connected ? scheme.primary : scheme.outlineVariant,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -271,19 +254,13 @@ class _PairingCard extends ConsumerWidget {
     return Semantics(
       container: true,
       label: 'Pairing',
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: CbColors.card(scheme),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
+      child: BlockCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SectionLabel('Pairing'),
             const SizedBox(height: 10),
-            Text(text, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45)),
+            Text(text, style: CbType.prose(13, scheme.onSurface)),
             const SizedBox(height: 12),
             if (s.paired)
               Row(
@@ -338,7 +315,7 @@ class _RecentActivity extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Expanded(child: SectionLabel('Recent activity')),
+            const Expanded(child: SectionLabel('Activity')),
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: scheme.primary,
@@ -371,13 +348,7 @@ class _LogBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: CbColors.inset(scheme),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
+    return InsetBox(
       child: lines.isEmpty
           ? Text(empty, style: CbType.mono(12, scheme.onSurfaceVariant))
           : Column(

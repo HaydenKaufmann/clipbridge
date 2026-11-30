@@ -47,5 +47,13 @@ bool usb_hid_char(uint8_t mods, char c);
 /* Relative pointer move with button state (bit 0 left, 1 right, 2 middle) and scroll. */
 bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan);
 
+/*
+ * Open the computer's search box, for a host type from cb_protocol.h: Cmd+Space
+ * (Spotlight) on CB_HOST_MACOS, a lone Windows/Super key tap on CB_HOST_WINDOWS and
+ * CB_HOST_LINUX. Returns false for CB_HOST_UNKNOWN or if the key can't be queued.
+ * The box takes a moment to open: wait before typing into it.
+ */
+bool usb_keyboard_open_search(uint8_t host);
+
 /* Release all keys and mouse buttons. */
 void usb_hid_release_all(void);

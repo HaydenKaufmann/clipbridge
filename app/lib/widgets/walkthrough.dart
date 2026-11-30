@@ -48,8 +48,10 @@ class Walkthrough extends Notifier<int?> {
   }
 }
 
-/// Where each step's card sits, measured up from the bottom of the shell body.
-const _stepBottom = [82.0, 260.0, 8.0];
+/// Where each step's card sits, measured up from the bottom of the shell body:
+/// above Clipboard's two rows of buttons (SEND CLIPBOARD, then GET and
+/// WRITE), above the history, and on the bar below.
+const _stepBottom = [146.0, 260.0, 8.0];
 
 /// The coach-mark card for the current step; doesn't block the screen behind it.
 class WalkthroughCard extends ConsumerWidget {
@@ -108,10 +110,7 @@ class WalkthroughCard extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  Walkthrough.steps[step],
-                  style: CbType.mono(13, scheme.onInverseSurface).copyWith(height: 1.45),
-                ),
+                Text(Walkthrough.steps[step], style: CbType.prose(13, scheme.onInverseSurface)),
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -120,7 +119,7 @@ class WalkthroughCard extends ConsumerWidget {
                       TextButton(
                         style: TextButton.styleFrom(foregroundColor: scheme.outlineVariant),
                         onPressed: walk.finish,
-                        child: const Text('Skip'),
+                        child: const Text('skip'),
                       ),
                     const SizedBox(width: 8),
                     FilledButton(
@@ -128,14 +127,9 @@ class WalkthroughCard extends ConsumerWidget {
                         backgroundColor: dark ? scheme.primary : scheme.inversePrimary,
                         foregroundColor: dark ? scheme.onPrimary : scheme.onPrimaryContainer,
                         minimumSize: const Size(64, 40),
-                        textStyle: const TextStyle(
-                          fontFamily: CbFonts.mono,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
                       ),
                       onPressed: walk.next,
-                      child: Text(last ? 'Got it' : 'Next →'),
+                      child: Text(last ? 'GOT IT' : 'NEXT'),
                     ),
                   ],
                 ),

@@ -67,7 +67,7 @@ class OpenRouterProvider implements ChatProvider {
         'content': r.isError ? 'Error: ${r.content}' : r.content,
       };
     }
-    if (m.text.isNotEmpty) yield {'role': 'user', 'content': m.text};
+    if (m.modelText.isNotEmpty) yield {'role': 'user', 'content': m.modelText};
   }
 
   @override

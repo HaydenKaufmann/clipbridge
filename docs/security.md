@@ -74,12 +74,14 @@ from Bluetooth's own Secure Connections numeric comparison:
 Each side's code depends on a nonce the attacker had to fix before learning the other side's,
 so an attacker gets one guess with a 1-in-10⁶ chance.
 
-**Physical presence.** The pairing window only opens when someone holds the dongle's BOOT
-button for 2 s, lasts 60 s, and the dongle stores the new key only after a second press.
-A nearby attacker can't pair with your dongle, and can't replace your pairing.
+**Physical presence.** A paired dongle only opens its pairing window when someone holds its
+BOOT button for 2 s. A dongle that has never been paired opens it by itself. Either way the
+window lasts 60 s, and the dongle stores the new key only after a BOOT press once the codes
+are shown. A nearby attacker can't pair with your dongle without touching it, and can't
+replace your pairing.
 
-**Both sides confirm.** The app stores the dongle's key only after the user taps
-*Codes match* **and** the dongle reports it's paired with this app's key fingerprint and this
+**Both sides confirm.** The BOOT press after comparing codes is the user's
+confirmation. The app stores the dongle's key only after the dongle reports it's paired with this app's key fingerprint and this
 pairing's id.
 
 ## Messages and replay protection

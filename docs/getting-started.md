@@ -167,22 +167,23 @@ xcrun devicectl device process launch --device <identifier> com.your.bundleid
 ## 4. Pair
 
 You pair once per phone/dongle; after that the app reconnects and resumes encryption on
-its own.
+its own. Pairing is one screen that moves on by itself as the dongle reports progress.
 
-1. Click into an **empty text field** on the computer the dongle is plugged into (a TextEdit
-   document is ideal) — the dongle will type its code there.
-2. Open the app. It opens on your list of dongles; the new one shows under **Nearby** (as
-   `ClipBridge-XXXX`). Tap it.
-3. Hold the dongle's **BOOT** button (labelled **B**, not **R**) for **2 seconds** until the
-   orange light **blinks slowly**. Then tap **Continue**. You have 60 seconds.
-4. The phone shows a 6-digit code; the computer gets
-   `ClipBridge pairing code: 123456`. The light turns **solid**.
-5. If the codes match: **short-press BOOT** once, then tap **Codes match**.
-   If they don't match, tap **Don't match** — something may be interfering.
+1. Plug the dongle into your computer and open the app. With no dongle paired, the header
+   says so; tap it (or open **Dongles**), then tap **Pair** next to the `ClipBridge-XXXX`
+   that shows under **Nearby**.
+2. The first time, say what the dongle is plugged into (Mac, Windows…), so it knows where
+   to show the code.
+3. A dongle that has never been paired opens its pairing window by itself. To pair a dongle
+   again, or add a second phone, hold its **BOOT** button (labelled **B**, not **R**) for
+   **2 seconds** until the orange light **blinks slowly**.
+4. The phone shows a 6-digit code, and so does the computer: in a desktop-agent popup if the
+   agent is running, otherwise the dongle opens Spotlight (or Windows search) and types it
+   there.
+5. If the codes match, **press BOOT once**. That press is the confirmation and finishes
+   pairing. If they don't match, tap **Codes don't match**; something may be interfering.
 
-The app moves on to its first page (**Remote**, in the layout it comes with). From now on it
-reconnects to this dongle by itself and opens straight there; the status strip on the
-**Clipboard** tab says **Ready · types on computer**.
+From now on the app reconnects to this dongle by itself.
 
 ## 5. Install the desktop agent (optional)
 
@@ -207,19 +208,16 @@ back to typing within 5 seconds.
 
 ## Using ClipBridge
 
-**Dongle list** (what the app opens on)
+The app opens on a **home screen** like an iPhone's: pages of apps (small icons that open
+full screen) and widgets (bigger live tiles), with the connected dongle in the header. Swipe
+between pages; swipe in from the left edge of an app to go home.
 
-- **Your dongles**: the ones this phone has paired with, with their names. Tap one to connect;
-  tap the one marked **In use** to go back into the app. **⋯** renames it, picks its layout
-  (see [Make it yours](#make-it-yours)) or forgets it.
-- The **layouts** button at the top holds your layouts and their themes.
-- **Nearby**: new dongles in range. Tap one to connect and pair with it.
-- Below that: the connected dongle's status (computer plugged in, typing or clipboard mode),
-  **Pair again** / **Forget**, recent activity with the full log, and **Clear history**.
-
-Once a paired dongle is connected the app opens on its first page. In the layout the app
-comes with (**Classic**) the tab bar along the bottom has four tabs; you can change all of
-them, see [Make it yours](#make-it-yours).
+- **Page one** (as it comes): a trackpad widget and a row to send, get and type text.
+- **Page two**: **Ask AI** and **Library**.
+- **The system page**: Store, Computer Setup, Share and Settings.
+- **Search**: pull down on a page, or tap the search icon. It finds apps, Library items and
+  clipboard history; tap a result to send it, hold it for Copy, Edit or Open.
+- With no dongle connected, dongle widgets are dimmed and tapping one opens pairing.
 
 **Remote**
 
@@ -230,50 +228,42 @@ them, see [Make it yours](#make-it-yours).
 - **Key row**: tap ⌘ ⌃ ⌥ ⇧ then a key or letter for a shortcut (⌘C, ⌘Tab, ⌘Space…);
   esc, tab, arrows, delete, home/end and page up/down tap once.
 
-**Library**: named text, shortcuts (one key combo) and macros (keys, text and pauses in
-order). Tap an item to send or play it; **⋯** edits it.
-
 **Clipboard**
 
 - **Send clipboard** sends whatever you last copied: text, or an image if there's no text.
-  The button shows progress for large items.
-- **✏️** opens a box to type something to send.
+  The button shows progress for large items, and so does the Dynamic Island.
+- **Type** opens a box to type something to send.
 - **History**: pinned items first, then recent. Tap to send again; tap the pin to pin;
-  swipe left to delete (with Undo); long-press for copy-to-phone, pin and delete. Search
-  matches word prefixes and ignores accents. Images aren't kept in history.
-- The status strip at the top opens the dongle list.
+  swipe left to delete (with Undo); hold for copy-to-phone, pin, delete and **Ask AI about
+  this**. Search matches word prefixes and ignores accents. Images aren't kept in history.
 
-**Dongle** goes back to the dongle list to switch dongles, pair another or see the log. The
-connection stays up until you pick a different dongle. On Android, Back does the same.
+**Library**: saved text snippets. Tap one to send it; **⋯** edits it. Under **more: macros
+and DuckyScript** in the editor, an item can instead be a shortcut (one key combo) or a macro (keys, text and pauses in
+order), and categories can be locked with Face ID.
+
+**Ask AI** (optional, with your own Anthropic or OpenRouter key) makes apps and snippets,
+and with the agent installed can run commands on the computer, each one approved on the
+phone. See [ai.md](ai.md).
+
+**Dongles** (from the header) lists your dongles: switch, rename, pick a home screen for
+one, pair another, see its log, or forget it.
 
 ### Make it yours
 
-The tabs are pages you can change, and the set of them is a **layout**.
-
-- **Edit a page**: hold its tab (or tap **edit this page** in its **?** help). Every block gets
-  an outline; tap one for its menu: settings, width and height, move earlier or later,
-  remove. Each section has a bar with its own menu (move, dock to the bottom, remove), and
-  **+** buttons add header buttons, blocks or whole sections. **DONE** when you're finished.
-- **Tool buttons** do one thing when tapped: run a library item, press keys and type text
-  (their own steps), send or get the clipboard, open the compose box, or switch page. A
-  button for a Face ID-locked library item asks for Face ID and doesn't show the item's
-  name unless you label it yourself.
-- **The bar above the tabs** while editing: **undo**, the **theme**, this page's
-  **settings** (name, header, background, accent colour, icon, move, duplicate, delete, copy
-  as text) and **add a page** (blank, a copy, from a template, or pasted).
-- **Layouts**: the layouts button on the dongle list. Make a new one from a template
-  (Classic, Clipboard only, Presenter, Developer, Trackpad), from blank, or by copying one;
-  rename, duplicate, make it the default, or delete it. Dongles without a layout of their
-  own use the default; pick one for a dongle from **⋯ → Layout** on the dongle list.
-- **Themes**: Pixel Indigo, Terminal, Amber, Paper, High Contrast, or your own colour; light,
-  dark or as the phone is; pixel or plain headings. Each layout has its own.
-- **Backing up and sharing**: **Copy as text** on a layout (or a page) puts it on the
-  clipboard; paste it into ClipBridge on another phone with **+ → Paste from the clipboard**,
-  or open a saved file. Before anything is imported you see what each of its buttons
-  presses and types. Buttons that ran library items come in needing setting up, since
-  library items stay on the phone they were saved on.
-
-Edits are saved as you make them. Undo goes back up to 50 steps until the app closes.
+- **Edit the home screen**: hold an empty spot. Tiles wiggle; drag them (across pages too),
+  tap one for its menu (size, remove), and **+** adds apps and widgets. Hold the page dots
+  for an overview of pages to reorder or hide.
+- **Hold any tile** for its quick actions, then Open, Edit, Share, Size, Remove from home
+  and Delete app.
+- **Build your own app**: an app is a page of blocks (trackpad, key bar, lists, clipboard
+  buttons, one-tap buttons that run a Library item, press keys or type text). Sizes are
+  plain (Quarter, Half, Full…); builder-only blocks sit under **Advanced**.
+- **Home screens and themes** (Settings): each dongle can have its own home screen and
+  theme: Pixel Indigo, Terminal, Amber, Paper, High Contrast or your own colour.
+- **Share**: export an app, a home screen, Library items or everything as a `.clipbridge`
+  file through the share sheet. Opening one (or pasting its text in Share) shows what each
+  button presses, types or runs before anything is added. API and pairing keys are never
+  included.
 
 **Send from other apps**
 
@@ -293,7 +283,7 @@ typed later by surprise.
 
 ### DuckyScript
 
-The import button (file icon) in the Library header turns a DuckyScript into a macro: paste
+In the Library, **+ → Import a DuckyScript** turns a DuckyScript into a macro: paste
 it, or open a `.txt` file from the Files app. The parsed steps are listed as you go, then
 open in the item editor; nothing is saved until you tap **Save** there, and an import is
 never played on its own. The phone does the parsing; the dongle only ever sees the
@@ -344,7 +334,7 @@ which flashing doesn't touch).
 
 One exception: the update that gave each pairing its own session key (protocol "session v2")
 can't use pairings made before it. After updating both the firmware and the app past it,
-pair once more (hold BOOT for 2 s, then **Pair** in the app).
+pair once more (tap **Pair** in the app and hold BOOT for 2 s when it asks).
 
 **Forget a pairing on the phone**: on the dongle list, **⋯** next to the dongle → **Forget**.
 

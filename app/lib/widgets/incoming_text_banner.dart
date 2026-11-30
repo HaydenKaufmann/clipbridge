@@ -75,9 +75,9 @@ class IncomingTextBanner extends ConsumerWidget {
     final (title, tone) = switch (incoming.phase) {
       IncomingPhase.waiting => (
         'CONNECTING TO ${dongle.targetName.toUpperCase()}…',
-        scheme.outline,
+        scheme.onSurfaceVariant,
       ),
-      IncomingPhase.sending => (toClipboard ? 'SENDING…' : 'TYPING…', scheme.outline),
+      IncomingPhase.sending => (toClipboard ? 'SENDING…' : 'TYPING…', scheme.onSurfaceVariant),
       IncomingPhase.sent => (
         toClipboard ? 'ON YOUR COMPUTER\'S CLIPBOARD' : 'TYPED ON YOUR COMPUTER',
         scheme.primary,
@@ -141,7 +141,7 @@ class IncomingTextBanner extends ConsumerWidget {
                       child: Text(incoming.kept ? 'IN HISTORY' : 'KEEP IN HISTORY'),
                     ),
                   if (incoming.phase == IncomingPhase.failed)
-                    TextButton(onPressed: controller.retry, child: const Text('RETRY')),
+                    TextButton(onPressed: controller.retry, child: const Text('retry')),
                   if (incoming.phase != IncomingPhase.sending)
                     TextButton(
                       onPressed: controller.dismiss,

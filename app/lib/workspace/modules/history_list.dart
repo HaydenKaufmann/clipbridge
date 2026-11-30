@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ai/chat_screen.dart' show askAiAbout;
 import '../../history/clip_entry.dart';
 import '../../library/library_item.dart';
 import '../../screens/library_editor.dart';
@@ -61,6 +62,23 @@ class HistoryList extends ConsumerWidget {
                 Navigator.pop(ctx);
                 unawaited(Clipboard.setData(ClipboardData(text: e.text)));
                 showBlockNotice(context, 'Copied');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('Ask AI about this'),
+              onTap: () {
+                Navigator.pop(ctx);
+                unawaited(
+                  askAiAbout(
+                    context,
+                    ref,
+                    e.text,
+                    from: e.fromComputer
+                        ? 'I copied this on my computer'
+                        : 'I sent this to my computer',
+                  ),
+                );
               },
             ),
             ListTile(
@@ -165,7 +183,7 @@ class EmptyHistory extends ConsumerWidget {
                       : 'Copy text or an image on your phone,\nthen tap SEND CLIPBOARD.\n'
                             'Text you send shows up here.',
                   textAlign: TextAlign.center,
-                  style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
+                  style: CbType.prose(13, scheme.onSurfaceVariant),
                 ),
             ],
           ),

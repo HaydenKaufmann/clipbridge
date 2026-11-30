@@ -316,10 +316,17 @@ tab bar (`app/lib/home/`):
   are the app's widgets, used in place: 2×1, 3×1, 4×1, 2×2, 4×2 and 4×4.
   Each widget lists the sizes it comes in.
 - **Apps.** Built in: Remote, Clipboard and Library (pages of blocks; Clipboard holds the history) and
-  the system apps Dongles, Store and Settings (screens of their own; Store
-  and Settings can't be removed from Home). Store extensions add more (see
-  `docs/extensions.md`), and the user can make their own app: a page of
-  blocks, blank or copied from another app.
+  the system apps Store, Settings, Dongles and Computer Setup. Store
+  extensions add more (see `docs/extensions.md`), and the user can make their
+  own app: a page of blocks, blank or copied from another app.
+- **System page.** Left of the first page is a fixed page holding the system
+  apps (`systemPageApps`), in the same grid. It's always there and can't be
+  edited: tap to open, nothing to hold or drag. The system apps only live
+  there, so they never go on the editable pages; the app opens on page 1, and
+  the page dots show the system page as a hollow square.
+- **Standard home.** Page 1 is the Remote trackpad (4×4, with the keyboard
+  between its mouse buttons) over the Clipboard buttons (4×2); page 2 is Ask
+  AI (4×2) over the Library (4×4).
 - **Keyboard widget** (Remote, 2×1 to 4×1). Tapping it types live on
   the computer from the home screen itself: home holds a hidden keyboard
   field while it's in front (an open app holds its own, so they never both

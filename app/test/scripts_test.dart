@@ -429,7 +429,7 @@ void main() {
       );
       await tester.tap(find.byType(ActionButtonBlock));
       await tester.pumpAndSettle();
-      expect(find.textContaining('only works on that extension'), findsOneWidget);
+      expect(find.textContaining('only works inside that app'), findsOneWidget);
     });
   });
 }

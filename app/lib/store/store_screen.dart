@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../home/app_screen.dart';
 import '../home/app_widgets.dart';
+import '../home/apps.dart' show AppIds;
 import '../home/home_model.dart';
 import '../home/pixel_icons.dart';
 import '../theme/cb_theme.dart';
@@ -12,6 +13,11 @@ import '../widgets/cb_widgets.dart';
 import '../workspace/block_page.dart';
 import '../workspace/modules/block_feedback.dart';
 import '../workspace/role_colors.dart';
+import '../ai/artifacts.dart' show madeInChat;
+import '../ai/chat_screen.dart' show openSourceChat;
+import '../home/home_edits.dart';
+import '../share/share_io.dart';
+import '../state/layout_controller.dart';
 import 'extension_manifest.dart';
 import 'extension_store.dart';
 
@@ -65,72 +71,101 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     final updates = ref.watch(storeUpdatesProvider);
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const ScreenHeader(title: 'STORE'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              child: SearchField(
-                hint: 'search extensions',
-                controller: _search,
-                searching: _query.isNotEmpty,
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-                onClear: () => setState(() {
-                  _search.clear();
-                  _query = '';
-                }),
+      body: CellBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ScreenHeader(
+                title: 'STORE',
+                actions: [HelpButton(onPressed: () => _showHelp(context))],
               ),
-            ),
-            SizedBox(
-              height: 48,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                children: [
-                  for (final c in [null, ...ExtensionCategory.values])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8, bottom: 4),
-                      child: ChoiceChip(
-                        label: Text(c?.label ?? 'All'),
-                        selected: _category == c,
-                        onSelected: (_) => setState(() => _category = c),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: switch (catalogue) {
-                AsyncValue(value: final cat?) => RefreshIndicator(
-                  onRefresh: ref.read(catalogueProvider.notifier).refresh,
-                  child: _list(cat, updates, scheme),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: SearchField(
+                  hint: 'search apps',
+                  controller: _search,
+                  searching: _query.isNotEmpty,
+                  onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+                  onClear: () => setState(() {
+                    _search.clear();
+                    _query = '';
+                  }),
                 ),
-                AsyncError() => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Couldn\'t load the store.',
-                        style: CbType.mono(13, scheme.onSurfaceVariant),
+              ),
+              SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  children: [
+                    for (final c in [null, ...ExtensionCategory.values])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8, bottom: 4),
+                        child: ChoiceChip(
+                          label: Text(c?.label ?? 'All'),
+                          selected: _category == c,
+                          onSelected: (_) => setState(() => _category = c),
+                        ),
                       ),
-                      TextButton(
-                        onPressed: () => ref.invalidate(catalogueProvider),
-                        child: const Text('try again'),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: switch (catalogue) {
+                  AsyncValue(value: final cat?) => RefreshIndicator(
+                    onRefresh: ref.read(catalogueProvider.notifier).refresh,
+                    child: _list(cat, updates, scheme),
+                  ),
+                  AsyncError() => ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                    children: [
+                      BlockCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const TipRow(
+                              Icons.cloud_off_outlined,
+                              'Couldn\'t load the store. Check the phone is online.',
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              onPressed: () => ref.invalidate(catalogueProvider),
+                              child: const Text('try again'),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-                _ => const Center(child: CircularProgressIndicator()),
-              },
-            ),
-          ],
+                  _ => const Center(child: CircularProgressIndicator()),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  void _showHelp(BuildContext context) => unawaited(
+    showHelpSheet(
+      context,
+      title: 'STORE',
+      tips: const [
+        (Icons.extension_outlined, 'Add apps and widgets to your home screen.'),
+        (
+          Icons.verified_outlined,
+          'The list is signed, so the app knows it\'s genuine. Pull down to look for a newer one.',
+        ),
+        (
+          Icons.shield_outlined,
+          'Before installing, open an app to see what it can do on your computer.',
+        ),
+      ],
+    ),
+  );
 
   Widget _list(
     CatalogueState state,
@@ -138,9 +173,23 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
     ColorScheme scheme,
   ) {
     final cat = state.catalogue;
+    bool matches(ExtensionManifest e) =>
+        (_category == null || e.category == _category) &&
+        (_query.isEmpty ||
+            '${e.name} ${e.summary} ${e.author} ${e.category.label}'.toLowerCase().contains(
+              _query,
+            ));
+    final mine = [
+      for (final m in ref.watch(mineExtensionsProvider))
+        if (matches(m)) m,
+    ];
+    final showUpdates = updates.isNotEmpty && _query.isEmpty && _category == null;
     final shown = [
       for (final e in cat.extensions)
+        // Built-in, or installed with the app: not offered (updates still show).
         if (!builtInExtensionIds.contains(e.id) &&
+            !retiredExtensionIds.contains(e.id) &&
+            !defaultExtensionIds.contains(e.id) &&
             (_category == null || e.category == _category) &&
             (_query.isEmpty ||
                 '${e.name} ${e.summary} ${e.author} ${e.category.label}'.toLowerCase().contains(
@@ -155,39 +204,61 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
       children: [
         _CatalogueStatus(state: state),
         const SizedBox(height: 8),
-        if (updates.isNotEmpty && _query.isEmpty && _category == null) ...[
-          Row(
-            children: [
-              Expanded(child: SectionLabel('Updates · ${updates.length}')),
-              TextButton(
-                onPressed: () async {
-                  for (final (_, newer) in updates) {
-                    await ref.read(installedExtensionsProvider.notifier).install(newer);
-                  }
-                },
-                child: const Text('update all'),
-              ),
-            ],
+        if (mine.isNotEmpty) ...[
+          LabelledSection(
+            label: 'Your apps · ${mine.length}',
+            child: BlockGroup(children: [for (final m in mine) _MineRow(manifest: m)]),
           ),
-          for (final (_, newer) in updates) _ExtensionRow(manifest: newer),
-          const SizedBox(height: 16),
-          const SectionLabel('Everything'),
-          const SizedBox(height: 4),
+          const SizedBox(height: 18),
         ],
-        if (shown.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 40),
-            child: Text(
-              'Nothing matches.',
-              textAlign: TextAlign.center,
-              style: CbType.mono(13, scheme.onSurfaceVariant),
+        if (showUpdates) ...[
+          LabelledSection(
+            label: 'Updates · ${updates.length}',
+            trailing: TextButton(
+              onPressed: () async {
+                for (final (_, newer) in updates) {
+                  await ref.read(installedExtensionsProvider.notifier).install(newer);
+                }
+              },
+              child: const Text('update all'),
+            ),
+            child: BlockGroup(
+              children: [for (final (_, newer) in updates) _ExtensionRow(manifest: newer)],
             ),
           ),
-        for (final e in shown) _ExtensionRow(manifest: e),
+          const SizedBox(height: 18),
+        ],
+        if (showUpdates || mine.isNotEmpty) ...[
+          const SectionLabel('Everything'),
+          const SizedBox(height: 8),
+        ],
+        if (shown.isEmpty && _query.isEmpty && _category == null)
+          BlockCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const TipRow(Icons.hourglass_empty, 'More apps are on the way.'),
+                const TipRow(
+                  Icons.auto_awesome_outlined,
+                  'Meanwhile, describe one in Ask AI, like "buttons for Zoom", and the AI makes it.',
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () => openApp(context, AppIds.chat),
+                  child: const Text('open Ask AI'),
+                ),
+              ],
+            ),
+          )
+        else if (shown.isEmpty)
+          const BlockCard(
+            child: TipRow(Icons.search_off, 'Nothing matches. Try another word or category.'),
+          )
+        else
+          BlockGroup(children: [for (final e in shown) _ExtensionRow(manifest: e)]),
         const SizedBox(height: 16),
         Text(
-          'Extensions are made of the same blocks as your apps. Before installing, '
-          'check what each can do on your computer.',
+          'Before installing, check what each app can do on your computer.',
           textAlign: TextAlign.center,
           style: CbType.mono(11, scheme.onSurfaceVariant),
         ),
@@ -282,12 +353,11 @@ class _ExtensionRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
       onTap: () =>
           Navigator.of(context)
               .push(MaterialPageRoute<void>(builder: (_) => ExtensionDetail(id: manifest.id))),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
             ExtensionIcon(manifest: manifest),
@@ -321,6 +391,136 @@ class _ExtensionRow extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// One of your own extensions (made in Chat or imported): opens its page;
+/// ⋯ puts it back on this layout, shares it, opens its chat or deletes it.
+class _MineRow extends ConsumerWidget {
+  final ExtensionManifest manifest;
+
+  const _MineRow({required this.manifest});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final m = manifest;
+    final active = ref.watch(activeLayoutProvider).value;
+    final onLayout = active?.layout.home.tiles.any((t) => t.app == m.id) ?? false;
+    return InkWell(
+      onTap: () =>
+          Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => ExtensionDetail(id: m.id))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+        child: Row(
+          children: [
+            ExtensionIcon(manifest: m),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.name, style: CbType.mono(14, scheme.onSurface, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    m.summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: CbType.mono(12, scheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      madeInChat(m) ? 'made in Chat' : 'imported',
+                      'v${m.version}',
+                      if (!onLayout) 'not on this home screen',
+                    ].join(' · '),
+                    style: CbType.mono(10, scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Actions for ${m.name}',
+              icon: const Icon(Icons.more_horiz),
+              onPressed: () => unawaited(_actions(context, ref, onLayout, active?.id)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _actions(BuildContext context, WidgetRef ref, bool onLayout, int? layoutId) async {
+    final m = manifest;
+    final scheme = Theme.of(context).colorScheme;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(m.name.toUpperCase(), style: CbType.heading(ctx, 16)),
+              const SizedBox(height: 8),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: !onLayout && layoutId != null,
+                leading: const Icon(Icons.add_to_home_screen),
+                title: const Text('Add to this home screen'),
+                subtitle: Text(onLayout ? 'it\'s on this home screen' : 'puts its icon back'),
+                onTap: () => Navigator.pop(ctx, 'add'),
+              ),
+              if (madeInChat(m))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.chat_bubble_outline),
+                  title: const Text('Fix in chat'),
+                  subtitle: const Text('opens the chat that made it'),
+                  onTap: () => Navigator.pop(ctx, 'chat'),
+                ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.delete_outline, color: scheme.error),
+                title: Text('Delete', style: TextStyle(color: scheme.error)),
+                subtitle: const Text('from every home screen'),
+                onTap: () => Navigator.pop(ctx, 'delete'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    switch (pick) {
+      case 'add' when layoutId != null:
+        await ref
+            .read(layoutsProvider.notifier)
+            .edit(layoutId, (l) => l.copyWith(home: l.home.addIcon(m.id)));
+        if (context.mounted) showBlockNotice(context, '${m.name} is on your home screen');
+      case 'chat':
+        await openSourceChat(context, ref, m.id, m.name);
+      case 'delete':
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('DELETE ${m.name.toUpperCase()}?'),
+            content: const Text(
+              'It goes from every home screen, with anything it saved. To keep a copy, share it from the Share app first.',
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              DangerButton(label: 'DELETE', onPressed: () => Navigator.pop(ctx, true)),
+            ],
+          ),
+        );
+        if (ok != true) return;
+        await ref.read(installedExtensionsProvider.notifier).uninstall(m.id);
+        if (context.mounted) showBlockNotice(context, 'Deleted ${m.name}');
+    }
   }
 }
 
@@ -426,7 +626,7 @@ class _PermissionsSheet extends StatelessWidget {
               style: CbType.mono(12, scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
-            for (final p in perms) _PermissionRow(permission: p),
+            for (final p in perms) PermissionRow(permission: p),
             if (manifest.commands.isNotEmpty) CommandList(commands: manifest.commands),
             const SizedBox(height: 16),
             FilledButton(
@@ -445,10 +645,11 @@ class _PermissionsSheet extends StatelessWidget {
   }
 }
 
-class _PermissionRow extends StatelessWidget {
+/// One thing an extension can do on the computer, with its icon.
+class PermissionRow extends StatelessWidget {
   final ExtensionPermission permission;
 
-  const _PermissionRow({required this.permission});
+  const PermissionRow({super.key, required this.permission});
 
   static IconData _icon(ExtensionPermission p) => switch (p) {
     ExtensionPermission.typeText => Icons.text_fields,
@@ -503,126 +704,170 @@ class ExtensionDetail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final m = ref.watch(catalogueProvider).value?.catalogue.byId(id) ?? _installed(ref, id);
-    if (m == null) return const Scaffold(body: Center(child: Text('Not in the store any more.')));
+    if (m == null) {
+      return _DetailFrame(
+        title: 'STORE',
+        children: const [
+          BlockCard(
+            child: TipRow(
+              Icons.search_off,
+              'This app isn\'t in the store any more, and it isn\'t installed.',
+            ),
+          ),
+        ],
+      );
+    }
     final installed = _installed(ref, id);
     final perms = m.permissions.toList()..sort((a, b) => a.index - b.index);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(m.name.toUpperCase())),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExtensionIcon(manifest: m, size: 76),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(m.name, style: CbType.heading(context, 18, scheme.onSurface)),
-                    const SizedBox(height: 4),
-                    Text(m.summary, style: CbType.mono(12, scheme.onSurfaceVariant)),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${m.author} · v${m.version}${installed != null && installed.olderThan(m) ? ' (you have v${installed.version})' : ''}',
-                      style: CbType.mono(11, scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
+    return _DetailFrame(
+      title: m.name.toUpperCase(),
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExtensionIcon(manifest: m, size: 76),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.summary, style: CbType.mono(12, scheme.onSurfaceVariant)),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${m.author} · v${m.version}${installed != null && installed.olderThan(m) ? ' (you have v${installed.version})' : ''}',
+                    style: CbType.mono(11, scheme.onSurfaceVariant),
+                  ),
+                ],
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        InstallButton(manifest: m),
+        const SizedBox(height: 20),
+        const SectionLabel('Preview'),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 300,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              _PagePreview(manifest: m),
+              for (final w in m.widgets)
+                for (final s in w.sizes.take(1)) _WidgetPreview(manifest: m, widget: w, size: s),
             ],
           ),
+        ),
+        if (m.description.isNotEmpty) ...[
           const SizedBox(height: 16),
-          InstallButton(manifest: m),
-          const SizedBox(height: 20),
-          const SectionLabel('Preview'),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 300,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                _PagePreview(manifest: m),
-                for (final w in m.widgets)
-                  for (final s in w.sizes.take(1)) _WidgetPreview(manifest: m, widget: w, size: s),
-              ],
-            ),
-          ),
-          if (m.description.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Text(m.description, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45)),
-          ],
-          const SizedBox(height: 20),
-          const SectionLabel('What it can do'),
-          const SizedBox(height: 4),
-          if (perms.isEmpty)
-            Text('Nothing on your computer.', style: CbType.mono(12, scheme.onSurfaceVariant))
-          else
-            for (final p in perms) _PermissionRow(permission: p),
-          if (m.commands.isNotEmpty) CommandList(commands: m.commands),
-          if (m.widgets.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const SectionLabel('Widgets'),
-            const SizedBox(height: 4),
-            for (final w in m.widgets)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text(
-                  '${w.name} · ${w.sizes.map((s) => s.label).join(', ')}',
-                  style: CbType.mono(12, scheme.onSurface),
-                ),
-              ),
-          ],
-          if (m.changelog.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const SectionLabel('What\'s new'),
-            const SizedBox(height: 4),
-            for (final c in m.changelog)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 56,
-                      child: Text(
-                        'v${c.version}',
-                        style: CbType.mono(12, scheme.primary, weight: FontWeight.w700),
-                      ),
-                    ),
-                    Expanded(child: Text(c.notes, style: CbType.mono(12, scheme.onSurface))),
-                  ],
-                ),
-              ),
-          ],
-          const SizedBox(height: 16),
-          const SectionLabel('Info'),
-          const SizedBox(height: 4),
-          Text(
-            'Category: ${m.category.label}\nMade by: ${m.author}\nId: ${m.id}',
-            style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.5),
-          ),
-          if (installed != null) ...[
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: scheme.error,
-                minimumSize: const Size.fromHeight(48),
-              ),
-              onPressed: () async {
-                await ref.read(installedExtensionsProvider.notifier).uninstall(m.id);
-                if (context.mounted) showBlockNotice(context, 'Uninstalled ${m.name}');
-              },
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('uninstall'),
-            ),
-          ],
+          Text(m.description, style: CbType.prose(13, scheme.onSurface)),
         ],
-      ),
+        const SizedBox(height: 20),
+        const SectionLabel('What it can do'),
+        const SizedBox(height: 4),
+        if (perms.isEmpty)
+          Text('Nothing on your computer.', style: CbType.mono(12, scheme.onSurfaceVariant))
+        else
+          for (final p in perms) PermissionRow(permission: p),
+        if (m.commands.isNotEmpty) CommandList(commands: m.commands),
+        if (m.widgets.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const SectionLabel('Widgets'),
+          const SizedBox(height: 4),
+          for (final w in m.widgets)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Text(
+                '${w.name} · ${w.sizes.map((s) => s.label).join(', ')}',
+                style: CbType.mono(12, scheme.onSurface),
+              ),
+            ),
+        ],
+        if (m.changelog.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          const SectionLabel('What\'s new'),
+          const SizedBox(height: 4),
+          for (final c in m.changelog)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 56,
+                    child: Text(
+                      'v${c.version}',
+                      style: CbType.mono(12, scheme.primary, weight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(child: Text(c.notes, style: CbType.mono(12, scheme.onSurface))),
+                ],
+              ),
+            ),
+        ],
+        const SizedBox(height: 16),
+        const SectionLabel('Info'),
+        const SizedBox(height: 4),
+        Text(
+          'Category: ${m.category.label}\nMade by: ${m.author}\nId: ${m.id}',
+          style: CbType.prose(12, scheme.onSurfaceVariant),
+        ),
+        if (installed != null) ...[
+          const SizedBox(height: 20),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: scheme.error,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () async {
+              await ref.read(installedExtensionsProvider.notifier).uninstall(m.id);
+              if (context.mounted) showBlockNotice(context, 'Uninstalled ${m.name}');
+            },
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('uninstall'),
+          ),
+        ],
+      ],
     );
   }
+}
+
+/// A store sub-page: the header with a back button over the dot grid, and
+/// [children] in a padded list.
+class _DetailFrame extends StatelessWidget {
+  final String title;
+  final List<Widget> children;
+
+  const _DetailFrame({required this.title, required this.children});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: CellBackground(
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScreenHeader(
+              title: title,
+              leading: SquareIconButton(
+                tooltip: 'Back',
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Icon(Icons.arrow_back),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                children: children,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// The extension's app page, drawn small inside a phone outline.

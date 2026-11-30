@@ -48,7 +48,11 @@ void main() {
         expect(t.colorScheme, today);
         expect(t.extension<CbHeadings>(), CbHeadings.pixel);
         final button = t.filledButtonTheme.style!.textStyle!.resolve({})!;
-        expect((button.fontFamily, button.fontSize, button.letterSpacing), ('Silkscreen', 15, 1));
+        // Buttons are bold mono; the pixel face is for headings.
+        expect(
+          (button.fontFamily, button.fontSize, button.fontWeight),
+          (CbFonts.mono, 15, FontWeight.w700),
+        );
         expect(t.textTheme.bodyMedium!.fontFamily, CbFonts.mono);
         expect(
           CbTheme.light().colorScheme,

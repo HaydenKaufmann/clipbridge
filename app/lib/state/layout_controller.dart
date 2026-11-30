@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../home/apps.dart';
 import '../home/home_edits.dart';
+import '../store/extension_store.dart';
 import '../workspace/layout_repository.dart';
 import '../workspace/model.dart';
 import '../workspace/templates.dart';
@@ -81,14 +82,42 @@ class LayoutController extends AsyncNotifier<LayoutsState> {
     }
     // Built-in apps added since a layout was made get their icon, once; the
     // short-lived Keyboard app becomes the Keyboard widget, and History folds
-    // into Clipboard.
-    final builtIn = [for (final a in builtInApps) a.id];
+    // into Clipboard, the system apps move to their fixed page, and retired
+    // Store apps go.
+    final builtIn = [
+      for (final a in builtInApps)
+        if (a.onHome) a.id,
+    ];
     for (final l in layouts) {
       if (l.unreadable) continue;
-      final offered = l.layout.retireKeyboardApp().retireHistoryApp().offerNewApps(builtIn);
+      final offered = l.layout
+          .retireKeyboardApp()
+          .retireHistoryApp()
+          .retireSystemApps(retiredSystemApps)
+          .retireApps(retiredExtensionIds)
+          .offerNewApps(builtIn);
       if (!identical(offered, l.layout)) await repo.update(l.id, offered);
     }
     layouts = await repo.all();
+    // A new default home screen design: the default layout's home is reset
+    // to it once, with any apps it showed that the new one doesn't added
+    // after as icons. Other layouts keep theirs.
+    if (layouts.any((l) => !l.unreadable && l.layout.homeVersion < Layout.currentHomeVersion)) {
+      final fresh = await ref.read(firstLayoutProvider)();
+      for (final l in layouts) {
+        if (l.unreadable || l.layout.homeVersion >= Layout.currentHomeVersion) continue;
+        var updated = l.layout.copyWith(homeVersion: Layout.currentHomeVersion);
+        if (l.isDefault) {
+          var home = fresh.home;
+          for (final t in l.layout.home.tiles) {
+            if (!home.tiles.any((n) => n.app == t.app)) home = home.addIcon(t.app);
+          }
+          updated = updated.copyWith(home: home);
+        }
+        await repo.update(l.id, updated);
+      }
+      layouts = await repo.all();
+    }
     return LayoutsState(layouts: layouts, assignments: await repo.assignments());
   }
 

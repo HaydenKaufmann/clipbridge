@@ -258,16 +258,54 @@ static void on_usb_state(bool mounted)
     ble_clipboard_set_status(&s_status);
 }
 
-/* The dongle has no display, so it types the pairing code on the computer. */
-static void show_code(uint32_t code)
+/* How long a search box takes to open before typing into it. */
+#define SEARCH_OPEN_MS 700
+
+/*
+ * The dongle has no display. The agent shows the code in a window if it can;
+ * otherwise the dongle opens the computer's search box (Spotlight, Start) and types
+ * the code there, so nothing needs to be focused first. For a computer the app
+ * didn't name, it types wherever the cursor is. A task of its own: the pause for
+ * the search box mustn't hold up the Bluetooth write that produced the code.
+ */
+static void show_code_task(void *arg)
 {
-    char text[48];
-    int n = snprintf(text, sizeof(text), "ClipBridge pairing code: %06lu ", (unsigned long)code);
-    if (usb_keyboard_mounted()) {
-        usb_keyboard_type((const uint8_t *)text, n);
-    } else {
+    uint32_t packed = (uint32_t)(uintptr_t)arg;
+    uint32_t code = packed & 0xFFFFFF;
+
+    if (agent_link_show_pair_code(code)) {
+        ESP_LOGI(TAG, "pairing code sent to the agent");
+    } else if (!usb_keyboard_mounted()) {
         ESP_LOGW(TAG, "no USB host to show the pairing code on");
+    } else {
+        uint8_t host = packed >> 24;
+        if (usb_keyboard_open_search(host)) {
+            vTaskDelay(pdMS_TO_TICKS(SEARCH_OPEN_MS));
+        }
+        char text[48];
+        int n = snprintf(text, sizeof(text), "ClipBridge pairing code %06lu", (unsigned long)code);
+        usb_keyboard_type((const uint8_t *)text, n);
     }
+    vTaskDelete(NULL);
+}
+
+static void show_code(uint32_t code, uint8_t host)
+{
+    void *arg = (void *)(uintptr_t)((code & 0xFFFFFF) | ((uint32_t)host << 24));
+    if (xTaskCreatePinnedToCore(show_code_task, "pair_code", 3072, arg, 3, NULL, 1) != pdPASS) {
+        ESP_LOGE(TAG, "couldn't start the pairing code task");
+    }
+}
+
+/* Closes the agent's code window once pairing is confirmed or gives up. */
+static void on_pairing_status(const uint8_t status[CB_PAIR_STATUS_LEN])
+{
+    static uint8_t last = CB_PAIR_UNPAIRED;
+    if (last == CB_PAIR_AWAITING_CONFIRM && status[0] != CB_PAIR_AWAITING_CONFIRM) {
+        agent_link_pair_done();
+    }
+    last = status[0];
+    ble_clipboard_set_pairing_status(status);
 }
 
 static bool s_crypto_ok;
@@ -314,7 +352,7 @@ void app_main(void)
     }
 
     const pairing_callbacks_t pairing_cb = {
-        .on_status = ble_clipboard_set_pairing_status,
+        .on_status = on_pairing_status,
         .on_counter = ble_clipboard_set_counter,
         .show_code = show_code,
     };
