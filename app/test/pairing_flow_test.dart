@@ -117,9 +117,7 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString(ComputerType.prefsKey), 'mac');
   });
 
-  testWidgets('waits for the BOOT hold instead of failing when the window is shut', (
-    tester,
-  ) async {
+  testWidgets('waits for the BOOT hold instead of failing when the window is shut', (tester) async {
     SharedPreferences.setMockInitialValues({ComputerType.prefsKey: 'windows'});
     final dongle = _FakeDongle(_state(PairState.paired));
     await _open(tester, dongle);
