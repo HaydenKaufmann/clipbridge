@@ -190,9 +190,19 @@ From now on the app reconnects to this dongle by itself.
 Without the agent, the dongle types text. With it, text and images go straight onto the
 clipboard, nothing is typed into the focused window, and long text and images work.
 
+The easy way: on the phone, open **Computer Setup** and tap **Install**. The dongle opens
+a terminal on the computer and types the installer, which downloads the agent from the
+latest release, checks its SHA-256 and starts it at login. To type it yourself:
+
+```bash
+curl -fsSL https://github.com/HaydenKaufmann/clipbridge/releases/latest/download/install.sh | sh
+```
+
+Or build it from source:
+
 ```bash
 cargo install --path agent     # installs clipbridge-agent into ~/.cargo/bin
-clipbridge-agent install       # macOS: start now and at every login
+clipbridge-agent install       # start now and at every login
 ```
 
 The app's strip changes to **Ready · sends to computer clipboard** within a few seconds.
@@ -200,8 +210,8 @@ The app's strip changes to **Ready · sends to computer clipboard** within a few
 | Command | Does |
 |---|---|
 | `clipbridge-agent` | run in the foreground (`--verbose` also shows the dongle's log) |
-| `clipbridge-agent install` | install a launchd agent that starts at login and restarts if it exits |
-| `clipbridge-agent uninstall` | stop it and remove the launchd agent |
+| `clipbridge-agent install` | start at login (launchd on macOS, which also restarts it if it exits) |
+| `clipbridge-agent uninstall` | stop it and don't start at login |
 
 Its log is at `~/Library/Logs/clipbridge-agent.log`. Stop the agent and the dongle goes
 back to typing within 5 seconds.

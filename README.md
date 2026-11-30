@@ -119,8 +119,8 @@ cd firmware && ./flash.sh
 cd app && flutter build ios --release
 xcrun devicectl device install app --device <device-id> build/ios/iphoneos/Runner.app
 
-# 3. Agent (optional): install and start at login
-cargo install --path agent && clipbridge-agent install
+# 3. Agent (optional): from the app's Computer Setup, or
+curl -fsSL https://github.com/HaydenKaufmann/clipbridge/releases/latest/download/install.sh | sh
 ```
 
 Then pair: open the app and tap **Pair** on the dongle it finds. A new dongle opens its
