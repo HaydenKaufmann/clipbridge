@@ -146,7 +146,7 @@ phone matches the one shown on your computer, then press **BOOT** once to confir
 
 - **Three codebases, one protocol:** about 7,000 lines of C (firmware), 44,000 of Dart (app,
   a quarter of it tests) and 1,500 of Rust (agent), plus a Python reference implementation.
-- **Tests:** ~490 Flutter tests (unit, widget and accessibility); 130 firmware unit tests
+- **Tests:** ~490 Flutter tests (unit, widget and accessibility); 137 firmware unit tests
   run on the host under AddressSanitizer and UBSan; agent tests in Rust; shared crypto test
   vectors that the Python, C and Dart implementations must all match byte for byte, also
   checked by a self-test on the dongle at every boot.

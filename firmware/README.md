@@ -50,6 +50,7 @@ flashed before that feature need one more `./flash.sh` for the two-slot partitio
 | [`main/ota.c`](main/ota.c) | Wraps the core with `esp_ota_*` writes, the stored security version, the reboot and the boot self-check that keeps or rolls back a new image |
 | [`main/ota_key.c`](main/ota_key.c) | Public key updates must be signed with (`tools/ota_sign.py`) |
 | [`main/usb_keyboard.c`](main/usb_keyboard.c) | USB descriptors (HID kbd+mouse, CDC), the HID task, CDC receive, 1200-baud bootloader entry |
+| [`main/hid_order.c`](main/hid_order.c) | Keeps key presses in order with text still being typed, so a macro's ENTER lands after its STRING. Hardware-free, unit-tested |
 | [`main/agent_link.c`](main/agent_link.c) | `#CB1` line protocol with the desktop agent; streams large `CLIP` lines |
 | [`main/cb_protocol.h`](main/cb_protocol.h) | Shared wire constants: error codes, opcodes, content types |
 | [`main/cb_log.h`](main/cb_log.h) | `ESP_LOGx` on the device, no-ops in host builds |
@@ -64,7 +65,7 @@ cmake -S host_test -B ../build/host_test && cmake --build ../build/host_test
 ctest --test-dir ../build/host_test --output-on-failure
 ```
 
-80 tests for the router, chunked transfers, the pairing state machine, the replay counter and
+137 tests for the router, key ordering, chunked transfers, the pairing state machine, the replay counter and
 crypto, built with AddressSanitizer and UBSan. No board needed.
 
 ## Configuration (`sdkconfig.defaults`)

@@ -154,6 +154,7 @@ rather than building up lag. These go to USB HID even when the agent is running.
 | `ota.c/.h` | `esp_ota_*` partition writes, stored security version, reboot, keep-or-roll-back self-check at boot |
 | `ota_key.c` | The release public key updates must be signed with (made by `tools/ota_sign.py`) |
 | `usb_keyboard.c/.h` | TinyUSB composite device, HID task (keyboard + mouse), CDC receive, 1200-baud bootloader entry |
+| `hid_order.c/.h` | Keeps key presses in order with text still being typed (hardware-free, unit-tested) |
 | `agent_link.c/.h` | `#CB1` line protocol over CDC, agent presence, streaming CLIP output |
 | `cb_protocol.h` | Wire constants shared across modules: error codes, opcodes, content types |
 
@@ -166,7 +167,7 @@ rather than building up lag. These go to USB HID even when the agent is running.
 | `pair_btn` | 0 | 3 | polls BOOT every 20 ms, drives the LED, pairing timeouts |
 | `ota` | 0 | 4 | firmware update ops: signature check (needs more stack than the NimBLE task has), flash writes |
 | TinyUSB device | 1 | 5 | USB stack; CDC receive callback hands bytes to `agent_link` |
-| `hid` | 1 | 5 | the only writer of HID reports: input events first, then up to 8 typed chars, repeat |
+| `hid` | 1 | 5 | the only writer of HID reports: mouse events first, then keys whose preceding text is typed, then up to 8 typed chars (stopping where the next key was sent), repeat |
 | `agent` | 1 | 4 | parses agent lines, tracks presence (5 s timeout) |
 | esp_timer | — | — | deferred work that can't run inside the USB task: bootloader reboot, status summary |
 
