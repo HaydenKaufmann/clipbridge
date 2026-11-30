@@ -20,7 +20,7 @@ class CbFonts {
 }
 
 class CbTheme {
-  /// The default look (Pixel Indigo, pixel headings).
+  /// The default look (Mahogany, pixel headings).
   static ThemeData light() => build(const ThemeSpec(), Brightness.light);
   static ThemeData dark() => build(const ThemeSpec(), Brightness.dark);
 

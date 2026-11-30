@@ -212,8 +212,8 @@ The app opens on a **home screen** like an iPhone's: pages of apps (small icons 
 full screen) and widgets (bigger live tiles), with the connected dongle in the header. Swipe
 between pages; swipe in from the left edge of an app to go home.
 
-- **Page one** (as it comes): a trackpad widget and a row to send, get and type text.
-- **Page two**: **Ask AI** and **Library**.
+- **Page one** (as it comes): a trackpad, a row to send, get and type text, and **Ask AI**.
+- **Page two**: your **Library** snippets; tap one to send it.
 - **The system page**: Store, Computer Setup, Share and Settings.
 - **Search**: pull down on a page, or tap the search icon. It finds apps, Library items and
   clipboard history; tap a result to send it, hold it for Copy, Edit or Open.
@@ -253,13 +253,14 @@ one, pair another, see its log, or forget it.
 - **Edit the home screen**: hold an empty spot. Tiles wiggle; drag them (across pages too),
   tap one for its menu (size, remove), and **+** adds apps and widgets. Hold the page dots
   for an overview of pages to reorder or hide.
-- **Hold any tile** for its quick actions, then Open, Edit, Share, Size, Remove from home
-  and Delete app.
+- **Hold any tile** for its quick actions, then Open, Edit, Share, Change size (the sizes open
+  in the same menu), Remove from home and Delete app.
 - **Build your own app**: an app is a page of blocks (trackpad, key bar, lists, clipboard
   buttons, one-tap buttons that run a Library item, press keys or type text). Sizes are
   plain (Quarter, Half, Full…); builder-only blocks sit under **Advanced**.
 - **Home screens and themes** (Settings): each dongle can have its own home screen and
-  theme: Pixel Indigo, Terminal, Amber, Paper, High Contrast or your own colour.
+  theme: Mahogany (the default), Pixel Indigo, Terminal, Amber, Paper, High Contrast or your
+  own colour.
 - **Share**: export an app, a home screen, Library items or everything as a `.clipbridge`
   file through the share sheet. Opening one (or pasting its text in Share) shows what each
   button presses, types or runs before anything is added. API and pairing keys are never

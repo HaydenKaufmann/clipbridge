@@ -4,7 +4,6 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../theme/cb_theme.dart';
-import '../widgets/cb_widgets.dart';
 import 'apps.dart';
 import 'home_model.dart';
 import 'quick_actions.dart';
@@ -46,15 +45,8 @@ class _TileMenuOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final pad = MediaQuery.paddingOf(context);
-    final tile = this.tile;
     final width = math.min(_width, size.width - 32);
     final hole = tile?.inflate(4);
-    final left = tile == null
-        ? (size.width - width) / 2
-        : tile.left.clamp(16.0, math.max(16.0, size.width - width - 16)).toDouble();
-    // Below the tile if there's room for most menus, else above it.
-    final roomBelow = tile == null ? 0.0 : size.height - pad.bottom - tile.bottom - _gap;
-    final below = tile != null && roomBelow >= 300;
     return Stack(
       children: [
         Positioned.fill(
@@ -76,22 +68,71 @@ class _TileMenuOverlay extends StatelessWidget {
             ),
           ),
         ),
-        if (tile == null)
-          Center(
-            child: SizedBox(width: width, child: menu),
-          )
-        else if (below)
-          Positioned(left: left, width: width, top: tile.bottom + _gap, child: menu)
-        else
-          Positioned(
-            left: left,
-            width: width,
-            bottom: math.max(pad.bottom + 8, size.height - tile.top + _gap),
+        Positioned.fill(
+          child: CustomSingleChildLayout(
+            delegate: _MenuPlacement(tile: tile, width: width, safe: pad, gap: _gap),
             child: menu,
           ),
+        ),
       ],
     );
   }
+}
+
+/// Puts the menu beside [tile] by its real height: below the tile if it fits,
+/// else above, else as close as it can while staying on screen (over the
+/// tile, which happens for a tall tile near the top). A menu taller than the
+/// screen scrolls.
+class _MenuPlacement extends SingleChildLayoutDelegate {
+  final Rect? tile;
+  final double width;
+  final EdgeInsets safe;
+  final double gap;
+
+  const _MenuPlacement({
+    required this.tile,
+    required this.width,
+    required this.safe,
+    required this.gap,
+  });
+
+  static const _margin = 8.0;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints(
+    minWidth: width,
+    maxWidth: width,
+    maxHeight: math.max(0, constraints.maxHeight - safe.vertical - 2 * _margin),
+  );
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final top = safe.top + _margin;
+    final bottom = size.height - safe.bottom - _margin;
+    final tile = this.tile;
+    if (tile == null) {
+      return Offset((size.width - child.width) / 2, (size.height - child.height) / 2);
+    }
+    final left = tile.left.clamp(16.0, math.max(16.0, size.width - child.width - 16)).toDouble();
+    final double y;
+    if (tile.bottom + gap + child.height <= bottom) {
+      y = tile.bottom + gap;
+    } else if (tile.top - gap - child.height >= top) {
+      y = tile.top - gap - child.height;
+    } else if (bottom - tile.bottom >= tile.top - top) {
+      // Neither side has room: sit on the roomier side and grow over the
+      // tile, so a menu that gets taller (Change size) pulls up from the
+      // bottom of the screen.
+      y = math.max(top, bottom - child.height);
+    } else {
+      y = top;
+    }
+    return Offset(left, y);
+  }
+
+  @override
+  bool shouldRelayout(_MenuPlacement old) =>
+      old.tile != tile || old.width != width || old.safe != safe || old.gap != gap;
 }
 
 /// Everything but [hole] (a rounded rect), so the held tile stays sharp.
@@ -119,8 +160,9 @@ class _Hole extends CustomClipper<Path> {
 /// A tile's hold menu: the app's own quick actions on top, then short rows
 /// to open, edit, share, resize, remove or delete it. Each callback is null
 /// when it doesn't apply, and that row is left out. Rows close the menu
-/// before they act.
-class TileMenu extends StatelessWidget {
+/// before they act. Change size swaps the rows for the sizes, in the same
+/// menu.
+class TileMenu extends StatefulWidget {
   final AppSpec app;
   final List<QuickAction> quickActions;
   final void Function(QuickAction action) onQuick;
@@ -128,8 +170,11 @@ class TileMenu extends StatelessWidget {
   final VoidCallback? onEditPage;
   final VoidCallback? onShare;
 
-  /// Opens the size picker; null when the app has no widgets.
-  final VoidCallback? onChangeSize;
+  /// The held tile, for the sizes; with [onResize], the menu offers Change size.
+  final HomeTile? tile;
+
+  /// Resizes the tile; null when the app has no widgets.
+  final void Function(TileSize size, String? widget)? onResize;
   final VoidCallback? onRemove;
   final VoidCallback? onDeleteApp;
 
@@ -141,14 +186,23 @@ class TileMenu extends StatelessWidget {
     required this.onOpen,
     this.onEditPage,
     this.onShare,
-    this.onChangeSize,
+    this.tile,
+    this.onResize,
     this.onRemove,
     this.onDeleteApp,
   });
 
   @override
+  State<TileMenu> createState() => _TileMenuState();
+}
+
+class _TileMenuState extends State<TileMenu> {
+  bool _sizes = false;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final w = widget;
     void then(VoidCallback f) {
       Navigator.pop(context);
       f();
@@ -157,7 +211,7 @@ class TileMenu extends StatelessWidget {
     Widget row(String label, IconData icon, VoidCallback f, {bool danger = false}) {
       final color = danger ? scheme.error : scheme.onSurface;
       return InkWell(
-        onTap: () => then(f),
+        onTap: f,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
@@ -173,15 +227,76 @@ class TileMenu extends StatelessWidget {
       );
     }
 
-    final rows = [
-      row('Open', Icons.open_in_full, onOpen),
-      if (onEditPage case final f?) row('Edit app', Icons.edit_outlined, f),
-      if (onShare case final f?) row('Share app', Icons.ios_share, f),
-      if (onChangeSize case final f?) row('Change size', Icons.aspect_ratio, f),
-      if (onRemove case final f?) row('Remove from home', Icons.remove_circle_outline, f),
-      if (onDeleteApp case final f?) row('Delete app', Icons.delete_outline, f, danger: true),
-    ];
     final divider = Divider(height: 1, thickness: 1, color: scheme.outlineVariant);
+    final tile = w.tile;
+    final resize = w.onResize;
+    final List<Widget> body;
+    if (_sizes && tile != null && resize != null) {
+      body = [
+        InkWell(
+          onTap: () => setState(() => _sizes = false),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  Icon(Icons.chevron_left, size: 20, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 4),
+                  Text('Change size', style: CbType.mono(14, scheme.onSurface)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        divider,
+        _MenuSizes(
+          label: 'Icon',
+          sizes: const [TileSize.icon],
+          selected: tile.isIcon ? TileSize.icon : null,
+          onPick: (s) => then(() => resize(s, null)),
+        ),
+        for (final spec in w.app.widgets)
+          _MenuSizes(
+            label: spec.name,
+            sizes: spec.sizes,
+            selected: tile.widget == spec.id ? tile.size : null,
+            onPick: (s) => then(() => resize(s, spec.id)),
+          ),
+        const SizedBox(height: 6),
+      ];
+    } else {
+      final rows = [
+        row('Open', Icons.open_in_full, () => then(w.onOpen)),
+        if (w.onEditPage case final f?) row('Edit app', Icons.edit_outlined, () => then(f)),
+        if (w.onShare case final f?) row('Share app', Icons.ios_share, () => then(f)),
+        if (tile != null && resize != null)
+          row('Change size', Icons.aspect_ratio, () => setState(() => _sizes = true)),
+        if (w.onRemove case final f?)
+          row('Remove from home', Icons.remove_circle_outline, () => then(f)),
+        if (w.onDeleteApp case final f?)
+          row('Delete app', Icons.delete_outline, () => then(f), danger: true),
+      ];
+      body = [
+        if (w.quickActions.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                for (final (i, a) in w.quickActions.take(3).indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: _QuickButton(action: a, onTap: () => then(() => w.onQuick(a))),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          divider,
+        ],
+        for (final (i, r) in rows.indexed) ...[if (i > 0) divider, r],
+      ];
+    }
     return Material(
       color: CbColors.card(scheme),
       shape: RoundedRectangleBorder(
@@ -189,27 +304,54 @@ class TileMenu extends StatelessWidget {
         side: BorderSide(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: body,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One line of sizes in the menu: a name, then its sizes as little pictures.
+class _MenuSizes extends StatelessWidget {
+  final String label;
+  final List<TileSize> sizes;
+  final TileSize? selected;
+  final void Function(TileSize) onPick;
+
+  const _MenuSizes({
+    required this.label,
+    required this.sizes,
+    required this.selected,
+    required this.onPick,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (quickActions.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  for (final (i, a) in quickActions.take(3).indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: _QuickButton(action: a, onTap: () => then(() => onQuick(a))),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            divider,
-          ],
-          for (final (i, r) in rows.indexed) ...[if (i > 0) divider, r],
+          Text(label, style: CbType.mono(12, scheme.onSurfaceVariant, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final s in sizes)
+                SizeChip(size: s, selected: s == selected, onTap: () => onPick(s)),
+            ],
+          ),
         ],
       ),
     );
@@ -247,55 +389,6 @@ class _QuickButton extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The sizes an app's tile can take: its icon, and each of its widgets at
-/// each size it comes in. Picking one closes the sheet and resizes.
-class TileSizeSheet extends StatelessWidget {
-  final AppSpec app;
-  final HomeTile tile;
-  final void Function(TileSize size, String? widget) onResize;
-
-  const TileSizeSheet({super.key, required this.app, required this.tile, required this.onResize});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    void then(VoidCallback f) {
-      Navigator.pop(context);
-      f();
-    }
-
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(app.name.toUpperCase(), style: CbType.heading(context, 16, scheme.onSurface)),
-            const SizedBox(height: 12),
-            const SectionLabel('Size'),
-            const SizedBox(height: 8),
-            SizeRow(
-              label: 'Icon',
-              sizes: const [TileSize.icon],
-              selected: tile.isIcon ? TileSize.icon : null,
-              onPick: (s) => then(() => onResize(s, null)),
-            ),
-            for (final w in app.widgets)
-              SizeRow(
-                label: w.name,
-                description: w.description,
-                sizes: w.sizes,
-                selected: tile.widget == w.id ? tile.size : null,
-                onPick: (s) => then(() => onResize(s, w.id)),
-              ),
-          ],
         ),
       ),
     );

@@ -68,7 +68,7 @@ class Layout {
   /// by the trackpad (4×4) and the clipboard widget (4×2), page 2 Ask AI
   /// and the library at 4×2 each (2026-11-29; 3 had a 4×4 library, 2 had
   /// icons under a 4×1 clipboard row).
-  static const currentHomeVersion = 4;
+  static const currentHomeVersion = 5;
 
   Layout({
     required this.name,
@@ -474,7 +474,7 @@ enum HeadingFont { pixel, mono }
 /// set, replaces its colours with a generated scheme. The look itself is
 /// built from this in step 3 of the plan.
 class ThemeSpec {
-  static const defaultPreset = 'pixel_indigo';
+  static const defaultPreset = 'mahogany';
 
   final String preset;
   final int? seed;

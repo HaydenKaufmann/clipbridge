@@ -12,6 +12,7 @@ import '../store/store_screen.dart';
 import '../workspace/model.dart';
 import 'app_widgets.dart';
 import 'home_model.dart';
+import 'library_tile.dart';
 import 'settings_screen.dart';
 
 /// Where an app comes from.
@@ -401,13 +402,7 @@ final builtInApps = <AppSpec>[
         name: 'Library',
         description: 'Your saved snippets, shortcuts and macros; tap to send.',
         sizes: const [TileSize.medium, TileSize.large],
-        build: (_, t) => BlocksTile(
-          blocks: [
-            BlockSpec.fromJson(const {'id': 'w-lib', 'module': 'library_list'}),
-          ],
-          page: t.page ?? _libraryPage,
-          size: t.size,
-        ),
+        build: (_, t) => LibraryTile(size: t.size),
       ),
     ],
   ),
