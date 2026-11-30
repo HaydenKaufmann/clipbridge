@@ -44,8 +44,7 @@ void main() {
     for (final b in Brightness.values) {
       test(b.name, () {
         final t = CbTheme.build(const ThemeSpec(), b);
-        final today = ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: b);
-        expect(t.colorScheme, today);
+        expect(t.colorScheme, ThemePreset.mahogany.schemeFor(b));
         expect(t.extension<CbHeadings>(), CbHeadings.pixel);
         final button = t.filledButtonTheme.style!.textStyle!.resolve({})!;
         // Buttons are bold mono; the pixel face is for headings.
@@ -105,8 +104,8 @@ void main() {
       expect(CbTheme.modeOf(const ThemeSpec(brightness: ThemeBrightness.light)), ThemeMode.light);
     });
 
-    test('an unknown preset falls back to Pixel Indigo; a seed wins over the preset', () {
-      expect(CbTheme.presetOf(const ThemeSpec(preset: 'neon')).id, 'pixel_indigo');
+    test('an unknown preset falls back to Mahogany; a seed wins over the preset', () {
+      expect(CbTheme.presetOf(const ThemeSpec(preset: 'neon')).id, 'mahogany');
       final custom = CbTheme.build(
         const ThemeSpec(preset: 'terminal', seed: 0xFFE53935),
         Brightness.light,

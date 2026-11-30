@@ -171,25 +171,28 @@ class AppScreen extends ConsumerWidget {
         onSwipe: home,
         child: Material(
           color: scheme.surface,
-          child: Column(
-            children: [
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeBottom: !keyboardUp,
-                  child: switch (_hintFor(current.id)) {
-                    (final title, final text) => FirstTimeHint(
-                      id: current.id,
-                      title: title,
-                      text: text,
-                      child: Builder(builder: screen),
-                    ),
-                    null => Builder(builder: screen),
-                  },
+          child: _Dots(
+            on: true,
+            child: Column(
+              children: [
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeBottom: !keyboardUp,
+                    child: switch (_hintFor(current.id)) {
+                      (final title, final text) => FirstTimeHint(
+                        id: current.id,
+                        title: title,
+                        text: text,
+                        child: Builder(builder: screen),
+                      ),
+                      null => Builder(builder: screen),
+                    },
+                  ),
                 ),
-              ),
-              if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
-            ],
+                if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
+              ],
+            ),
           ),
         ),
       );
@@ -229,53 +232,69 @@ class AppScreen extends ConsumerWidget {
         onSwipe: home,
         child: Material(
           color: scheme.surface,
-          child: Column(
-            children: [
-              const SafeArea(bottom: false, child: DongleHeader()),
-              Expanded(
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  removeBottom: !keyboardUp,
-                  child: Stack(
-                    children: [
-                      BlockPage(
-                        key: ValueKey(page.id),
-                        page: page,
-                        editing: editing && saved
-                            ? pageEditing(context, ref, stored.id, page)
-                            : null,
-                        extraActions: [
-                          // An AI-made app leads back to the chat that made it.
-                          if (!editing && current.id.startsWith(aiExtensionPrefix))
-                            SquareIconButton(
-                              tooltip: 'Fix in chat',
-                              onPressed: () =>
-                                  unawaited(openSourceChat(context, ref, current.id, current.name)),
-                              child: const Icon(Icons.chat_bubble_outline),
-                            ),
-                        ],
-                      ),
-                      // One hint at a time: where the walkthrough can show
-                      // (it points at SEND CLIPBOARD and the history), it
-                      // takes the place of the screen's own hint.
-                      if (!editing && coached)
-                        const WalkthroughCard()
-                      else if (!editing)
-                        if (_hintFor(current.id) case (final title, final text))
-                          HintOverlay(id: current.id, title: title, text: text),
-                    ],
+          // The page's dots run on behind the header and the home bar too.
+          child: _Dots(
+            on: page.background == PageBackground.grid,
+            child: Column(
+              children: [
+                const SafeArea(bottom: false, child: DongleHeader()),
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    removeBottom: !keyboardUp,
+                    child: Stack(
+                      children: [
+                        BlockPage(
+                          key: ValueKey(page.id),
+                          page: page,
+                          editing: editing && saved
+                              ? pageEditing(context, ref, stored.id, page)
+                              : null,
+                          extraActions: [
+                            // An AI-made app leads back to the chat that made it.
+                            if (!editing && current.id.startsWith(aiExtensionPrefix))
+                              SquareIconButton(
+                                tooltip: 'Fix in chat',
+                                onPressed: () => unawaited(
+                                  openSourceChat(context, ref, current.id, current.name),
+                                ),
+                                child: const Icon(Icons.chat_bubble_outline),
+                              ),
+                          ],
+                        ),
+                        // One hint at a time: where the walkthrough can show
+                        // (it points at SEND CLIPBOARD and the history), it
+                        // takes the place of the screen's own hint.
+                        if (!editing && coached)
+                          const WalkthroughCard()
+                        else if (!editing)
+                          if (_hintFor(current.id) case (final title, final text))
+                            HintOverlay(id: current.id, title: title, text: text),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              if (editing && !keyboardUp) _EditToolbar(layoutId: stored.id, page: page),
-              if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
-            ],
+                if (editing && !keyboardUp) _EditToolbar(layoutId: stored.id, page: page),
+                if (!keyboardUp) HomePill(onHome: home, back: fromWelcome),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// The dot grid behind [child] when [on]; nothing extra when off.
+class _Dots extends StatelessWidget {
+  final bool on;
+  final Widget child;
+
+  const _Dots({required this.on, required this.child});
+
+  @override
+  Widget build(BuildContext context) => on ? CellBackground(child: child) : child;
 }
 
 /// A swipe in from the left edge goes home (or back), as iOS's back swipe

@@ -23,11 +23,41 @@ class ThemePreset {
   /// The scheme to draw with when [requested] is wanted.
   ColorScheme schemeFor(Brightness requested) => scheme(only ?? requested);
 
-  /// Today's look, and the default.
+  /// The default: the brown scheme of the brown custom colour, with a
+  /// burgundy accent (the Store tile and other tertiary colours) instead of
+  /// the olive yellow the brown seed would give.
+  static final mahogany = ThemePreset(
+    id: 'mahogany',
+    name: 'Mahogany',
+    description: 'Warm brown with a burgundy accent.',
+    scheme: (b) {
+      final base = ColorScheme.fromSeed(seedColor: const Color(0xFF6D4C41), brightness: b).copyWith(
+        tertiaryFixed: const Color(0xFFFFD9DE),
+        tertiaryFixedDim: const Color(0xFFFFB1BD),
+        onTertiaryFixed: const Color(0xFF3E0414),
+        onTertiaryFixedVariant: const Color(0xFF7A2A3C),
+      );
+      return b == Brightness.light
+          ? base.copyWith(
+              tertiary: const Color(0xFF8E2A3E),
+              onTertiary: Colors.white,
+              tertiaryContainer: const Color(0xFFFFD9DE),
+              onTertiaryContainer: const Color(0xFF3E0414),
+            )
+          : base.copyWith(
+              tertiary: const Color(0xFFFFB1BD),
+              onTertiary: const Color(0xFF5C1126),
+              tertiaryContainer: const Color(0xFF7A2A3C),
+              onTertiaryContainer: const Color(0xFFFFD9DE),
+            );
+    },
+  );
+
+  /// The original ClipBridge look.
   static final pixelIndigo = ThemePreset(
     id: 'pixel_indigo',
     name: 'Pixel Indigo',
-    description: 'The ClipBridge look: indigo on white or black.',
+    description: 'The original look: indigo on white or black.',
     scheme: (b) => ColorScheme.fromSeed(seedColor: Colors.indigo, brightness: b),
   );
 
@@ -190,11 +220,11 @@ class ThemePreset {
   );
 
   /// The built-in presets, in picker order.
-  static final all = [pixelIndigo, terminal, amber, paper, highContrast];
+  static final all = [mahogany, pixelIndigo, terminal, amber, paper, highContrast];
 
-  /// The preset named [id]; Pixel Indigo for an unknown name (e.g. one from a newer app).
-  static ThemePreset byId(String id) =>
-      all.firstWhere((p) => p.id == id, orElse: () => pixelIndigo);
+  /// The preset named [id]; the default (Mahogany) for an unknown name (e.g.
+  /// one from a newer app).
+  static ThemePreset byId(String id) => all.firstWhere((p) => p.id == id, orElse: () => mahogany);
 
   /// A user's own colour: a scheme generated from [seed], for light and dark.
   static ThemePreset custom(Color seed) => ThemePreset(

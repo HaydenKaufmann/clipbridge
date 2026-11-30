@@ -134,7 +134,7 @@ chunk makes the transfer fail at the end (a denial of service, not a forgery).
 
 ## The desktop agent
 
-The requirements sheet's threat model said "agent sees only ciphertext". That isn't how it
+The [requirements](requirements.md)' threat model said "agent sees only ciphertext". That isn't how it
 works, and it can't be: setting the computer's clipboard requires the plaintext. The dongle
 decrypts and sends content to the agent over the USB serial port in the clear.
 
@@ -222,7 +222,7 @@ They could not make your **phone** trust a different dongle without going throug
 In rough order of value:
 
 1. **ESP32-S3 flash encryption + NVS encryption + secure boot.** Protects keys and firmware
-   against physical extraction (open question #4 in the requirements sheet). Note that this
+   against physical extraction (open question #4 in the [requirements](requirements.md)). Note that this
    is a one-way eFuse operation.
 2. **Ephemeral session keys.** Add an ephemeral X25519 exchange per connection, authenticated
    by the long-term keys, for forward secrecy.

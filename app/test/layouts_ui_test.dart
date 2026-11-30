@@ -184,7 +184,11 @@ void main() {
       await tester.tap(find.byTooltip('Undo'));
       await tester.pumpAndSettle();
     }
-    expect(c.read(appThemeProvider).toJson(), const ThemeSpec().toJson());
+    expect(
+      c.read(appThemeProvider).toJson(),
+      const ThemeSpec(preset: 'pixel_indigo').toJson(),
+      reason: 'back to Classic\'s own theme',
+    );
   });
 
   testWidgets('a dongle gets its own layout from the dongle list, and home follows', (

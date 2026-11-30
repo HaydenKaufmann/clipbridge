@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../theme/cb_theme.dart';
 
@@ -388,41 +389,63 @@ class SearchField extends StatelessWidget {
   }
 }
 
-/// The faint cell grid the mockups put behind screens.
-class CellBackground extends StatelessWidget {
-  final Widget child;
+/// The faint dot grid behind screens. The dots line up with the screen, not
+/// with this widget, so two grids that meet (an app's header and its page)
+/// join without a seam, and every screen's dots sit in the same places.
+class CellBackground extends SingleChildRenderObjectWidget {
   final double spacing;
 
-  const CellBackground({super.key, required this.child, this.spacing = 14});
+  const CellBackground({super.key, required Widget super.child, this.spacing = 14});
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return CustomPaint(
-      painter: _DotGridPainter(color: CbColors.grid(scheme), spacing: spacing),
-      child: child,
-    );
-  }
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderDotGrid(color: CbColors.grid(Theme.of(context).colorScheme), spacing: spacing);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderDotGrid)
+        ..color = CbColors.grid(Theme.of(context).colorScheme)
+        ..spacing = spacing;
 }
 
-class _DotGridPainter extends CustomPainter {
-  final Color color;
-  final double spacing;
+class _RenderDotGrid extends RenderProxyBox {
+  _RenderDotGrid({required Color color, required double spacing})
+    : _color = color, // ignore: prefer_initializing_formals
+      _spacing = spacing; // ignore: prefer_initializing_formals
 
-  _DotGridPainter({required this.color, required this.spacing});
+  Color _color;
+  set color(Color v) {
+    if (v == _color) return;
+    _color = v;
+    markNeedsPaint();
+  }
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    for (var y = spacing / 2; y < size.height; y += spacing) {
-      for (var x = spacing / 2; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), 1.2, paint);
-      }
-    }
+  double _spacing;
+  set spacing(double v) {
+    if (v == _spacing) return;
+    _spacing = v;
+    markNeedsPaint();
   }
 
   @override
-  bool shouldRepaint(_DotGridPainter old) => old.color != color || old.spacing != spacing;
+  void paint(PaintingContext context, Offset offset) {
+    // Where this box's corner is on screen, so the grid can be shifted to
+    // the screen's grid: dots at spacing/2 + n*spacing from its top left.
+    final origin = localToGlobal(Offset.zero);
+    double first(double at) {
+      final phase = (_spacing / 2 - at) % _spacing;
+      return phase < 0 ? phase + _spacing : phase;
+    }
+
+    final paint = Paint()..color = _color;
+    final canvas = context.canvas;
+    for (var y = first(origin.dy); y < size.height; y += _spacing) {
+      for (var x = first(origin.dx); x < size.width; x += _spacing) {
+        canvas.drawCircle(offset + Offset(x, y), 1.2, paint);
+      }
+    }
+    super.paint(context, offset);
+  }
 }
 
 /// Shows a screen's help: a few tips, and optionally a way to replay the walkthrough.

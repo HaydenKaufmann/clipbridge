@@ -56,7 +56,7 @@ the app) can write one, and it can be checked before it's installed.
 | `category` | `productivity`, `media`, `developer`, `presentation` or `utilities`. |
 | `icon` | A pixel icon (`app/lib/home/pixel_icons.dart`: `keyboard`, `mouse`, `clipboard`, `history`, `dongle`, `gear`, `store`, `bookmark`, `duck`, `slides`, `deck`, `pointer`, `star`, `terminal`, `play`, `blank`) or any page icon name (`app/lib/workspace/icons.dart`). |
 | `accent` | `primary`, `secondary`, `tertiary`, `error` or `neutral`: theme roles, so it follows the user's theme. |
-| `page` | A page in the layout format (`docs/modular-frontend.md`): header actions and sections of blocks. |
+| `page` | A page in the layout format ([design notes](design/modular-frontend.md)): header actions and sections of blocks. |
 | `page.tabs` | Optional: up to 8 pages within the app, shown as tabs under the header (`[{"id": "git", "title": "GIT", "icon": "code"}]`). Each section names its tab with `"tab": "git"`; a section naming none shows on the first. Swiping changes tab unless a tab has a fill block. |
 | `widgets` | Each is some blocks drawn inside a home tile. Sizes: `2x1`, `3x1`, `4x1`, `2x2`, `4x2`, `4x4` (an icon, `1x1`, always exists). A block's `span` is in the tile's own columns; a lone block fills the tile. |
 | `permissions` | See below. |

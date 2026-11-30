@@ -38,7 +38,7 @@ agree byte for byte) are written up in
 | Long text | — | up to ~4 MB |
 | Images (PNG/JPEG) | — | set on the clipboard |
 | Trackpad and live keyboard | ✓ | ✓ (always via USB HID) |
-| Works on | any OS with a USB keyboard | macOS today (agent is cross-platform Rust; start-at-login is macOS-only) |
+| Works on | any OS with a USB keyboard | macOS (tested); Windows and Linux builds |
 
 - **End-to-end encrypted.** X25519 key exchange with a commit/reveal 6-digit pairing code,
   HKDF-derived session key, AES-256-GCM for every message. Replay-protected across reboots.
@@ -54,9 +54,9 @@ agree byte for byte) are written up in
 - **Build your own apps** from blocks on the phone, or get them from a **signed store**
   whose apps can run sandboxed JavaScript. Share apps and home screens as `.clipbridge`
   files, reviewed before import. See [Make it yours](docs/getting-started.md#make-it-yours).
-- **Ask AI** (optional, your own key): builds apps and snippets, reads clipboards and
-  history with per-use permission, and can run commands on the computer through the agent,
-  each one approved on the phone. See [docs/ai.md](docs/ai.md).
+- **Ask AI** (optional, your own key): builds apps and snippets, and reads clipboards and
+  history with per-use permission. Apps it makes can run commands on the computer through
+  the agent, each one approved on the phone. See [docs/app-commands.md](docs/app-commands.md).
 - **Signed firmware updates over Bluetooth** (ECDSA P-256, rollback-protected).
 - **Large transfers** are chunked over BLE and reassembled in the dongle's PSRAM; images are
   downscaled on the phone first.
@@ -99,9 +99,8 @@ More detail in [docs/architecture.md](docs/architecture.md).
 | [`firmware/`](firmware/) | ESP-IDF firmware for the Seeed XIAO ESP32-S3 dongle (C) |
 | [`app/`](app/) | Flutter phone app (iOS tested; Android permissions set up) |
 | [`agent/`](agent/) | Desktop agent that sets the computer's clipboard (Rust) |
-| [`docs/`](docs/) | Architecture, wire protocol, security, setup, development, troubleshooting |
+| [`docs/`](docs/) | Architecture, wire protocol, security, setup, development, troubleshooting; [`docs/design/`](docs/design/) holds the plans features were built from |
 | [`tools/`](tools/) | Reference crypto implementation and shared test vectors (Python) |
-| [`docs/requirements.xlsx`](docs/requirements.xlsx) | The original requirements and design decisions |
 
 ## Quick start
 
@@ -120,8 +119,8 @@ cd firmware && ./flash.sh
 cd app && flutter build ios --release
 xcrun devicectl device install app --device <device-id> build/ios/iphoneos/Runner.app
 
-# 3. Agent (optional): install and start at login
-cargo install --path agent && clipbridge-agent install
+# 3. Agent (optional): from the app's Computer Setup, or
+curl -fsSL https://github.com/HaydenKaufmann/clipbridge/releases/latest/download/install.sh | sh
 ```
 
 Then pair: open the app and tap **Pair** on the dongle it finds. A new dongle opens its
@@ -138,14 +137,16 @@ phone matches the one shown on your computer, then press **BOOT** once to confir
 | [Protocol](docs/protocol.md) | Byte-level reference: GATT, pairing, messages, chunking, input ops, agent lines |
 | [Security](docs/security.md) | Threat model, what's protected and what isn't, crypto choices |
 | [Development](docs/development.md) | CI, formatters and linters, tests, test vectors, releases, debugging, extending the protocol |
+| [Extensions](docs/extensions.md) | The extension format, permissions, the signed Store and the script sandbox |
 | [Troubleshooting](docs/troubleshooting.md) | Symptoms and fixes |
+| [Requirements](docs/requirements.md) | The original requirements and open questions the project started from |
 | [firmware/README.md](firmware/README.md) · [app/README.md](app/README.md) · [agent/README.md](agent/README.md) | Per-component guides and code maps |
 
 ## By the numbers
 
 - **Three codebases, one protocol:** about 7,000 lines of C (firmware), 44,000 of Dart (app,
   a quarter of it tests) and 1,500 of Rust (agent), plus a Python reference implementation.
-- **Tests:** ~480 Flutter tests (unit, widget and accessibility); 130 firmware unit tests
+- **Tests:** ~490 Flutter tests (unit, widget and accessibility); 137 firmware unit tests
   run on the host under AddressSanitizer and UBSan; agent tests in Rust; shared crypto test
   vectors that the Python, C and Dart implementations must all match byte for byte, also
   checked by a self-test on the dongle at every boot.

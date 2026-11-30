@@ -149,7 +149,7 @@ void main() {
         'Classic',
         reason: 'no layout of its own',
       );
-      expect(c.read(appThemeProvider).preset, ThemeSpec.defaultPreset);
+      expect(c.read(appThemeProvider).preset, 'pixel_indigo', reason: 'Classic\'s own theme');
     });
 
     test('changes are saved, and shown without a loading state', () async {

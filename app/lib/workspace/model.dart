@@ -36,7 +36,7 @@ List<Map<String, Object?>> _maps(Object? list) => [
 
 /// A home screen setup: the [home] grid, the theme it's drawn in, and the
 /// app [pages]. A user can have several, one per dongle if they like; see
-/// `docs/modular-frontend.md`.
+/// `docs/design/modular-frontend.md`.
 ///
 /// [pages] holds each app's page by app id: the user's own apps, and
 /// built-in or store apps whose page the user changed (without one here,
@@ -68,7 +68,7 @@ class Layout {
   /// by the trackpad (4×4) and the clipboard widget (4×2), page 2 Ask AI
   /// and the library at 4×2 each (2026-11-29; 3 had a 4×4 library, 2 had
   /// icons under a 4×1 clipboard row).
-  static const currentHomeVersion = 4;
+  static const currentHomeVersion = 5;
 
   Layout({
     required this.name,
@@ -151,7 +151,8 @@ class PageTab {
   Map<String, Object?> toJson() => {'id': id, 'title': title, if (icon.isNotEmpty) 'icon': icon};
 }
 
-/// The background drawn behind a page.
+/// The background drawn behind a page. Every page gets the dot grid unless
+/// it asks for plain, so apps look alike.
 enum PageBackground { plain, grid }
 
 /// One page: a tab in the bar. Optional header (title, glider, small action
@@ -193,7 +194,7 @@ class PageSpec {
     this.showHeader = true,
     this.showMark = false,
     this.headerActions = const [],
-    this.background = PageBackground.plain,
+    this.background = PageBackground.grid,
     this.accent,
     this.tabs = const [],
     required this.sections,
@@ -207,7 +208,7 @@ class PageSpec {
     showHeader: _get(j, 'header', true),
     showMark: _get(j, 'mark', false),
     headerActions: [for (final b in _maps(j['actions'])) BlockSpec.fromJson(b)],
-    background: PageBackground.values.asNameMap()[j['background']] ?? PageBackground.plain,
+    background: PageBackground.values.asNameMap()[j['background']] ?? PageBackground.grid,
     accent: ThemeRole.values.asNameMap()[j['accent']],
     tabs: [for (final t in _maps(j['tabs'])) PageTab.fromJson(t)],
     sections: [for (final s in _maps(j['sections'])) Section.fromJson(s)],
@@ -221,7 +222,7 @@ class PageSpec {
     if (!showHeader) 'header': false,
     if (showMark) 'mark': true,
     if (headerActions.isNotEmpty) 'actions': [for (final b in headerActions) b.toJson()],
-    if (background != PageBackground.plain) 'background': background.name,
+    if (background != PageBackground.grid) 'background': background.name,
     'accent': ?accent?.name,
     if (tabs.isNotEmpty) 'tabs': [for (final t in tabs) t.toJson()],
     'sections': [for (final s in sections) s.toJson()],
@@ -474,7 +475,7 @@ enum HeadingFont { pixel, mono }
 /// set, replaces its colours with a generated scheme. The look itself is
 /// built from this in step 3 of the plan.
 class ThemeSpec {
-  static const defaultPreset = 'pixel_indigo';
+  static const defaultPreset = 'mahogany';
 
   final String preset;
   final int? seed;

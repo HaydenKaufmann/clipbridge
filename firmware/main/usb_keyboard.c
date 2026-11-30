@@ -1,6 +1,7 @@
 #include "usb_keyboard.h"
 
 #include "cb_protocol.h"
+#include "hid_order.h"
 
 #include "esp_log.h"
 #include "esp_system.h"
@@ -19,7 +20,7 @@ static const char *TAG = "usb";
 
 #define TYPE_QUEUE_SIZE   8192
 #define EVENT_QUEUE_LEN   64
-#define CHARS_PER_TURN    8 /* typed between checks for mouse/key events */
+#define CHARS_PER_TURN    8 /* typed between checks for mouse events */
 #define TYPER_TASK_CORE   1
 #define HID_READY_TIMEOUT pdMS_TO_TICKS(100)
 #define BOOTLOADER_BAUD   1200
@@ -107,10 +108,16 @@ typedef struct {
     int16_t dx, dy;
     int8_t wheel, pan;
     uint16_t usage; /* EV_CONSUMER */
+    uint32_t mark;  /* EV_KEY / EV_CHAR / EV_CONSUMER: text bytes queued before it (hid_order.h) */
 } hid_event_t;
 
+/* Text to type, and the keys that must wait their turn behind it. Mouse events
+   don't wait: the pointer stays responsive while long text is typed. */
 static StreamBufferHandle_t s_queue;
+static QueueHandle_t s_keys;
 static QueueHandle_t s_events;
+static uint32_t s_text_queued; /* bytes accepted into s_queue; written by any task */
+static uint32_t s_text_typed;  /* bytes taken out of s_queue; HID task only */
 static TaskHandle_t s_hid_task;
 static volatile bool s_mounted;
 static usb_keyboard_state_cb_t s_on_state;
@@ -124,41 +131,47 @@ bool usb_keyboard_mounted(void) { return s_mounted; }
 size_t usb_keyboard_type(const uint8_t *utf8, size_t len)
 {
     size_t n = xStreamBufferSend(s_queue, utf8, len, 0);
+    __atomic_fetch_add(&s_text_queued, (uint32_t)n, __ATOMIC_SEQ_CST);
     xTaskNotifyGive(s_hid_task);
     return n;
 }
 
-static bool post(const hid_event_t *ev)
+static bool post(QueueHandle_t queue, const hid_event_t *ev)
 {
-    if (!s_mounted || xQueueSend(s_events, ev, 0) != pdTRUE) {
+    if (!s_mounted || xQueueSend(queue, ev, 0) != pdTRUE) {
         return false;
     }
     xTaskNotifyGive(s_hid_task);
     return true;
 }
 
-bool usb_hid_key(uint8_t mods, uint8_t keycode)
+/* Keys are pressed after the text queued before them (hid_order.h). */
+static bool post_key(uint8_t type, uint8_t mods, uint8_t code)
 {
-    return post(&(hid_event_t){ .type = EV_KEY, .mods = mods, .code = keycode });
+    uint32_t mark = __atomic_load_n(&s_text_queued, __ATOMIC_SEQ_CST);
+    return post(s_keys, &(hid_event_t){ .type = type, .mods = mods, .code = code, .mark = mark });
 }
 
-bool usb_hid_char(uint8_t mods, char c)
-{
-    return post(&(hid_event_t){ .type = EV_CHAR, .mods = mods, .code = (uint8_t)c });
-}
+bool usb_hid_key(uint8_t mods, uint8_t keycode) { return post_key(EV_KEY, mods, keycode); }
+
+bool usb_hid_char(uint8_t mods, char c) { return post_key(EV_CHAR, mods, (uint8_t)c); }
 
 bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan)
 {
-    return post(&(hid_event_t){
-        .type = EV_MOUSE, .buttons = buttons, .dx = dx, .dy = dy, .wheel = wheel, .pan = pan });
+    hid_event_t ev = {
+        .type = EV_MOUSE, .buttons = buttons, .dx = dx, .dy = dy, .wheel = wheel, .pan = pan
+    };
+    return post(s_events, &ev);
 }
 
+/* Media keys are macro steps too: they wait behind earlier text like other keys. */
 bool usb_hid_consumer(uint16_t usage)
 {
-    return post(&(hid_event_t){ .type = EV_CONSUMER, .usage = usage });
+    uint32_t mark = __atomic_load_n(&s_text_queued, __ATOMIC_SEQ_CST);
+    return post(s_keys, &(hid_event_t){ .type = EV_CONSUMER, .usage = usage, .mark = mark });
 }
 
-void usb_hid_release_all(void) { post(&(hid_event_t){ .type = EV_RELEASE_ALL }); }
+void usb_hid_release_all(void) { post(s_events, &(hid_event_t){ .type = EV_RELEASE_ALL }); }
 
 static void usb_event(tinyusb_event_t *event, void *arg)
 {
@@ -303,9 +316,16 @@ static void handle_event(const hid_event_t *ev)
     }
 }
 
+/* Text was thrown away: nothing is left for waiting keys to wait for. */
+static void drop_text(void)
+{
+    xStreamBufferReset(s_queue);
+    s_text_typed = __atomic_load_n(&s_text_queued, __ATOMIC_SEQ_CST);
+}
+
 static void hid_task(void *arg)
 {
-    hid_event_t ev;
+    hid_event_t ev = { 0 };
     uint8_t buf[CHARS_PER_TURN];
 
     for (;;) {
@@ -313,18 +333,32 @@ static void hid_task(void *arg)
 
         bool more;
         do {
-            /* Pointer and key events first, then a few typed characters, so the
-               mouse stays responsive while long text is being typed. */
+            /* Pointer events first, so the mouse stays responsive while long
+               text is being typed. */
             while (xQueueReceive(s_events, &ev, 0) == pdTRUE) {
                 if (s_mounted) {
                     handle_event(&ev);
                 }
             }
 
-            size_t n = xStreamBufferReceive(s_queue, buf, sizeof(buf), 0);
+            /* Keys whose text has been typed. An empty text queue means that
+               text was typed or dropped, so the key needn't wait. */
+            while (xQueuePeek(s_keys, &ev, 0) == pdTRUE &&
+                   (hid_order_key_due(s_text_typed, ev.mark) || xStreamBufferIsEmpty(s_queue))) {
+                xQueueReceive(s_keys, &ev, 0);
+                if (s_mounted) {
+                    handle_event(&ev);
+                }
+            }
+
+            /* A few characters, stopping where the next key was sent. */
+            bool key_waiting = xQueuePeek(s_keys, &ev, 0) == pdTRUE;
+            size_t want = hid_order_chars_now(s_text_typed, key_waiting, ev.mark, sizeof(buf));
+            size_t n = want > 0 ? xStreamBufferReceive(s_queue, buf, want, 0) : 0;
+            s_text_typed += (uint32_t)n;
             if (n > 0 && !s_mounted) {
                 /* Don't save text up to type later into whatever window is focused then. */
-                xStreamBufferReset(s_queue);
+                drop_text();
                 ESP_LOGW(TAG, "not attached to a host, dropping queued text");
                 n = 0;
             }
@@ -335,11 +369,12 @@ static void hid_task(void *arg)
                 }
                 if (!tap_char(0, c)) {
                     ESP_LOGW(TAG, "HID report failed, dropping rest of queue");
-                    xStreamBufferReset(s_queue);
+                    drop_text();
                     break;
                 }
             }
-            more = uxQueueMessagesWaiting(s_events) > 0 || !xStreamBufferIsEmpty(s_queue);
+            more = uxQueueMessagesWaiting(s_events) > 0 || uxQueueMessagesWaiting(s_keys) > 0 ||
+                   !xStreamBufferIsEmpty(s_queue);
         } while (more);
     }
 }
@@ -363,8 +398,9 @@ void usb_keyboard_init(usb_keyboard_state_cb_t on_state, usb_console_open_cb_t o
     s_on_console_open = on_console_open;
     s_on_cdc_rx = on_cdc_rx;
     s_queue = xStreamBufferCreate(TYPE_QUEUE_SIZE, 1);
+    s_keys = xQueueCreate(EVENT_QUEUE_LEN, sizeof(hid_event_t));
     s_events = xQueueCreate(EVENT_QUEUE_LEN, sizeof(hid_event_t));
-    assert(s_queue && s_events);
+    assert(s_queue && s_keys && s_events);
     xTaskCreatePinnedToCore(hid_task, "hid", 4096, NULL, 5, &s_hid_task, TYPER_TASK_CORE);
 
     const esp_timer_create_args_t timer_args = {

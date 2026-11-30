@@ -191,9 +191,19 @@ From now on the app reconnects to this dongle by itself.
 Without the agent, the dongle types text. With it, text and images go straight onto the
 clipboard, nothing is typed into the focused window, and long text and images work.
 
+The easy way: on the phone, open **Computer Setup** and tap **Install**. The dongle opens
+a terminal on the computer and types the installer, which downloads the agent from the
+latest release, checks its SHA-256 and starts it at login. To type it yourself:
+
+```bash
+curl -fsSL https://github.com/HaydenKaufmann/clipbridge/releases/latest/download/install.sh | sh
+```
+
+Or build it from source:
+
 ```bash
 cargo install --path agent     # installs clipbridge-agent into ~/.cargo/bin
-clipbridge-agent install       # macOS: start now and at every login
+clipbridge-agent install       # start now and at every login
 ```
 
 The app's strip changes to **Ready · sends to computer clipboard** within a few seconds.
@@ -201,8 +211,8 @@ The app's strip changes to **Ready · sends to computer clipboard** within a few
 | Command | Does |
 |---|---|
 | `clipbridge-agent` | run in the foreground (`--verbose` also shows the dongle's log) |
-| `clipbridge-agent install` | install a launchd agent that starts at login and restarts if it exits |
-| `clipbridge-agent uninstall` | stop it and remove the launchd agent |
+| `clipbridge-agent install` | start at login (launchd on macOS, which also restarts it if it exits) |
+| `clipbridge-agent uninstall` | stop it and don't start at login |
 
 Its log is at `~/Library/Logs/clipbridge-agent.log`. Stop the agent and the dongle goes
 back to typing within 5 seconds.
@@ -213,8 +223,8 @@ The app opens on a **home screen** like an iPhone's: pages of apps (small icons 
 full screen) and widgets (bigger live tiles), with the connected dongle in the header. Swipe
 between pages; swipe in from the left edge of an app to go home.
 
-- **Page one** (as it comes): a trackpad widget and a row to send, get and type text.
-- **Page two**: **Ask AI** and **Library**.
+- **Page one** (as it comes): a trackpad, a row to send, get and type text, and **Ask AI**.
+- **Page two**: your **Library** snippets; tap one to send it.
 - **The system page**: Store, Computer Setup, Share and Settings.
 - **Search**: pull down on a page, or tap the search icon. It finds apps, Library items and
   clipboard history; tap a result to send it, hold it for Copy, Edit or Open.
@@ -244,7 +254,7 @@ order), and categories can be locked with Face ID.
 
 **Ask AI** (optional, with your own Anthropic or OpenRouter key) makes apps and snippets,
 and with the agent installed can run commands on the computer, each one approved on the
-phone. See [ai.md](ai.md).
+phone. See the [AI chat design](design/ai-chat.md).
 
 **Dongles** (from the header) lists your dongles: switch, rename, pick a home screen for
 one, pair another, see its log, or forget it.
@@ -254,13 +264,14 @@ one, pair another, see its log, or forget it.
 - **Edit the home screen**: hold an empty spot. Tiles wiggle; drag them (across pages too),
   tap one for its menu (size, remove), and **+** adds apps and widgets. Hold the page dots
   for an overview of pages to reorder or hide.
-- **Hold any tile** for its quick actions, then Open, Edit, Share, Size, Remove from home
-  and Delete app.
+- **Hold any tile** for its quick actions, then Open, Edit, Share, Change size (the sizes open
+  in the same menu), Remove from home and Delete app.
 - **Build your own app**: an app is a page of blocks (trackpad, key bar, lists, clipboard
   buttons, one-tap buttons that run a Library item, press keys or type text). Sizes are
   plain (Quarter, Half, Full…); builder-only blocks sit under **Advanced**.
 - **Home screens and themes** (Settings): each dongle can have its own home screen and
-  theme: Pixel Indigo, Terminal, Amber, Paper, High Contrast or your own colour.
+  theme: Mahogany (the default), Pixel Indigo, Terminal, Amber, Paper, High Contrast or your
+  own colour.
 - **Share**: export an app, a home screen, Library items or everything as a `.clipbridge`
   file through the share sheet. Opening one (or pasting its text in Share) shows what each
   button presses, types or runs before anything is added. API and pairing keys are never
