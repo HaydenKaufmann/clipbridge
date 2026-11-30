@@ -347,7 +347,7 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
                               ? 'Type to find an app, a saved snippet or something you sent.'
                               : 'Nothing matches "${_query.text.trim()}".',
                           textAlign: TextAlign.center,
-                          style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
+                          style: CbType.prose(13, scheme.onSurfaceVariant),
                         ),
                       ),
                     )

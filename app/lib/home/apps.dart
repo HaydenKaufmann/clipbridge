@@ -413,7 +413,7 @@ final builtInApps = <AppSpec>[
   ),
   AppSpec(
     id: AppIds.chat,
-    name: 'Chat',
+    name: 'Ask AI',
     icon: 'chat',
     kind: AppKind.system,
     screen: (_) => const ChatsScreen(),

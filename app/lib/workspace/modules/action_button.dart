@@ -405,7 +405,7 @@ class ActionButtonBlock extends ConsumerWidget {
               children: [
                 Text(label, style: CbType.heading(ctx, 14, scheme.primary)),
                 const SizedBox(height: 10),
-                Text(info, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45)),
+                Text(info, style: CbType.prose(13, scheme.onSurface)),
               ],
             ),
           ),

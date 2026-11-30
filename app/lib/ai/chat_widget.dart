@@ -94,7 +94,7 @@ class _ChatPromptTileState extends ConsumerState<ChatPromptTile> {
             'for your home screen.',
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
-            style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+            style: CbType.prose(12, scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
           FilledButton.tonalIcon(
@@ -134,7 +134,7 @@ class _Recent extends ConsumerWidget {
           'for your home screen.',
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+          style: CbType.prose(12, scheme.onSurfaceVariant),
         ),
       );
     }

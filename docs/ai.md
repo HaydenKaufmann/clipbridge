@@ -193,6 +193,10 @@ A new home-screen app with the id `chat`, plus a widget.
 | `create_artifact` | make an extension, a page or a snippet | — | none (saving an artifact doesn't do anything yet) |
 | `update_artifact` | replace an artifact's content | — | none; the card shows "updated" |
 | `list_artifacts` / `read_artifact` | look at existing artifacts and installed extensions | — | none |
+| `read_computer_clipboard` | the text on the computer's clipboard | agent | **each read** (Allow once / Allow in this chat / Don't allow) |
+| `read_phone_clipboard` | the text on the phone's clipboard | — | **each read**, same choices |
+| `search_history` | History entries, latest first or matching words (20 at most) | — | **first use**, same choices |
+| `check_computer` | dongle connected and plugged in, agent running, the computer's OS | dongle | none |
 | `run_command` | run a command in this chat's shell | agent | **every time**: Run / Edit / Deny |
 | `read_output` | more of a command's output (lines from–to, or matching text) | agent | none |
 | `send_keys_to_shell` | Ctrl-C, `q`, or answering a prompt in the running program | agent | **every time** |
@@ -205,6 +209,10 @@ A new home-screen app with the id `chat`, plus a widget.
 - **Deny** sends the AI "The user denied this", plus a reason if you type one.
 - The "Computer" toggle removes the agent and dongle tools from the request completely when
   it's off. The model can't call a tool it wasn't given.
+- The clipboard and History tools are built (`app/lib/ai/context_tools.dart`). Results are cut to
+  20,000 characters and wrapped as data. "Allow in this chat" lasts until the chat closes; it
+  isn't saved. Holding a History or Library item offers **Ask AI about this**, which starts a new
+  chat with the text quoted in the composer.
 - `read_file` returns at most 256 KB and refuses anything binary. `list_files` skips
   `.git`, `node_modules` and anything in `.gitignore`, and says so.
 
@@ -394,6 +402,9 @@ within 3 s). A shell needs replies the phone didn't ask for, arriving for minute
   - "say what you're about to do in one line before a tool call".
 - **Live context** goes in each new user message, never in the system prompt: dongle connected
   or not, agent capabilities, the computer's OS and shell (from `open`), and the chat's folder.
+  Built so far: a `<computer>` note (a `ContextPart`, sent as text but never shown in the user's
+  bubble) with connection, USB, agent and OS from the agent's ping. It's only added when it
+  differs from the last one in the chat, so it doesn't cost tokens on every message.
 - **Command results** give the AI the exit code, the time taken, the last 200 lines, and up to
   50 earlier lines matching `error|fail|warn|exception|traceback`. Colour codes are stripped. A
   note gives the total line count, so the AI knows it can use `read_output`.

@@ -110,10 +110,7 @@ class WalkthroughCard extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  Walkthrough.steps[step],
-                  style: CbType.mono(13, scheme.onInverseSurface).copyWith(height: 1.45),
-                ),
+                Text(Walkthrough.steps[step], style: CbType.prose(13, scheme.onInverseSurface)),
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,

@@ -43,7 +43,7 @@ void main() {
       expect(standard.home.pages, hasLength(2));
       expect(tiles(0), 'keys_mouse/trackpad 4x4, clipboard/actions 4x2');
       expect(standard.homeVersion, Layout.currentHomeVersion);
-      expect(tiles(1), 'chat/prompt 4x2, library/items 4x4');
+      expect(tiles(1), 'chat/prompt 4x2, library/items 4x2');
       for (final p in standard.home.pages) {
         expect(HomeGrid.pack(p.tiles).overflow, isEmpty);
       }

@@ -63,6 +63,16 @@ void main() {
       var done = false;
       await show(tester, WelcomeScreen(onDone: () => done = true), brightness: brightness);
       for (var page = 1; page <= 6; page++) {
+        // Long pages fade their bottom edge for scrolling: check them
+        // scrolled to the end, where every line left on screen is clear.
+        final scrolls = find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(Scrollable),
+        );
+        for (final s in tester.stateList<ScrollableState>(scrolls)) {
+          s.position.jumpTo(s.position.maxScrollExtent);
+        }
+        await tester.pump();
         await checkGuidelines(tester, 'welcome page $page');
         if (page < 6) {
           await tester.tap(find.text(page == 1 ? 'SHOW ME' : 'NEXT'));

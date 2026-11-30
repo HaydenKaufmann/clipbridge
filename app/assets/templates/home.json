@@ -36,7 +36,7 @@
             "id": "t-library",
             "app": "library",
             "widget": "items",
-            "size": "4x4"
+            "size": "4x2"
           }
         ]
       }
@@ -51,5 +51,5 @@
     "store",
     "settings"
   ],
-  "homeVersion": 3
+  "homeVersion": 4
 }

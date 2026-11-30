@@ -188,7 +188,7 @@ class _Page extends StatelessWidget {
             ),
             if (lead case final l?) ...[
               const SizedBox(height: 10),
-              Text(l, style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.45)),
+              Text(l, style: CbType.prose(13, scheme.onSurfaceVariant)),
             ],
             const SizedBox(height: 18),
             ...children,
@@ -222,7 +222,7 @@ class _Row extends StatelessWidget {
               children: [
                 Text(title, style: CbType.mono(13, scheme.onSurface, weight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(text, style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4)),
+                Text(text, style: CbType.prose(12, scheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -323,7 +323,7 @@ class _AppsPage extends StatelessWidget {
             ),
             _Row(
               icon: icon('chat'),
-              title: 'Chat',
+              title: 'Ask AI',
               text:
                   'Describe a tool and an AI builds it as an app, with your own Claude or '
                   'OpenRouter key.',
@@ -416,7 +416,7 @@ class _DataPage extends StatelessWidget {
               title: 'The internet',
               text:
                   'Only the Store list (signed, from GitHub), firmware updates (from GitHub) and, '
-                  'when you use Chat, your messages to the AI service you chose. No analytics.',
+                  'when you use Ask AI, your messages to the AI service you chose. No analytics.',
             ),
           ],
         ),
@@ -593,10 +593,7 @@ class _Step extends StatelessWidget {
                 children: [
                   Text(title, style: CbType.heading(context, 14, scheme.onSurface)),
                   const SizedBox(height: 3),
-                  Text(
-                    state.text,
-                    style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.35),
-                  ),
+                  Text(state.text, style: CbType.prose(12, scheme.onSurfaceVariant)),
                 ],
               ),
             ),

@@ -17,6 +17,7 @@ import 'artifacts.dart';
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_repository.dart';
+import 'context_tools.dart';
 
 class UserBubble extends StatelessWidget {
   final String text;
@@ -63,7 +64,7 @@ class AssistantText extends StatelessWidget {
             else if (piece.trim().isNotEmpty)
               SelectableText(
                 piece.trim().replaceAll('**', ''),
-                style: TextStyle(color: scheme.onSurface, height: 1.4),
+                style: CbType.prose(13, scheme.onSurface),
               ),
         ],
       ),
@@ -180,9 +181,17 @@ class ToolNote extends StatelessWidget {
       ArtifactTools.list => 'Looked at your apps',
       ArtifactTools.read => 'Read an artifact',
       ArtifactTools.readExtension => 'Read the ${call.input['extension_id']} extension',
+      ContextTools.readComputerClipboard => 'Read your computer\'s clipboard',
+      ContextTools.readPhoneClipboard => 'Read this phone\'s clipboard',
+      ContextTools.searchHistory => switch (call.input['query']) {
+        final String q when q.trim().isNotEmpty => 'Looked in History for "${q.trim()}"',
+        _ => 'Looked at your recent History',
+      },
+      ContextTools.checkComputer => 'Checked the computer',
       _ => 'Used ${call.name}',
     };
     final failed = result?.isError ?? false;
+    final denied = result?.content.startsWith('The user didn\'t allow') ?? false;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(
@@ -193,7 +202,12 @@ class ToolNote extends StatelessWidget {
             color: failed ? scheme.error : scheme.onSurfaceVariant,
           ),
           const SizedBox(width: 6),
-          Expanded(child: Text(what, style: CbType.mono(11, scheme.onSurfaceVariant))),
+          Expanded(
+            child: Text(
+              denied ? 'Not allowed: ${what[0].toLowerCase()}${what.substring(1)}' : what,
+              style: CbType.mono(11, scheme.onSurfaceVariant),
+            ),
+          ),
         ],
       ),
     );
@@ -416,6 +430,76 @@ class _ExtensionStatusState extends ConsumerState<_ExtensionStatus> {
           ],
         );
       },
+    );
+  }
+}
+
+/// The AI asks to read something of the user's; nothing is read until they
+/// answer.
+class AccessCard extends StatelessWidget {
+  final ContextAccess access;
+  final void Function(AccessAnswer) onAnswer;
+  const AccessCard({super.key, required this.access, required this.onAnswer});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: BlockCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  switch (access) {
+                    ContextAccess.computerClipboard => Icons.computer,
+                    ContextAccess.phoneClipboard => Icons.content_paste,
+                    ContextAccess.history => Icons.history,
+                  },
+                  size: 18,
+                  color: scheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'The AI wants to ${access.ask}.',
+                    style: CbType.heading(context, 14, scheme.onSurface),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              access == ContextAccess.history
+                  ? 'What it finds is sent to your AI provider.'
+                  : 'Whatever is on it is sent to your AI provider, so check it isn\'t a password.',
+              style: CbType.prose(12, scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => onAnswer(AccessAnswer.deny),
+                  child: const Text('DON\'T ALLOW'),
+                ),
+                OutlinedButton(
+                  onPressed: () => onAnswer(AccessAnswer.chat),
+                  child: const Text('ALLOW IN THIS CHAT'),
+                ),
+                FilledButton(
+                  onPressed: () => onAnswer(AccessAnswer.once),
+                  child: const Text('ALLOW ONCE'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

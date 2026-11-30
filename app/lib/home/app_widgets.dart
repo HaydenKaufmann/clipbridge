@@ -263,7 +263,7 @@ class RecentClipsTile extends ConsumerWidget {
               Text(
                 'What you send shows up here, to send again.',
                 textAlign: TextAlign.center,
-                style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                style: CbType.prose(12, scheme.onSurfaceVariant),
               ),
               if (size.h > 1) ...[
                 const SizedBox(height: 10),

@@ -78,10 +78,14 @@ Future<void> _native(String method, Map<String, Object?> args) async {
 /// root reads it once.
 final transferActivityProvider = Provider<TransferActivityReporter>((ref) {
   final reporter = TransferActivityReporter(_native);
-  ref.listen(
-    dongleProvider.select((s) => (s.progress, s.name)),
-    (_, next) => reporter.onProgress(next.$1, next.$2),
-  );
+  ref.listen(dongleProvider.select((s) => (s.progress, s.name)), (prev, next) {
+    reporter.onProgress(next.$1, next.$2);
+    // A short buzz as a send lands, wherever it was started from.
+    final was = prev?.$1;
+    if (next.$1 == null && was != null && was >= 0.999) {
+      unawaited(HapticFeedback.mediumImpact());
+    }
+  });
   ref.onDispose(reporter.dispose);
   return reporter;
 });

@@ -174,7 +174,7 @@ class KeyboardPad extends ConsumerWidget {
                   Text(
                     detail,
                     textAlign: TextAlign.center,
-                    style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                    style: CbType.prose(12, scheme.onSurfaceVariant),
                   ),
                 ],
               ),

@@ -151,7 +151,7 @@ class _DuckyImportState extends State<DuckyImport> {
                     Text(
                       'STRING, STRINGLN, DELAY, DEFAULT_DELAY, REPEAT, REM and keys like '
                       'ENTER or GUI r. Anything else is refused.',
-                      style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                      style: CbType.prose(12, scheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 12),
                     Row(

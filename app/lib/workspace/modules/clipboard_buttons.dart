@@ -21,20 +21,22 @@ class SendClipboardButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final busy = ref.watch(clipboardActionsProvider);
     final progress = ref.watch(dongleProvider.select((s) => s.progress));
+    // Without a dongle it looks as off as the buttons beside it: no fill, no glow.
+    final canSend = ref.watch(dongleProvider.select((s) => s.canSend));
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
       message: 'Sends whatever your phone last copied',
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(6),
-          boxShadow: busy ? null : CbColors.glow(scheme, blur: 18),
+          boxShadow: busy || !canSend ? null : CbColors.glow(scheme, blur: 18),
         ),
         child: FilledButton.icon(
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(54),
             textStyle: CbType.button(16),
           ),
-          onPressed: busy
+          onPressed: busy || !canSend
               ? null
               : () => _report(context, ref.read(clipboardActionsProvider.notifier).sendClipboard()),
           icon: busy

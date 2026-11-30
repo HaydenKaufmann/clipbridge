@@ -210,7 +210,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
       final tiles = work.pages[_page].tiles;
       final moving = tiles[at.$2];
       final order = HomeGrid.insertNear([...tiles]..removeAt(at.$2), moving, col, row);
-      if (order != null) next = work.withPageTiles(_page, order);
+      if (order != null) {
+        next = work.withPageTiles(_page, order);
+        // A tick each time the tiles make room, as they snap to new places.
+        final moved =
+            order.length != tiles.length ||
+            [for (var i = 0; i < order.length; i++) order[i].id != tiles[i].id].any((d) => d);
+        if (moved) unawaited(HapticFeedback.selectionClick());
+      }
     }
     setState(() {
       _finger = finger;
@@ -257,6 +264,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with SingleTickerProvid
     _pressed = null;
     final work = _work;
     if (work != null) {
+      unawaited(HapticFeedback.lightImpact());
       final done = work.normalized();
       unawaited(_save(layoutId, (_) => done));
       if (_page >= done.pages.length) _page = done.pages.length - 1;

@@ -83,7 +83,7 @@ class LayoutsScreen extends ConsumerWidget {
                       Text(
                         'Keep more than one home screen, each with its own apps and colours. '
                         'Tap one to use it.',
-                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                        style: CbType.prose(12, scheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 14),
                       for (final l in s.layouts)
@@ -486,7 +486,7 @@ class _LayoutCard extends StatelessWidget {
                       '${preset.name} colours${who.isEmpty ? '' : ' · $who'}',
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: CbType.mono(11, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                      style: CbType.prose(11, scheme.onSurfaceVariant),
                     ),
                   ],
                 ),

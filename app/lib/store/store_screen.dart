@@ -240,12 +240,12 @@ class _StoreScreenState extends ConsumerState<StoreScreen> {
                 const TipRow(Icons.hourglass_empty, 'More apps are on the way.'),
                 const TipRow(
                   Icons.auto_awesome_outlined,
-                  'Meanwhile, describe one in Chat, like "buttons for Zoom", and the AI makes it.',
+                  'Meanwhile, describe one in Ask AI, like "buttons for Zoom", and the AI makes it.',
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton(
                   onPressed: () => openApp(context, AppIds.chat),
-                  child: const Text('open chat'),
+                  child: const Text('open Ask AI'),
                 ),
               ],
             ),
@@ -761,7 +761,7 @@ class ExtensionDetail extends ConsumerWidget {
         ),
         if (m.description.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Text(m.description, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45)),
+          Text(m.description, style: CbType.prose(13, scheme.onSurface)),
         ],
         const SizedBox(height: 20),
         const SectionLabel('What it can do'),
@@ -811,7 +811,7 @@ class ExtensionDetail extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(
           'Category: ${m.category.label}\nMade by: ${m.author}\nId: ${m.id}',
-          style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.5),
+          style: CbType.prose(12, scheme.onSurfaceVariant),
         ),
         if (installed != null) ...[
           const SizedBox(height: 20),

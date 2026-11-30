@@ -32,8 +32,7 @@ class NoteBlock extends StatelessWidget {
               child: Text(title, style: CbType.heading(context, 12, scheme.primary)),
             ),
           if (title.isNotEmpty && (text.isNotEmpty || code.isNotEmpty)) const SizedBox(height: 6),
-          if (text.isNotEmpty)
-            Text(text, style: CbType.mono(12, scheme.onSurface).copyWith(height: 1.4)),
+          if (text.isNotEmpty) Text(text, style: CbType.prose(12, scheme.onSurface)),
           if (code.isNotEmpty) ...[if (text.isNotEmpty) const SizedBox(height: 8), _Code(code)],
         ],
       ),

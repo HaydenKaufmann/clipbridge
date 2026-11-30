@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../workspace/model.dart';
@@ -10,6 +11,12 @@ import 'theme_presets.dart';
 class CbFonts {
   static const pixel = 'Silkscreen';
   static const mono = 'JetBrainsMono';
+
+  /// The platform's text face (SF on Apple, Roboto elsewhere).
+  static String get system => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS || TargetPlatform.macOS => 'CupertinoSystemText',
+    _ => 'Roboto',
+  };
 }
 
 class CbTheme {
@@ -140,11 +147,7 @@ class CbTheme {
         backgroundColor: scheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         titleTextStyle: headings.style(16, scheme.onSurface),
-        contentTextStyle: TextStyle(
-          fontFamily: CbFonts.mono,
-          fontSize: 13,
-          color: scheme.onSurface,
-        ),
+        contentTextStyle: CbType.prose(13, scheme.onSurface),
       ),
       listTileTheme: ListTileThemeData(iconColor: scheme.primary),
       // Chips and segments as framed blocks: card fill, thin border, small
@@ -259,6 +262,17 @@ class CbType {
     fontWeight: FontWeight.w700,
     letterSpacing: 1.2,
     color: color,
+  );
+
+  /// Full sentences (tips, notes, empty states, chat replies): the phone's
+  /// own text face, which reads faster than mono at length. One point up
+  /// from the mono size it replaces, as the system face runs smaller.
+  static TextStyle prose(double size, Color color, {FontWeight? weight}) => TextStyle(
+    fontFamily: CbFonts.system,
+    fontSize: size + 1,
+    height: 1.4,
+    color: color,
+    fontWeight: weight,
   );
 
   static TextStyle mono(double size, Color color, {FontWeight? weight}) =>

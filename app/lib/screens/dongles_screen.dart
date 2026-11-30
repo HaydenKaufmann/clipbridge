@@ -11,7 +11,6 @@ import '../widgets/cb_widgets.dart';
 import '../widgets/dongle_list.dart';
 import '../widgets/pairing_flow.dart';
 import '../widgets/version_mismatch.dart';
-import '../workspace/edit/layouts_screen.dart';
 
 /// The Dongles app: the dongles to pick from, then the connected one's
 /// status, pairing and recent activity. The Dongles app, and the dongle bar
@@ -92,14 +91,8 @@ class DonglesScreen extends ConsumerWidget {
             children: [
               ScreenHeader(
                 title: 'DONGLES',
-                actions: [
-                  SquareIconButton(
-                    tooltip: 'Home screens',
-                    onPressed: () => openLayouts(context),
-                    child: const Icon(Icons.dashboard_customize_outlined),
-                  ),
-                  HelpButton(onPressed: () => _showHelp(context)),
-                ],
+                // Home screens live in Settings; Dongles keeps to dongles.
+                actions: [HelpButton(onPressed: () => _showHelp(context))],
               ),
               Expanded(
                 child: ListView(
@@ -134,7 +127,7 @@ class DonglesScreen extends ConsumerWidget {
                       Text(
                         'To update this dongle from the app, flash it over USB once '
                         '(firmware/flash.sh). After that, updates come over Bluetooth.',
-                        style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+                        style: CbType.prose(12, scheme.onSurfaceVariant),
                       ),
                     ],
                     if (s.known.isNotEmpty || s.device != null) const SizedBox(height: 18),
@@ -267,7 +260,7 @@ class _PairingCard extends ConsumerWidget {
           children: [
             const SectionLabel('Pairing'),
             const SizedBox(height: 10),
-            Text(text, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45)),
+            Text(text, style: CbType.prose(13, scheme.onSurface)),
             const SizedBox(height: 12),
             if (s.paired)
               Row(

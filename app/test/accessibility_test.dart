@@ -296,8 +296,8 @@ void main() {
 
     await tester.tap(find.text('DONE'));
     await tester.pumpAndSettle();
-    await withApp(tester, AppIds.dongles, () async {
-      await tester.tap(find.byTooltip('Home screens'));
+    await withApp(tester, AppIds.settings, () async {
+      await tester.tap(find.text('Home screens'));
       await tester.pumpAndSettle();
       await checkGuidelines(tester, 'layouts screen');
     });

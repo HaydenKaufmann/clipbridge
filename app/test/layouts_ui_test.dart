@@ -113,9 +113,11 @@ Future<void> openShare(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens Home screens the way people do: Settings, then its row.
 Future<void> openLayoutsScreen(WidgetTester tester) async {
-  await openDongles(tester);
-  await tester.tap(find.byTooltip('Home screens'));
+  unawaited(openApp(tester.element(find.byType(Scaffold).first), AppIds.settings));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Home screens'));
   await tester.pumpAndSettle();
 }
 

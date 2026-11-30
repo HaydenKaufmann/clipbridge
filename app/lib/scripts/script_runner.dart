@@ -382,7 +382,7 @@ class SheetScriptPrompts implements ScriptPrompts {
             children: [
               SectionLabel('$extension asks'),
               const SizedBox(height: 8),
-              Text(prompt, style: CbType.mono(14, scheme.onSurface).copyWith(height: 1.4)),
+              Text(prompt, style: CbType.prose(14, scheme.onSurface)),
               const SizedBox(height: 12),
               Flexible(child: body(ctx)),
             ],

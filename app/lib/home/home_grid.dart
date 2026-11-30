@@ -355,9 +355,9 @@ Widget _eager(Widget child) => RawGestureDetector(
 );
 
 /// A widget that needs a dongle, as it is: live with one connected; without,
-/// dimmed and untouchable under a small "Pair a dongle" (or "Connect your
-/// dongle") button that opens Dongles. [dimOnly] dims it without the button,
-/// for wiggle mode, where taps open the tile's menu.
+/// dimmed and untouchable. The header already says there's no dongle, so the
+/// widget adds no prompt of its own; tapping it opens Dongles. [dimOnly]
+/// dims it without the tap, for wiggle mode, where taps open the tile's menu.
 class _NeedsDongle extends ConsumerWidget {
   final Widget child;
   final bool dimOnly;
@@ -370,56 +370,20 @@ class _NeedsDongle extends ConsumerWidget {
       dongleProvider.select((s) => (s.canSend, s.known.isNotEmpty)),
     );
     if (canSend) return child;
-    final scheme = Theme.of(context).colorScheme;
     final dimmed = Opacity(
       opacity: 0.3,
       child: ExcludeSemantics(child: IgnorePointer(child: child)),
     );
     if (dimOnly) return dimmed;
-    final label = paired ? 'Connect your dongle' : 'Pair a dongle';
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        dimmed,
-        Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Semantics(
-              button: true,
-              label: '$label to use this',
-              excludeSemantics: true,
-              child: Material(
-                color: CbColors.card(scheme),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: scheme.outlineVariant),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => unawaited(openApp(context, AppIds.dongles)),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.link, size: 16, color: scheme.primary),
-                          const SizedBox(width: 8),
-                          Text(
-                            label,
-                            style: CbType.mono(12, scheme.onSurface, weight: FontWeight.w600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+    return Semantics(
+      button: true,
+      label: paired ? 'Connect your dongle to use this' : 'Pair a dongle to use this',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => unawaited(openApp(context, AppIds.dongles)),
+        child: dimmed,
+      ),
     );
   }
 }

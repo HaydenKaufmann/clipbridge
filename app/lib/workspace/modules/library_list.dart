@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../ai/chat_screen.dart' show askAiAbout;
 import '../../ble/clipbridge_device.dart';
 import '../../library/ducky_script.dart';
 import '../../library/library_item.dart';
@@ -161,6 +162,28 @@ Future<void> showLibraryItemActions(BuildContext context, WidgetRef ref, Library
                 showBlockNotice(context, 'Copied as DuckyScript');
               },
             ),
+          ListTile(
+            leading: const Icon(Icons.auto_awesome_outlined),
+            title: const Text('Ask AI about this'),
+            onTap: () {
+              Navigator.pop(ctx);
+              unawaited(
+                item.text == null
+                    ? askAiAbout(
+                        context,
+                        ref,
+                        DuckyScript.export(item.steps, name: item.name),
+                        from: 'My "${item.name}" macro from my Library, as DuckyScript',
+                      )
+                    : askAiAbout(
+                        context,
+                        ref,
+                        item.text!,
+                        from: 'My "${item.name}" item from my Library',
+                      ),
+              );
+            },
+          ),
           ListTile(
             leading: const Icon(Icons.delete_outline),
             title: const Text('Delete'),
@@ -385,7 +408,8 @@ class _LibraryEntries extends StatelessWidget {
 
       children.add(
         Padding(
-          padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+          // The first heading sits at the top; later ones get room above.
+          padding: EdgeInsets.fromLTRB(0, children.isEmpty ? 2 : 12, 0, 8),
           child: Row(
             children: [
               Expanded(child: SectionLabel(c.name)),
@@ -450,7 +474,7 @@ class _LibraryEntries extends StatelessWidget {
                 Text(
                   searching ? 'no matches' : 'Save text, shortcuts and macros you reuse.',
                   textAlign: TextAlign.center,
-                  style: CbType.mono(13, scheme.onSurfaceVariant).copyWith(height: 1.5),
+                  style: CbType.prose(13, scheme.onSurfaceVariant),
                 ),
                 if (!searching) ...[
                   const SizedBox(height: 14),
@@ -479,7 +503,7 @@ class _LibraryEntries extends StatelessWidget {
         ),
       );
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 16), children: children);
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 8), children: children);
   }
 }
 

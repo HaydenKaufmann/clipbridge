@@ -118,18 +118,50 @@ class SquareIconButton extends StatelessWidget {
   }
 }
 
-/// The "?" button that opens a screen's help.
+/// The button that opens a screen's help: says HELP rather than a lone "?",
+/// which read as unclear on its own.
 class HelpButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   const HelpButton({super.key, required this.onPressed});
 
   @override
-  Widget build(BuildContext context) => SquareIconButton(
-    tooltip: 'Help and tips',
-    onPressed: onPressed,
-    child: Text('?', style: CbType.heading(context, 18, Theme.of(context).colorScheme.primary)),
-  );
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: 'Help and tips',
+      child: Semantics(
+        button: true,
+        label: 'Help and tips',
+        excludeSemantics: true,
+        child: Material(
+          color: CbColors.card(scheme),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(6),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: onPressed,
+            child: SizedBox(
+              height: 44,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.help_outline, size: 16, color: scheme.primary),
+                    const SizedBox(width: 6),
+                    Text('HELP', style: CbType.button(11, scheme.primary)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A small uppercase pixel label above a group.
@@ -298,12 +330,7 @@ class TipRow extends StatelessWidget {
         children: [
           Icon(icon, size: 18, color: scheme.primary),
           const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.45),
-            ),
-          ),
+          Expanded(child: Text(text, style: CbType.prose(12, scheme.onSurfaceVariant))),
         ],
       ),
     );

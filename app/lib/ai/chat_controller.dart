@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/history_controller.dart' show appDatabaseProvider;
+import '../ble/clipboard_reply.dart';
+import '../state/dongle_controller.dart';
+import '../state/history_controller.dart' show appDatabaseProvider, historyRepositoryProvider;
 import '../store/extension_manifest.dart';
 import '../store/extension_store.dart';
 import 'ai_settings.dart';
@@ -10,6 +13,7 @@ import 'artifacts.dart';
 import 'chat_models.dart';
 import 'chat_prompt.dart';
 import 'chat_repository.dart';
+import 'context_tools.dart';
 
 final chatRepositoryProvider = FutureProvider<ChatRepository>(
   (ref) async => ChatRepository(await ref.watch(appDatabaseProvider.future)),
@@ -57,6 +61,60 @@ final systemPromptProvider = FutureProvider<String>((ref) async {
   return systemPrompt(examples: examples);
 });
 
+/// The dongle and computer as Chat sees them; tests swap in a fake.
+abstract class ChatComputer {
+  /// Changes whenever what [probe] would find may have changed.
+  String get stateKey;
+
+  Future<ComputerInfo> probe();
+
+  /// The computer's clipboard. Throws like [DongleController.fetchFromComputer].
+  Future<ComputerClipboard> clipboard();
+}
+
+class DongleChatComputer implements ChatComputer {
+  final Ref ref;
+  DongleChatComputer(this.ref);
+
+  DongleController get _dongle => ref.read(dongleProvider.notifier);
+
+  @override
+  String get stateKey {
+    final d = ref.read(dongleProvider);
+    return '${d.device?.device.remoteId.str}|${d.canSend}|${d.status?.usbConnected}|'
+        '${_dongle.agentRunning}';
+  }
+
+  @override
+  Future<ComputerInfo> probe() async {
+    final d = ref.read(dongleProvider);
+    final paired = d.canSend;
+    final usb = d.status?.usbConnected ?? false;
+    final agent = _dongle.agentRunning ?? false;
+    if (!paired || !usb || !agent) return ComputerInfo(paired: paired, usb: usb, agent: agent);
+    try {
+      final p = await _dongle.pingAgent().timeout(const Duration(seconds: 4));
+      return ComputerInfo(
+        paired: true,
+        usb: true,
+        agent: true,
+        identity: p.identity,
+        os: p.os,
+        agentVersion: p.version,
+      );
+    } on Object {
+      // An older agent or firmware that can't answer: it's still running.
+      return const ComputerInfo(paired: true, usb: true, agent: true);
+    }
+  }
+
+  @override
+  Future<ComputerClipboard> clipboard() =>
+      _dongle.fetchFromComputer().timeout(const Duration(seconds: 12));
+}
+
+final chatComputerProvider = Provider<ChatComputer>(DongleChatComputer.new);
+
 /// A tool call as it streams in.
 class DraftTool {
   final String name;
@@ -83,6 +141,9 @@ class ChatState {
   /// Why the last answer stopped, when that's worth saying.
   final StopReason? stop;
 
+  /// The AI asked to read something of the user's and waits for an answer.
+  final ContextAccess? pendingAccess;
+
   const ChatState({
     this.chat,
     this.messages = const [],
@@ -94,6 +155,7 @@ class ChatState {
     this.error,
     this.overCap = false,
     this.stop,
+    this.pendingAccess,
   });
 
   ChatState copyWith({
@@ -107,6 +169,7 @@ class ChatState {
     ChatError? Function()? error,
     bool? overCap,
     StopReason? Function()? stop,
+    ContextAccess? Function()? pendingAccess,
   }) => ChatState(
     chat: chat ?? this.chat,
     messages: messages ?? this.messages,
@@ -118,6 +181,7 @@ class ChatState {
     error: error == null ? this.error : error(),
     overCap: overCap ?? this.overCap,
     stop: stop == null ? this.stop : stop(),
+    pendingAccess: pendingAccess == null ? this.pendingAccess : pendingAccess(),
   );
 }
 
@@ -135,10 +199,25 @@ class ChatSession extends Notifier<ChatState> {
   Completer<void>? _streamDone;
   bool _cancelled = false;
 
+  /// Waits for the user's answer to [ChatState.pendingAccess].
+  Completer<AccessAnswer>? _access;
+
+  /// Reads the user allowed for the rest of this chat (not kept once it closes).
+  final _allowed = <ContextAccess>{};
+
+  /// What the phone last found out about the computer, and the state it was for.
+  Future<ComputerInfo>? _info;
+  String? _infoKey;
+
   @override
   ChatState build() {
-    ref.onDispose(() => _stream?.cancel());
+    ref.onDispose(() {
+      unawaited(_stream?.cancel());
+      answerAccess(AccessAnswer.deny);
+    });
     unawaited(_load());
+    // Ready by the time the user sends, so sending doesn't wait on the agent.
+    unawaited(_computer());
     return const ChatState(busy: true);
   }
 
@@ -174,6 +253,7 @@ class ChatSession extends Notifier<ChatState> {
     if (state.busy || chat == null || text.trim().isEmpty) return;
     // Tool calls left unanswered (an answer cut off or stopped) need results first.
     final pending = _unanswered();
+    final note = await _computerNote();
     await _add(
       ChatMessage(
         role: ChatRole.user,
@@ -184,6 +264,7 @@ class ChatSession extends Notifier<ChatState> {
               content: 'Not run: the answer stopped first.',
               isError: true,
             ),
+          ?note,
           TextPart(text.trim()),
         ],
       ),
@@ -192,6 +273,54 @@ class ChatSession extends Notifier<ChatState> {
       await _saveChat(chat.copyWith(title: chatTitleFrom(text)));
     }
     await _run();
+  }
+
+  /// The note about the computer to send with the user's message: only when
+  /// it says something the chat hasn't been told already.
+  Future<ContextPart?> _computerNote() async {
+    final ComputerInfo info;
+    try {
+      info = await _computer().timeout(const Duration(seconds: 3));
+    } on Object {
+      return null;
+    }
+    final note = info.note();
+    final last = state.messages.reversed
+        .expand((m) => m.parts.reversed)
+        .whereType<ContextPart>()
+        .firstOrNull;
+    return last?.text == note ? null : ContextPart(note);
+  }
+
+  /// The dongle and computer, asking the agent again only when the dongle's
+  /// state has changed (or [fresh]).
+  Future<ComputerInfo> _computer({bool fresh = false}) {
+    final computer = ref.read(chatComputerProvider);
+    final key = computer.stateKey;
+    if (fresh || _info == null || key != _infoKey) {
+      _infoKey = key;
+      _info = computer.probe();
+    }
+    return _info!;
+  }
+
+  /// Asks the user (with a card in the chat) whether the AI may read [what].
+  Future<AccessAnswer> _approve(ContextAccess what) async {
+    if (_allowed.contains(what)) return AccessAnswer.chat;
+    final reply = _access = Completer<AccessAnswer>();
+    state = state.copyWith(pendingAccess: () => what);
+    final answer = await reply.future;
+    _access = null;
+    if (!ref.mounted) return AccessAnswer.deny;
+    state = state.copyWith(pendingAccess: () => null);
+    if (answer == AccessAnswer.chat) _allowed.add(what);
+    return answer;
+  }
+
+  /// The user's answer to [ChatState.pendingAccess].
+  void answerAccess(AccessAnswer answer) {
+    final reply = _access;
+    if (reply != null && !reply.isCompleted) reply.complete(answer);
   }
 
   List<ToolCallPart> _unanswered() {
@@ -219,6 +348,7 @@ class ChatSession extends Notifier<ChatState> {
   /// Stops the answer streaming in. Nothing of it is kept.
   Future<void> stop() async {
     _cancelled = true;
+    answerAccess(AccessAnswer.deny);
     await _stream?.cancel();
     _stream = null;
     _streamDone?.complete();
@@ -270,7 +400,7 @@ class ChatSession extends Notifier<ChatState> {
       model: chat.model,
       system: await ref.read(systemPromptProvider.future),
       messages: state.messages,
-      tools: ArtifactTools.defs,
+      tools: [...ArtifactTools.defs, ...ContextTools.defs],
       effort: settings.effort,
     );
     final provider = ref.read(chatProviderFactory)(service, key);
@@ -328,10 +458,20 @@ class ChatSession extends Notifier<ChatState> {
         for (final m in await ref.read(installedExtensionsProvider.future)) m.id: m,
       },
     );
+    final context = ContextTools(
+      approve: _approve,
+      computerClipboard: () => ref.read(chatComputerProvider).clipboard(),
+      phoneClipboard: () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text,
+      history: (query, limit) async =>
+          (await ref.read(historyRepositoryProvider.future)).list(query: query, limit: limit),
+      computer: () => _computer(fresh: true),
+    );
     final results = <ChatPart>[];
     for (final call in calls) {
       final out = ArtifactTools.handles(call.name)
           ? await tools.run(call, chatId: chatId)
+          : ContextTools.handles(call.name)
+          ? await context.run(call)
           : ToolOutcome('There\'s no tool called ${call.name}.', isError: true);
       results.add(out.resultFor(call));
       if (out.artifactId case final id?) {

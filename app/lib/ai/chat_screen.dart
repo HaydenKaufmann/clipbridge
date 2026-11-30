@@ -38,7 +38,7 @@ class ChatsScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ScreenHeader(
-                title: 'CHAT',
+                title: 'ASK AI',
                 actions: [
                   SquareIconButton(
                     tooltip: 'AI settings',
@@ -112,7 +112,7 @@ class ChatsScreen extends ConsumerWidget {
   void _showHelp(BuildContext context) => unawaited(
     showHelpSheet(
       context,
-      title: 'CHAT',
+      title: 'ASK AI',
       tips: const [
         (
           Icons.auto_awesome_outlined,
@@ -134,6 +134,22 @@ class ChatsScreen extends ConsumerWidget {
     if (d.inDays < 1) return '${d.inHours} h ago';
     return '${d.inDays} d ago';
   }
+}
+
+/// Starts a new chat with [text] (from History or the Library) quoted in the
+/// composer, for the user to say what they want done with it.
+Future<void> askAiAbout(BuildContext context, WidgetRef ref, String text, {String? from}) async {
+  const max = 20000;
+  final quoted = text.length > max ? '${text.substring(0, max)}\n… (cut off)' : text;
+  final chat = await ref.read(chatListProvider.notifier).create();
+  if (!context.mounted) return;
+  final fence = quoted.contains('```') ? '~~~' : '```';
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          ChatScreen(chatId: chat.id, draft: '${from ?? 'This'}:\n$fence\n$quoted\n$fence\n\n'),
+    ),
+  );
 }
 
 /// Opens chat [id]; with [message], sends it as soon as the chat has loaded.
@@ -164,7 +180,7 @@ class _SetupCard extends StatelessWidget {
             Text(
               'Describe what you want and the AI makes it: an app for your home screen, or text '
               'to type on your computer. For example:',
-              style: CbType.mono(12, scheme.onSurfaceVariant).copyWith(height: 1.4),
+              style: CbType.prose(12, scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 6),
             const TipRow(
@@ -295,7 +311,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     final s = ref.watch(chatSessionProvider(widget.chatId));
     ref.listen(chatSessionProvider(widget.chatId), (a, b) {
-      if (a?.messages.length != b.messages.length || a?.draft.length != b.draft.length) _toEnd();
+      if (a?.messages.length != b.messages.length ||
+          a?.draft.length != b.draft.length ||
+          a?.pendingAccess != b.pendingAccess) {
+        _toEnd();
+      }
     });
     final chat = s.chat;
     final results = {
@@ -308,7 +328,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (s.busy && s.thinking.isNotEmpty && s.draft.isEmpty) Thinking(text: s.thinking),
       if (s.draft.isNotEmpty) AssistantText(text: s.draft),
       for (final t in s.draftTools.values) DraftToolCard(tool: t),
-      if (s.busy && s.draft.isEmpty && s.draftTools.isEmpty && s.thinking.isEmpty)
+      if (s.pendingAccess case final access?)
+        AccessCard(access: access, onAnswer: _session.answerAccess),
+      if (s.busy &&
+          s.pendingAccess == null &&
+          s.draft.isEmpty &&
+          s.draftTools.isEmpty &&
+          s.thinking.isEmpty)
         const Padding(
           padding: EdgeInsets.all(12),
           child: Align(

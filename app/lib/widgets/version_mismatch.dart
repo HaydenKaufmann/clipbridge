@@ -78,7 +78,7 @@ class VersionMismatchScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text(body, style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.5)),
+                    Text(body, style: CbType.prose(13, scheme.onSurface)),
                     const SizedBox(height: 18),
                     _VersionTable(rows: _versionRows(version)),
                     const SizedBox(height: 20),
@@ -139,7 +139,7 @@ class VersionMismatchCard extends StatelessWidget {
               check == VersionCheck.updateApp
                   ? 'This dongle needs a newer ClipBridge app.'
                   : 'This dongle\'s firmware is too old to pair with this app.',
-              style: CbType.mono(13, scheme.onSurface).copyWith(height: 1.45),
+              style: CbType.prose(13, scheme.onSurface),
             ),
             const SizedBox(height: 12),
             OutlinedButton(
