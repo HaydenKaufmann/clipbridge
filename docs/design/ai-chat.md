@@ -1,6 +1,10 @@
 # AI chat — design spec
 
-Status: **stage 1 built** (Chat, keys, extension and snippet artifacts: `app/lib/ai/`). Stages 2–4 are not.
+> **Status:** stage 1 is built (Chat, keys, extension and snippet artifacts, and read-only
+> tools for clipboards, History and the computer's status, in `app/lib/ai/`). Running
+> commands shipped differently from stage 2: apps the AI makes run them through the agent,
+> one approval each ([app-commands.md](../app-commands.md)). The terminal shell, files and
+> web pages (stages 2–4) are not built.
 
 ClipBridge gets a **Chat** app. You talk to an AI model of your choice. The AI can:
 

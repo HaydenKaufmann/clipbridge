@@ -4,7 +4,7 @@ ClipBridge has three programs that talk over two links:
 
 | Component | Language / stack | Runs on | Talks to |
 |---|---|---|---|
-| **App** (`app/`) | Flutter 3, Riverpod, flutter_blue_plus, sqflite, package:cryptography | iPhone | dongle over BLE |
+| **App** (`app/`) | Flutter 3, Riverpod, flutter_blue_plus, sqflite_sqlcipher, package:cryptography | iPhone | dongle over BLE |
 | **Firmware** (`firmware/`) | C, ESP-IDF 5.5, NimBLE, TinyUSB (esp_tinyusb 3), mbedTLS | Seeed XIAO ESP32-S3 | phone over BLE, computer over USB |
 | **Agent** (`agent/`) | Rust, serialport, arboard, image | the computer | dongle over USB CDC serial |
 
@@ -170,7 +170,7 @@ rather than building up lag. These go to USB HID even when the agent is running.
 | `agent` | 1 | 4 | parses agent lines, tracks presence (5 s timeout) |
 | esp_timer | — | — | deferred work that can't run inside the USB task: bootloader reboot, status summary |
 
-This follows the requirements sheet's split: radio and crypto on core 0, USB on core 1.
+This follows the [requirements](requirements.md)' split: radio and crypto on core 0, USB on core 1.
 
 ### Memory
 
@@ -198,10 +198,12 @@ After decryption, `route()` in `main.c` decides where content goes:
 ### Layers
 
 ```
-screens/ + widgets/        UI: dongle list → tabs (Remote, Library, Clipboard, Dongle), pairing dialogs
+home/  workspace/          UI: home screen of apps and widgets; each app is a page of blocks
+screens/  widgets/         Dongles, pairing, firmware update, Library editor
+store/ scripts/ ai/ share/ extensions, sandboxed scripts, Chat, .clipbridge files
         │
 state/                     Riverpod: DongleController (connection, pairing, sending, progress)
-        │                            HistoryController (list, search, pin, delete, send)
+        │                            HistoryController, LibraryController, LayoutController
         │
 ble/  pairing/  remote/    ClipBridgeDevice (GATT wrapper, ordered send queue, chunking)
 crypto/  history/  media/  PairingSession, InputBatch/RemoteInput, ClipBridgeCrypto, KeyStore,
@@ -213,9 +215,10 @@ crypto/  history/  media/  PairingSession, InputBatch/RemoteInput, ClipBridgeCry
 | Class | File | Notes |
 |---|---|---|
 | `DongleController` | `state/dongle_controller.dart` | Scans for the service UUID (preferring the last-used dongle), connects, reconnects every 3 s after a drop, restores the pairing, exposes `DongleState` |
-| `AppRoot` | `screens/app_root.dart` | Opens on the dongle list (`DonglesScreen`) and moves to the tabs (`WorkspaceShell`, on the first page) when a paired dongle connects; the Dongle tab comes back (`shellOpenProvider` in `state/navigation.dart`) |
-| `WorkspaceShell` | `workspace/workspace_shell.dart` | Tabs built from the active layout's pages (MORE past five), each drawn by `BlockPage` (`workspace/block_page.dart`) from its sections and blocks; see `docs/modular-frontend.md` |
-| `LayoutController` | `state/layout_controller.dart` | The user's layouts (JSON in the `layouts` table) and which dongle uses which; seeds Classic on first run; `activeLayoutProvider` picks the targeted dongle's layout or the default, and the app theme follows it |
+| `AppRoot` | `screens/app_root.dart` | Shows the welcome on first run, then the home screen; pairing opens from the header's dongle button |
+| `HomeScreen` | `home/home_screen.dart` | Pages of tiles on a 4×6 grid (`home/home_model.dart`); wiggle mode to drag, resize and remove; a hold menu per tile. Edits are pure functions in `home/home_edits.dart` |
+| `BlockPage` | `workspace/block_page.dart` | Draws an app's page from its sections and blocks; the layout format is in `workspace/model.dart` ([design notes](design/modular-frontend.md)) |
+| `LayoutController` | `state/layout_controller.dart` | The user's home screens (JSON in the `layouts` table) and which dongle uses which; seeds the standard home on first run; `activeLayoutProvider` picks the targeted dongle's layout or the default, and the app theme follows it |
 | `ModuleRegistry` | `workspace/module_registry.dart` | Every kind of block: where it can go, its sizes and settings, and the widget that draws it (`workspace/modules/`) |
 | `HistoryController` | `state/history_controller.dart` | Saves text *before* sending so failed sends can be retried; refreshes on every change |
 | `ClipBridgeDevice` | `ble/clipbridge_device.dart` | One instance per connection; all sends go through a single queue so counters reach the dongle in order; handles replay resync and chunked transfers |
@@ -227,13 +230,16 @@ crypto/  history/  media/  PairingSession, InputBatch/RemoteInput, ClipBridgeCry
 | `DuckyScript` | `library/ducky_script.dart` | Parses a DuckyScript subset into macro steps (all or nothing, errors name the line) and exports them back; runs only on the phone |
 | `RemoteInput` | `remote/remote_input.dart` | Motion accumulation, 16 ms frames, no backlog |
 | `prepareImage` | `media/image_prep.dart` | Platform decoder for resizing; JPEG encoding on a background isolate |
+| `ScriptEngine` | `scripts/script_engine.dart` | Runs an extension's JavaScript in a sandbox with only the narrow `cb` API ([extensions.md](extensions.md#scripts)) |
+| `ChatController` | `ai/chat_controller.dart` | Streams replies from Claude or OpenRouter with the user's own key; every read of the user's data is approved on the phone |
 
-The app is foreground-only by design (requirements sheet): it connects when opened and the
+The app is foreground-only by design ([requirements](requirements.md)): it connects when opened and the
 user actively sends.
 
 ## Agent
 
-A single-threaded loop (`agent/src/main.rs`):
+A single-threaded loop (`agent/src/main.rs`), plus a thread per command job when commands
+are turned on (`agent/src/shell.rs`, [app-commands.md](app-commands.md)):
 
 1. Find the serial port with USB VID `0x303a`, PID `0x4005` (prefers `/dev/cu.*` on macOS).
 2. Open it **without** an exclusive lock, so `firmware/flash.sh` can still reach the dongle.
@@ -241,8 +247,9 @@ A single-threaded loop (`agent/src/main.rs`):
 4. On `CLIP`: decode base64, set text / HTML / image on the clipboard with `arboard`, reply `ACK` or `NAK`.
 5. On any error (unplugged, reflashed), wait 1 s and start over.
 
-`clipbridge-agent install` writes a launchd LaunchAgent (`~/Library/LaunchAgents/com.clipbridge.agent.plist`)
-with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
+`clipbridge-agent install` starts the agent now and at every login, without admin rights: a
+launchd LaunchAgent on macOS (`~/Library/LaunchAgents/com.clipbridge.agent.plist`, with
+`KeepAlive`), the per-user Run key on Windows, and an XDG autostart entry on Linux.
 
 ## Design decisions
 
@@ -261,7 +268,7 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **Dongle decrypts, agent gets plaintext** | Setting the clipboard needs plaintext. The USB cable gets the same trust as the keyboard path. See [security.md](security.md#the-desktop-agent). |
 | **Rust for the agent** | Single binary with no runtime to install; `arboard` and `serialport` work on macOS, Windows and Linux. |
 | **package:cryptography, not pointycastle** | pointycastle has no X25519. |
-| **Riverpod** | Less boilerplate than Bloc for a first Flutter project; the requirements sheet asked for one or the other, used consistently. |
+| **Riverpod** | Less boilerplate than Bloc for a first Flutter project; the [requirements](requirements.md) asked for one or the other, used consistently. |
 | **sqflite_sqlcipher + FTS5, not drift** | No code generation, same API as sqflite, and SQLCipher's iOS build includes FTS5. The database key is a random raw key, so there's no slow passphrase derivation on each open. |
 | **Builds outside the project folder** | ESP-IDF breaks on the space in "ESP Clipboard"; `flash.sh` builds in `~/esp/builds/clipbridge`. |
 
@@ -278,8 +285,9 @@ with `KeepAlive`, logging to `~/Library/Logs/clipbridge-agent.log`.
 | **No NVS encryption or secure boot** | Someone with the dongle in hand can read its keys over USB. See [security.md](security.md#physical-access-to-the-dongle). |
 | **First update needs USB** | A dongle flashed before signed updates existed needs one USB flash with `flash.sh`; after that, updates come over Bluetooth. |
 | **Foreground only** | By design; the app connects when opened. |
-| **Layouts stay on the phone** | No sync; copy a layout as text to move or back it up. Library items aren't included. |
-| **Only the layout on screen can be edited** | Use a layout on a dongle to change its pages. Blocks move with earlier/later buttons, not drag and drop. |
+| **Home screens stay on the phone** | No sync; move them between phones as `.clipbridge` files from the Share app. |
+| **Blocks inside an app don't drag** | Home screen tiles drag and resize; the blocks on an app's page move with move up / move down in edit mode. |
+| **Agent tested on macOS** | It builds for Windows and Linux (release binaries for both) and starts at login there, but has had little testing on them; there are no installers. |
 
-Open questions from the requirements sheet that remain open: Windows and Linux agent
-packaging, NVS encryption + secure boot, and a custom PCB for a smaller dongle.
+Open questions from the [requirements](requirements.md) that remain open: Windows and
+Linux agent packaging, NVS encryption + secure boot, and a custom PCB for a smaller dongle.

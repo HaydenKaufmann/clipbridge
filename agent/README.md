@@ -113,6 +113,7 @@ Protocol details: [docs/protocol.md](../docs/protocol.md#desktop-agent-usb-cdc).
 | `src/main.rs` | CLI, port discovery, the connect/read loop, `set_clipboard()` per content type |
 | `src/protocol.rs` | `#CB1` line parsing and formatting, with unit tests |
 | `src/autostart.rs` | start at login (`install` / `uninstall`) on macOS, Windows and Linux |
+| `src/pair_popup.rs` | shows the pairing code in a small window, with each OS's own tools |
 | `src/shell.rs` | `shell enable`, and the command jobs apps run (`#CB1 RUN`), with unit tests |
 
 ## Development
@@ -126,7 +127,8 @@ cargo build --release
 
 ## Platforms
 
-Developed and tested on **macOS**. `serialport` and `arboard` support Windows and Linux too,
-so the agent should build and run there; `install`/`uninstall` currently only exist for macOS.
+Developed and tested on **macOS**. It also builds for Windows and Linux (tagged releases
+include binaries for both), and `install`/`uninstall` work there too: the per-user Run key
+on Windows, an XDG autostart entry on Linux. Those two have had little testing.
 On Linux with X11, the agent must keep running for pasted content to stay available (it
 does, as a long-running process).

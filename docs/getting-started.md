@@ -243,7 +243,7 @@ order), and categories can be locked with Face ID.
 
 **Ask AI** (optional, with your own Anthropic or OpenRouter key) makes apps and snippets,
 and with the agent installed can run commands on the computer, each one approved on the
-phone. See [ai.md](ai.md).
+phone. See the [AI chat design](design/ai-chat.md).
 
 **Dongles** (from the header) lists your dongles: switch, rename, pick a home screen for
 one, pair another, see its log, or forget it.
