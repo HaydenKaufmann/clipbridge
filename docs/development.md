@@ -64,8 +64,11 @@ which builds and publishes a GitHub Release with:
   and flashing instructions. The firmware reports the tag as its version.
 - `clipbridge-vX.Y.Z.cbfw`: the same app binary, signed for updates from the iPhone app
   ([below](#firmware-updates)). Only if the `OTA_SIGNING_KEY` secret is set.
-- `clipbridge-agent-vX.Y.Z-<target>`: the agent for `aarch64-apple-darwin`,
+- `clipbridge-agent-vX.Y.Z-<target>.tar.gz` / `.zip`: the agent for `aarch64-apple-darwin`,
   `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`.
+- `clipbridge-agent-<os>-<arch>`, `SHA256SUMS`, `install.sh` and `install.ps1`: the plain
+  binaries and the one-line installers that download them (what Computer Setup types).
+  Installers use `releases/latest`, so a new release updates everyone who reinstalls.
 
 ```bash
 git tag -a v0.1.0 -m "ClipBridge 0.1.0"

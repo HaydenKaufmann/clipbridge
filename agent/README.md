@@ -20,10 +20,25 @@ dongle. It only sends when the paired phone asks. Images aren't sent to the phon
 ## Install
 
 From the phone: open **Computer Setup** (installed with the app) and tap **Install**.
-The dongle opens a terminal and types the one-line installer from the public
-[clipbridge-agent](https://github.com/HaydenKaufmann/clipbridge-agent) repository, which
-downloads the latest release, checks its SHA-256 and runs `clipbridge-agent install`.
-Releases get there from this repository's release workflow (`publish-agent`).
+The dongle opens a terminal and types the one-line installer, which downloads the agent
+from the latest [release](https://github.com/HaydenKaufmann/clipbridge/releases), checks
+its SHA-256 against the release's `SHA256SUMS`, puts it in `~/.local/bin` and runs
+`clipbridge-agent install`. No administrator rights needed; run it again to update.
+
+Or type it yourself:
+
+```bash
+# macOS and Linux
+curl -fsSL https://github.com/HaydenKaufmann/clipbridge/releases/latest/download/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell); installs to %LOCALAPPDATA%\ClipBridge
+irm https://github.com/HaydenKaufmann/clipbridge/releases/latest/download/install.ps1 | iex
+```
+
+The scripts are [`install.sh`](install.sh) and [`install.ps1`](install.ps1); every release
+carries a copy, so the installer always matches the binaries beside it.
 
 From source:
 
@@ -114,6 +129,7 @@ Protocol details: [docs/protocol.md](../docs/protocol.md#desktop-agent-usb-cdc).
 | `src/protocol.rs` | `#CB1` line parsing and formatting, with unit tests |
 | `src/autostart.rs` | start at login (`install` / `uninstall`) on macOS, Windows and Linux |
 | `src/pair_popup.rs` | shows the pairing code in a small window, with each OS's own tools |
+| `install.sh`, `install.ps1` | the one-line installers, attached to every release |
 | `src/shell.rs` | `shell enable`, and the command jobs apps run (`#CB1 RUN`), with unit tests |
 
 ## Development
