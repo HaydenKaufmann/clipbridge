@@ -151,7 +151,8 @@ class PageTab {
   Map<String, Object?> toJson() => {'id': id, 'title': title, if (icon.isNotEmpty) 'icon': icon};
 }
 
-/// The background drawn behind a page.
+/// The background drawn behind a page. Every page gets the dot grid unless
+/// it asks for plain, so apps look alike.
 enum PageBackground { plain, grid }
 
 /// One page: a tab in the bar. Optional header (title, glider, small action
@@ -193,7 +194,7 @@ class PageSpec {
     this.showHeader = true,
     this.showMark = false,
     this.headerActions = const [],
-    this.background = PageBackground.plain,
+    this.background = PageBackground.grid,
     this.accent,
     this.tabs = const [],
     required this.sections,
@@ -207,7 +208,7 @@ class PageSpec {
     showHeader: _get(j, 'header', true),
     showMark: _get(j, 'mark', false),
     headerActions: [for (final b in _maps(j['actions'])) BlockSpec.fromJson(b)],
-    background: PageBackground.values.asNameMap()[j['background']] ?? PageBackground.plain,
+    background: PageBackground.values.asNameMap()[j['background']] ?? PageBackground.grid,
     accent: ThemeRole.values.asNameMap()[j['accent']],
     tabs: [for (final t in _maps(j['tabs'])) PageTab.fromJson(t)],
     sections: [for (final s in _maps(j['sections'])) Section.fromJson(s)],
@@ -221,7 +222,7 @@ class PageSpec {
     if (!showHeader) 'header': false,
     if (showMark) 'mark': true,
     if (headerActions.isNotEmpty) 'actions': [for (final b in headerActions) b.toJson()],
-    if (background != PageBackground.plain) 'background': background.name,
+    if (background != PageBackground.grid) 'background': background.name,
     'accent': ?accent?.name,
     if (tabs.isNotEmpty) 'tabs': [for (final t in tabs) t.toJson()],
     'sections': [for (final s in sections) s.toJson()],

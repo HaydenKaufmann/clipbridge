@@ -186,7 +186,7 @@ void main() {
       final page = l.pages.single;
       expect(page.title, 'PAGE');
       expect(page.id, hasLength(8));
-      expect(page.background, PageBackground.plain);
+      expect(page.background, PageBackground.grid);
       expect(page.accent, isNull);
       final grid = page.sections[0] as GridSection;
       expect(grid.blocks, hasLength(1));
