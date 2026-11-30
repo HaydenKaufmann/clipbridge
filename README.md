@@ -17,13 +17,18 @@ small **desktop agent** and the dongle hands content to it instead, so text land
 clipboard instantly — and images work too.
 
 <p align="center">
-  <img src="docs/images/app-home.png" width="250" alt="The home screen: send clipboard, type, trackpad and recent clips, with the apps below">
-  <img src="docs/images/app-remote.png" width="250" alt="Remote: a trackpad, modifier keys and mouse buttons">
-  <img src="docs/images/app-how.png" width="250" alt="The welcome tour: phone to dongle over encrypted Bluetooth, dongle to computer over USB">
+  <img src="docs/images/app-home.png" width="250" alt="The home screen, connected: a trackpad with left and right buttons, Send clipboard, and an Ask AI prompt">
+  <img src="docs/images/app-computer-setup.png" width="250" alt="Computer Setup: the agent is running on the computer, with Install, Test, Computer and Uninstall buttons">
+  <img src="docs/images/app-dongles.png" width="250" alt="Dongles: connected, plugged in, clipboard mode with the agent, X25519 and AES-256-GCM encryption, firmware version">
 </p>
 
-<!-- Demo: add a short clip here (copy on the phone, paste on the computer, then the
-     trackpad), e.g. docs/images/demo.gif at width 600. -->
+<p align="center">
+  <img src="docs/images/setup.gif" width="300" alt="First run at 3× speed: the welcome tour, pairing with a 6-digit code, then Computer Setup installs the agent and tests it">
+  &nbsp;&nbsp;
+  <img src="docs/images/splash.gif" width="300" alt="The launch animation: a Game of Life soup settles into the CLIP BRIDGE logo">
+  <br>
+  <sub>First run at 3×: welcome, pairing, installing the agent from the phone · The launch animation is Conway's Game of Life</sub>
+</p>
 
 **For reviewers:** the most interesting problems (pairing a device with no screen, replay
 protection without wearing out flash, signed firmware updates, two crypto stacks that must
