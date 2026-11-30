@@ -1,6 +1,7 @@
-# Commands in apps — design spec
+# Commands in apps
 
-Status: built (agent 0.3.0, firmware with `x-cb/run`, app).
+How apps run commands on the computer: approval, protocol and app side. Needs agent 0.3.0
+or later and firmware with `x-cb/run`.
 
 Apps — mostly ones Chat makes — can run commands on the computer, read what they print,
 and show the result as a tidy report, with the raw output a tap away and a button that takes

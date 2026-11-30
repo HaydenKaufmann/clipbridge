@@ -1,6 +1,10 @@
-# Modular frontend — plan
+# Modular frontend — design notes
 
-Branch: `modular-frontend`. Status: draft, nothing built yet.
+> **Status: built** (PR #18, then reworked). This is the plan and progress log kept while
+> building it, so parts describe steps that were later replaced: the tab bar became the
+> iPhone-style home screen (see *Home screen* below). The layout format itself (pages,
+> sections, blocks, themes) is still current. For using it, see
+> [Make it yours](../getting-started.md#make-it-yours).
 
 ## Goal
 
@@ -104,7 +108,7 @@ the existing unlock controller and never shows its text on the button.
   mono. The app's theme comes from `appThemeProvider` (default for now).
   Every preset passes WCAG AA on the surfaces the app uses (`theme_test.dart`).
 
-  ![The presets](images/theme-presets.png)
+  ![The presets](../images/theme-presets.png)
 
 - **Step 4 (done, behind a flag)**: `block_page.dart` draws a page from its
   spec (header actions, grid rows with square one-column cells, fill
@@ -135,7 +139,7 @@ the existing unlock controller and never shows its text on the button.
   Terminal and Amber gained matching secondary/tertiary/error colours; every
   button colour passes AA in every preset.
 
-  ![Tool buttons and their settings](images/tool-buttons.png)
+  ![Tool buttons and their settings](../images/tool-buttons.png)
 
 - **Step 7 (done)**: edit mode. Hold a page's tab (or use "edit this page"
   in a help sheet) to edit it: blocks get frames and open a menu (settings,
@@ -149,7 +153,7 @@ the existing unlock controller and never shows its text on the button.
   sheets exist for the tool button, key bar, notice, library list and help.
   Blocks move with arrows rather than drag and drop for now.
 
-  ![Edit mode](images/edit-mode.png)
+  ![Edit mode](../images/edit-mode.png)
 
 - **Step 8 (done)**: a LAYOUTS screen (from the dongle list's header):
   each layout with its theme swatches, pages, default status and the dongles
@@ -162,7 +166,7 @@ the existing unlock controller and never shows its text on the button.
   once and undo like any edit. The edit toolbar lost its "EDITING" label to
   fit a 320 pt phone.
 
-  ![Layouts and themes](images/layouts-and-themes.png)
+  ![Layouts and themes](../images/layouts-and-themes.png)
 
 - **Step 9 (done)**: four more templates in `assets/templates/` —
   Clipboard only, Presenter (previous/next, play for Keynote ⌥⌘P and
@@ -177,7 +181,7 @@ the existing unlock controller and never shows its text on the button.
   now line up as quarter columns; squares only in rows mixing them with
   wider blocks. Templates load through `templateLoaderProvider`.
 
-  ![Templates and the import review](images/templates.png)
+  ![Templates and the import review](../images/templates.png)
 
 - **Step 11 (done)**: `accessibility_test.dart` runs Flutter's iOS tap-target
   (44 pt), labelled-target and text-contrast guidelines over every page of
@@ -399,8 +403,6 @@ Each step leaves the app working and the tests passing.
 Steps 1–5 are the foundation and are mostly refactoring; 6–10 are the
 user-facing features and can each be one PR. The firmware half of media keys
 runs in parallel on its own branch.
-
-## Open questions
 
 ## Decided
 

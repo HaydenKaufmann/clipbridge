@@ -36,7 +36,7 @@ List<Map<String, Object?>> _maps(Object? list) => [
 
 /// A home screen setup: the [home] grid, the theme it's drawn in, and the
 /// app [pages]. A user can have several, one per dongle if they like; see
-/// `docs/modular-frontend.md`.
+/// `docs/design/modular-frontend.md`.
 ///
 /// [pages] holds each app's page by app id: the user's own apps, and
 /// built-in or store apps whose page the user changed (without one here,

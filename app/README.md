@@ -2,13 +2,17 @@
 
 The Flutter phone app: finds and pairs with the dongle, sends your clipboard (text and
 images) end-to-end encrypted, keeps a searchable history, and turns the phone into a
-trackpad and keyboard for the computer.
+trackpad and keyboard for the computer. Around that sits an iPhone-style home screen of
+apps and widgets, a Library of snippets and macros, a signed extension Store, and an
+optional AI chat.
 
 - Flutter 3 / Dart 3, tested on iOS 26 (iPhone 16 Pro). Android permissions are declared but
   the app hasn't been run on Android.
 - Key packages: `flutter_blue_plus` 2.x (BLE), `flutter_riverpod` 3.x (state),
-  `cryptography` (X25519, HKDF, AES-GCM), `flutter_secure_storage` (Keychain), `sqflite`
-  (history with FTS5), `pasteboard` (clipboard images), `image` (JPEG encoding).
+  `cryptography` (X25519, HKDF, AES-GCM), `flutter_secure_storage` (Keychain),
+  `sqflite_sqlcipher` (encrypted history and library with FTS5), `flutter_js` (sandboxed
+  extension scripts), `local_auth` (Face ID), `pasteboard` (clipboard images), `image`
+  (JPEG encoding).
 
 Setup, signing and installing are covered in
 [docs/getting-started.md](../docs/getting-started.md#3-build-and-install-the-app).
@@ -27,71 +31,54 @@ xcrun devicectl device install app --device <identifier> build/ios/iphoneos/Runn
 
 ```
 lib/
-├── main.dart                     ProviderScope + MaterialApp (light/dark), font licences
-├── theme/
-│   └── cb_theme.dart             splash palette, Silkscreen + JetBrains Mono, component styles
-├── splash/                       Game of Life launch animation
-├── screens/
-│   ├── app_shell.dart            bottom tabs (CLIPBOARD / LIBRARY / REMOTE / DONGLE)
-│   ├── clipboard_screen.dart     status card, search, history, send / get clipboard, compose
-│   ├── library_screen.dart       categories, saved items, Face ID lock for sensitive ones
-│   ├── library_editor.dart       item editor (text / shortcut / macro steps), category sheet
-│   ├── remote_screen.dart        trackpad, mouse buttons, live keyboard, modifier/special-key bar
-│   └── dongle_screen.dart        your dongles, connection, pairing, recent activity, log
-├── widgets/
-│   ├── cb_widgets.dart           header, square buttons, help sheet, search field, dot grid
-│   ├── dongle_list.dart          paired dongles: switch, rename, forget, pair another
-│   ├── key_picker.dart           modifier + key picker (⌘⇧4)
-│   ├── status_card.dart          connection summary on the Clipboard tab
-│   ├── walkthrough.dart          first-run "getting started" cards
-│   └── pairing_flow.dart         the pairing dialogs (instructions → code → BOOT confirm)
-├── state/
-│   ├── dongle_controller.dart    scan, connect, switch dongles, restore pairing, send, progress
-│   ├── history_controller.dart   app database, history list + search; save-then-send
-│   └── library_controller.dart   library list + search, run items, unlocked categories, Face ID
-├── data/
-│   └── app_database.dart         encrypted SQLite (SQLCipher): schema, upgrades, old-file import
-├── library/
-│   ├── library_item.dart         Category and LibraryItem models
-│   ├── macro_step.dart           text / key / wait steps, JSON, key names and labels
-│   ├── macro_runner.dart         compiles steps into input batches with pauses
-│   └── library_repository.dart   categories and items, FTS5 search
-├── ble/
-│   ├── clipbridge_device.dart    GATT wrapper: ordered send queue, single-write vs chunked,
-│   │                             replay resync, status/pairing parsing, error messages
-│   ├── clipboard_reply.dart      reassembles and opens the computer's clipboard reply
-│   ├── clipbridge_uuids.dart     service and characteristic UUIDs
-│   └── known_dongle.dart         paired dongles and their names; which one to connect to
-├── pairing/
-│   └── pairing_session.dart      app side of commit/reveal pairing
-├── crypto/
-│   ├── clipbridge_crypto.dart    X25519, commitment, code, HKDF, AES-GCM, payload encoding
-│   └── key_store.dart            app key pair, pairings, dongle list, chosen dongle (Keychain)
-├── history/
-│   ├── clip_entry.dart           model
-│   └── history_repository.dart   upsert, prune, FTS5 search
-├── media/
-│   └── image_prep.dart           resize to ≤1920 px; PNG if ≤1.5 MB, else JPEG q85
-└── remote/
-    ├── input_ops.dart            HID keycodes/modifiers, InputBatch encoder (x-cb/input)
-    └── remote_input.dart         motion accumulation, 16 ms frames, no backlog
+├── main.dart          ProviderScope + MaterialApp, theme, font licences
+├── screens/           AppRoot (welcome → home), Dongles, firmware update, Library editor
+├── home/              the home screen: 4×6 grid model and edits, wiggle mode, hold menu,
+│                      add sheet, page overview, search, Settings, the built-in apps' widgets
+├── workspace/         the layout format: Layout → pages → sections → blocks (model.dart),
+│   ├── modules/       every kind of block (trackpad, key bar, live keyboard, history, buttons…)
+│   └── edit/          edit mode, home screen list, theme picker
+├── state/             Riverpod controllers: dongle connection, history, library, layouts, theme
+├── ble/               ClipBridgeDevice (GATT wrapper, ordered send queue, chunking, replay
+│                      resync), UUIDs, known dongles, version handshake
+├── pairing/           app side of commit/reveal pairing
+├── crypto/            X25519, HKDF, AES-GCM (mirrors firmware/main/cb_crypto.c), Keychain store
+├── data/  history/    encrypted SQLite (SQLCipher) with FTS5 search; clipboard history
+├── library/           snippets, shortcuts and macros; macro runner; DuckyScript import/export
+├── remote/            HID keycodes, input batch encoder, trackpad motion frames
+├── firmware/          signed .cbfw images and the BLE update protocol
+├── store/             signed extension catalogue, manifests and their JSON Schema, Store app
+├── scripts/           extension JavaScript in a sandbox, and the `cb` API it gets
+├── commands/          running commands on the computer through the agent, and their reports
+├── ai/                Chat: Claude and OpenRouter providers, artifacts, approved read tools
+├── share/             .clipbridge bundles: export, import review, the Share app
+├── welcome/           first-run tour and one-off hints
+├── live_activity/     transfer progress in the Dynamic Island
+├── media/             image resizing before sending
+├── splash/            Game of Life launch animation
+├── theme/             CbTheme built from a ThemeSpec; built-in presets
+└── widgets/           shared widgets: header, pairing flow, status card, key picker
 ```
+
+Native iOS code is in `ios/`: the share extension (`ShareExtension/`), the Live Activity
+(`TransferActivity/`) and the App Group code they share (`Shared/`).
 
 ## Tests
 
-| File | Covers |
+About 490 tests in `test/`, run with `flutter test` (CI runs the JavaScript ones on macOS).
+
+| Area | Files |
 |---|---|
-| `test/crypto_test.dart` | every crypto step against `tools/test_vectors.json` (shared with the firmware), both directions |
-| `test/clipboard_reply_test.dart` | joining reply parts, missing parts, error frames, request-id check |
-| `test/app_database_test.dart` | importing the old unencrypted file, schema 1 → 2 upgrade (pins become library items), raw-key format |
-| `test/app_shell_test.dart` | walkthrough first run vs returning, tab switching, help sheets |
-| `test/history_repository_test.dart` | dedupe, recency order, prefix/accent-insensitive search, FTS cleanup on delete, clear (runs on desktop SQLite via `sqflite_common_ffi`) |
-| `test/known_dongle_test.dart` | choosing which dongle to connect to, name cleaning (20-byte limit), list JSON |
-| `test/library_test.dart` | step JSON and labels, macro compilation and running, library repository and search |
-| `test/image_prep_test.dart` | small PNGs pass through; large photos become 1920-px JPEGs |
-| `test/status_card_test.dart` | what the status card says for every connection state |
-| `test/input_ops_test.dart` | byte-exact encoding of KEY / CHAR / MOUSE / TEXT ops |
-| `test/widget_test.dart` | UUIDs and Device Status parsing |
+| Crypto and protocol | `crypto_test` (every step against `tools/test_vectors.json`, shared with the firmware), `input_ops_test`, `clipboard_reply_test`, `device_status_test` (UUIDs, Device Status), `dongle_version_test`, `firmware_test` |
+| Storage | `app_database_test` (schema upgrades, old-file import), `history_repository_test`, `library_test`, `layout_store_test`, `fresh_install_test` |
+| Home screen and layouts | `home_model_test`, `layout_edits_test`, `layout_io_test`, `workspace_model_test`, `edit_mode_test`, `tile_menu_test`, `block_page_test` |
+| Extensions, scripts, commands | `extensions_test`, `extension_schema_test`, `catalogue_test`, `script_engine_test`, `scripts_test`, `commands_test`, `agent_script_test` |
+| AI chat | `ai_test` (SSE parsing from recorded streams, cost maths), `ai_artifacts_test`, `context_tools_test`, `chat_ui_test` |
+| Screens | widget tests for pairing, welcome, walkthrough, status card, Library tile, share import, transfer activity, and more |
+| Accessibility | `accessibility_test`: tap-target size, labels and contrast on every page and sheet |
+
+`test/support/` holds fakes and fixtures (an in-memory layout store, a recorded catalogue,
+sample extensions).
 
 ## Notes
 
