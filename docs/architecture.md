@@ -153,7 +153,7 @@ rather than building up lag. These go to USB HID even when the agent is running.
 | `ota_core.c/.h` | Firmware update: signature and security-version checks, in-order writes, resume, image hash (hardware-free, unit-tested) |
 | `ota.c/.h` | `esp_ota_*` partition writes, stored security version, reboot, keep-or-roll-back self-check at boot |
 | `ota_key.c` | The release public key updates must be signed with (made by `tools/ota_sign.py`) |
-| `usb_keyboard.c/.h` | TinyUSB composite device, HID task (keyboard + mouse), CDC receive, 1200-baud bootloader entry |
+| `usb_keyboard.c/.h` | TinyUSB composite device, HID task (keyboard + mouse + consumer control), CDC receive, 1200-baud bootloader entry |
 | `hid_order.c/.h` | Keeps key presses in order with text still being typed (hardware-free, unit-tested) |
 | `agent_link.c/.h` | `#CB1` line protocol over CDC, agent presence, streaming CLIP output |
 | `cb_protocol.h` | Wire constants shared across modules: error codes, opcodes, content types |

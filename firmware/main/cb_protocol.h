@@ -85,12 +85,19 @@ typedef enum {
  *   [0x02][mods][ascii]                            CHAR: tap an ASCII key (+ extra mods)
  *   [0x03][buttons][dx i16][dy i16][wheel i8][pan i8]  MOUSE (BE)
  *   [0x04][len u16][utf8...]                       TEXT: type a string
+ *   [0x05][usage u16]                              CONSUMER: tap a media key (BE, protocol 5+)
+ *
+ * Consumer usages (HID Consumer page 0x0C) fit in 10 bits; larger ones are rejected.
+ * Common ones: play/pause 0xCD, next 0xB5, previous 0xB6, volume up 0xE9,
+ * volume down 0xEA, mute 0xE2.
  */
-#define CB_MIME_INPUT "x-cb/input"
-#define CB_OP_KEY     0x01
-#define CB_OP_CHAR    0x02
-#define CB_OP_MOUSE   0x03
-#define CB_OP_TEXT    0x04
+#define CB_MIME_INPUT         "x-cb/input"
+#define CB_OP_KEY             0x01
+#define CB_OP_CHAR            0x02
+#define CB_OP_MOUSE           0x03
+#define CB_OP_TEXT            0x04
+#define CB_OP_CONSUMER        0x05
+#define CB_CONSUMER_USAGE_MAX 0x03FF
 
 /*
  * Dongle name: payload of content type CB_MIME_NAME is the new BLE name, UTF-8,
@@ -158,8 +165,9 @@ typedef enum {
  *   2  per-pairing session keys ("ClipBridge session v2")
  *   3  firmware updates over BLE (x-cb/ota)
  *   4  easier pairing: window opens by itself when unpaired, host byte on the nonce write
+ *   5  media keys (CB_OP_CONSUMER input op)
  */
-#define CB_PROTOCOL_VERSION   4
+#define CB_PROTOCOL_VERSION   5
 #define CB_MIN_APP_PROTOCOL   2
 #define CB_FW_VERSION_MAX     31 /* esp_app_desc_t.version holds 31 chars + NUL */
 #define CB_VERSION_HEADER_LEN 3

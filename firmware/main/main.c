@@ -97,6 +97,7 @@ static const router_outputs_t s_router_out = {
     .hid_key = usb_hid_key,
     .hid_char = usb_hid_char,
     .hid_mouse = usb_hid_mouse,
+    .hid_consumer = usb_hid_consumer,
     .set_name = store_name,
     .request_clipboard = agent_link_request_clip,
     .request_ping = agent_link_request_ping,

@@ -55,6 +55,7 @@ without this characteristic counts as protocol 1.
 | 2 | per-pairing session keys (`ClipBridge session v2`, [below](#session-key)) |
 | 3 | firmware updates over BLE (`x-cb/ota`, [below](#firmware-update)); the app offers *update firmware* only from 3 on |
 | 4 | easier pairing: an unpaired dongle keeps its window open by itself; optional host byte on the nonce write; the same app key may restart an exchange waiting for BOOT |
+| 5 | media keys (the CONSUMER input op, [below](#remote-control-trackpad-and-keyboard)); the app sends them only from 5 on (`canSendMediaKeys`) |
 
 The app has its own protocol number and the oldest dongle protocol it supports, and
 decides:
@@ -194,14 +195,22 @@ always goes to USB HID, even while the desktop agent is running. Integers are bi
 | CHAR | `[0x02][mods][ascii]` | tap the key for an ASCII char, plus modifiers (⌘C) |
 | MOUSE | `[0x03][buttons][dx i16][dy i16][wheel i8][pan i8]` | relative move with button state |
 | TEXT | `[0x04][len u16][utf8…]` | type a string (US layout) |
+| CONSUMER | `[0x05][usage u16]` | tap a media key (protocol 5+) |
 
 Modifier bits: Ctrl `0x01`, Shift `0x02`, Alt/Option `0x04`, GUI/Command `0x08`.
 Buttons: left `0x01`, right `0x02`, middle `0x04`.
+Consumer usages (HID Consumer page `0x0C`, 1–`0x03FF`; others are `0x83`): play/pause
+`0xCD`, next track `0xB5`, previous track `0xB6`, volume up `0xE9`, volume down `0xEA`,
+mute `0xE2`. The dongle presses the usage, then releases it.
+
+An op the dongle doesn't know rejects the batch with `0x83` (ops before it have already
+run), so the app sends CONSUMER only to dongles that report protocol 5 or later
+(`DongleVersion.canSendMediaKeys`, `DongleController.canSendMediaKeys`).
 
 The app batches pointer motion every 16 ms and sends these as write-without-response
 messages for low latency; errors show up in Device Status. On disconnect the dongle
-releases all keys and buttons. USB exposes one HID interface with two report IDs
-(keyboard 1, mouse 2) to stay within the S3's endpoint budget.
+releases all keys, buttons and media keys. USB exposes one HID interface with three report
+IDs (keyboard 1, mouse 2, consumer control 3) to stay within the S3's endpoint budget.
 
 ## Dongle name
 

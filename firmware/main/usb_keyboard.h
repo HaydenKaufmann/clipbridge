@@ -5,7 +5,8 @@
 #include <stdint.h>
 
 /*
- * USB composite device: HID keyboard + mouse (interface 0, report IDs 1/2) and
+ * USB composite device: HID keyboard + mouse + consumer control (interface 0,
+ * report IDs 1/2/3) and
  * CDC ACM (interfaces 1-2).
  *
  * The CDC port carries the ESP log console. Opening it at 1200 baud reboots
@@ -47,6 +48,9 @@ bool usb_hid_char(uint8_t mods, char c);
 /* Relative pointer move with button state (bit 0 left, 1 right, 2 middle) and scroll. */
 bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t pan);
 
+/* Press and release a consumer-control usage (HID page 0x0C), e.g. 0xCD play/pause. */
+bool usb_hid_consumer(uint16_t usage);
+
 /*
  * Open the computer's search box, for a host type from cb_protocol.h: Cmd+Space
  * (Spotlight) on CB_HOST_MACOS, a lone Windows/Super key tap on CB_HOST_WINDOWS and
@@ -55,5 +59,5 @@ bool usb_hid_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, int8_t
  */
 bool usb_keyboard_open_search(uint8_t host);
 
-/* Release all keys and mouse buttons. */
+/* Release all keys, mouse buttons and media keys. */
 void usb_hid_release_all(void);

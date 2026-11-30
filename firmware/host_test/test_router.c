@@ -8,10 +8,11 @@
 /* ---------- Fake outputs that record every call ---------- */
 
 typedef struct {
-    char kind; /* 'k' key, 'c' char, 'm' mouse */
+    char kind; /* 'k' key, 'c' char, 'm' mouse, 'u' consumer usage */
     uint8_t a, b;
     int16_t dx, dy;
     int8_t wheel, pan;
+    uint16_t usage;
 } hid_call_t;
 
 static struct {
@@ -85,6 +86,11 @@ static bool fake_mouse(uint8_t buttons, int16_t dx, int16_t dy, int8_t wheel, in
         (hid_call_t){ .kind = 'm', .a = buttons, .dx = dx, .dy = dy, .wheel = wheel, .pan = pan });
 }
 
+static bool fake_consumer(uint16_t usage)
+{
+    return record((hid_call_t){ .kind = 'u', .usage = usage });
+}
+
 static void fake_set_name(const char *name)
 {
     f.name_calls++;
@@ -138,6 +144,7 @@ static const router_outputs_t out = {
     .hid_key = fake_key,
     .hid_char = fake_char,
     .hid_mouse = fake_mouse,
+    .hid_consumer = fake_consumer,
     .set_name = fake_set_name,
     .request_clipboard = fake_request,
     .request_ping = fake_ping,
@@ -373,6 +380,36 @@ static void test_dropped_events_are_reported_but_rest_still_run(void)
     TEST_ASSERT_EQUAL_INT(2, f.hid_n);
 }
 
+static void test_consumer_op_taps_a_media_key(void)
+{
+    uint8_t ops[] = { CB_OP_CONSUMER, 0x00, 0xCD, CB_OP_KEY, 0, 0x28, CB_OP_CONSUMER, 0x03, 0xFF };
+    TEST_ASSERT_EQUAL_INT(0, router_handle_input(&out, ops, sizeof(ops)));
+    TEST_ASSERT_EQUAL_INT(3, f.hid_n);
+    TEST_ASSERT_EQUAL_CHAR('u', f.hid[0].kind);
+    TEST_ASSERT_EQUAL_HEX16(0x00CD, f.hid[0].usage);
+    TEST_ASSERT_EQUAL_CHAR('k', f.hid[1].kind);
+    TEST_ASSERT_EQUAL_HEX16(CB_CONSUMER_USAGE_MAX, f.hid[2].usage);
+}
+
+static void test_consumer_op_rejects_bad_usages(void)
+{
+    uint8_t zero[] = { CB_OP_CONSUMER, 0x00, 0x00 };
+    uint8_t big[] = { CB_OP_CONSUMER, 0x04, 0x00 };
+    uint8_t truncated[] = { CB_OP_CONSUMER, 0x00 };
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, router_handle_input(&out, zero, sizeof(zero)));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT, router_handle_input(&out, big, sizeof(big)));
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_BAD_FORMAT,
+                          router_handle_input(&out, truncated, sizeof(truncated)));
+    TEST_ASSERT_EQUAL_INT(0, f.hid_n);
+}
+
+static void test_consumer_op_reports_a_full_queue(void)
+{
+    f.hid_ok = false;
+    uint8_t ops[] = { CB_OP_CONSUMER, 0x00, 0xE9 };
+    TEST_ASSERT_EQUAL_INT(CB_ATT_ERR_QUEUE_FULL, router_handle_input(&out, ops, sizeof(ops)));
+}
+
 /* ---------- Dongle name ---------- */
 
 static void test_name_is_set_even_without_a_computer(void)
@@ -515,6 +552,9 @@ int main(void)
     RUN_TEST(test_empty_text_op_is_fine);
     RUN_TEST(test_unknown_op_stops_processing);
     RUN_TEST(test_dropped_events_are_reported_but_rest_still_run);
+    RUN_TEST(test_consumer_op_taps_a_media_key);
+    RUN_TEST(test_consumer_op_rejects_bad_usages);
+    RUN_TEST(test_consumer_op_reports_a_full_queue);
     RUN_TEST(test_name_is_set_even_without_a_computer);
     RUN_TEST(test_update_goes_to_ota_even_without_a_computer);
     RUN_TEST(test_name_accepts_utf8_up_to_the_limit);

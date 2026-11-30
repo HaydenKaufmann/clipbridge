@@ -59,6 +59,12 @@ class LibraryController extends AsyncNotifier<LibraryState> {
     if (!ref.read(dongleProvider).canSend) {
       throw StateError('Not connected to a paired dongle.');
     }
+    // Older firmware rejects a whole batch that has a media key in it.
+    if (MacroRunner.usesMediaKeys(item.steps) && !ref.read(dongleProvider).canSendMediaKeys) {
+      throw StateError(
+        'This macro uses media keys, which need newer dongle firmware. Update it from Dongles.',
+      );
+    }
     await MacroRunner(sendText: dongle.send, sendInput: dongle.sendInput).run(item);
     if (item.id case final id?) await (await _repo).markUsed(id);
     ref.invalidateSelf();

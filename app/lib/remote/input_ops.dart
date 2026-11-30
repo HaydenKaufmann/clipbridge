@@ -26,6 +26,19 @@ class HidMod {
   static const gui = 0x08;
 }
 
+/// HID Consumer page (0x0C) usages for media keys, sent with [InputBatch.consumer].
+class HidConsumer {
+  static const playPause = 0xCD;
+  static const next = 0xB5;
+  static const previous = 0xB6;
+  static const volumeUp = 0xE9;
+  static const volumeDown = 0xEA;
+  static const mute = 0xE2;
+
+  /// The largest usage the dongle's report descriptor allows.
+  static const max = 0x03FF;
+}
+
 class MouseButton {
   static const left = 0x01;
   static const right = 0x02;
@@ -41,6 +54,7 @@ class InputBatch {
   static const _opChar = 0x02;
   static const _opMouse = 0x03;
   static const _opText = 0x04;
+  static const _opConsumer = 0x05;
 
   final _bytes = BytesBuilder();
 
@@ -74,6 +88,15 @@ class InputBatch {
       final part = utf.sublist(off, (off + 0xffff).clamp(0, utf.length));
       _bytes.add([_opText, part.length >> 8, part.length & 0xff, ...part]);
     }
+  }
+
+  /// Taps a media key from [HidConsumer]. Only dongles on protocol 5 or later
+  /// understand it (`DongleVersion.canSendMediaKeys`); older ones reject the batch.
+  void consumer(int usage) {
+    if (usage < 1 || usage > HidConsumer.max) {
+      throw RangeError.range(usage, 1, HidConsumer.max, 'usage');
+    }
+    _bytes.add([_opConsumer, usage >> 8, usage & 0xff]);
   }
 
   Uint8List take() => _bytes.takeBytes();

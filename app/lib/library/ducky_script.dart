@@ -17,7 +17,7 @@ class DuckyScriptException implements Exception {
 
 /// Converts between DuckyScript text and macro steps. Only the subset that maps
 /// onto [MacroStep]s is understood: STRING, STRINGLN, DELAY, DEFAULT_DELAY,
-/// REPEAT, REM and key presses with modifiers. Anything else rejects the whole
+/// REPEAT, REM, key presses with modifiers and media keys (MEDIA_*, or Hak5's MK_*). Anything else rejects the whole
 /// script, so a half-understood payload is never saved.
 class DuckyScript {
   /// Longest macro an import may produce, so a big REPEAT can't run away.
@@ -61,6 +61,33 @@ class DuckyScript {
   };
 
   static final _keyNames = {for (final e in _keys.entries.toList().reversed) e.value: e.key};
+
+  /// DuckyScript media key names to [MediaKeys.usages] names. The first name for
+  /// each key is the one [export] writes; MK_* are Hak5 DuckyScript 3's names.
+  static const _mediaKeys = {
+    'MEDIA_PLAYPAUSE': 'play-pause',
+    'MEDIA_PLAY_PAUSE': 'play-pause',
+    'MK_PP': 'play-pause',
+    'MEDIA_NEXT': 'next',
+    'MEDIA_NEXT_TRACK': 'next',
+    'MK_NEXT': 'next',
+    'MEDIA_PREV': 'previous',
+    'MEDIA_PREVIOUS': 'previous',
+    'MEDIA_PREV_TRACK': 'previous',
+    'MK_PREV': 'previous',
+    'MEDIA_VOLUMEUP': 'volume-up',
+    'MEDIA_VOLUME_UP': 'volume-up',
+    'MK_VOLUP': 'volume-up',
+    'MEDIA_VOLUMEDOWN': 'volume-down',
+    'MEDIA_VOLUME_DOWN': 'volume-down',
+    'MK_VOLDOWN': 'volume-down',
+    'MEDIA_MUTE': 'mute',
+    'MK_MUTE': 'mute',
+  };
+
+  static final _mediaKeyNames = {
+    for (final e in _mediaKeys.entries.toList().reversed) e.value: e.key,
+  };
 
   /// Why some well-known DuckyScript features are refused.
   static const _unsupported = {
@@ -144,7 +171,15 @@ class DuckyScript {
             add(n, last);
           }
         default:
-          add(n, last = [_keyLine(n, line)]);
+          final media = _mediaKeys[command];
+          if (media != null) {
+            if (arg.trim().isNotEmpty) {
+              throw DuckyScriptException(n, '$command takes no modifiers or keys after it');
+            }
+            add(n, last = [MediaKeyStep(media)]);
+          } else {
+            add(n, last = [_keyLine(n, line)]);
+          }
       }
     }
     if (steps.isEmpty) throw const DuckyScriptException(null, 'the script has no commands');
@@ -194,6 +229,8 @@ class DuckyScript {
           );
         case WaitStep(:final duration):
           out.add('DELAY ${duration.inMilliseconds}');
+        case MediaKeyStep(:final key):
+          out.add(_mediaKeyNames[key] ?? 'REM unknown media key $key');
       }
     }
     return '${out.join('\n')}\n';
@@ -266,6 +303,9 @@ class DuckyScript {
       throw DuckyScriptException(line, 'only one key per line: ${keys.join(' ')}');
     }
     final k = keys.single;
+    if (_mediaKeys.containsKey(k)) {
+      throw DuckyScriptException(line, 'media keys can\'t be combined with modifiers');
+    }
     final special = _keys[k];
     if (special != null) return KeyStep(special, mods: mods);
     // Letters in a combo are the key, not a capital: `GUI R` is ⌘R; add SHIFT for ⇧.

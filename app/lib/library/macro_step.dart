@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../remote/input_ops.dart';
 
 /// One step of a library item. A text item is a single [TextStep], a shortcut a
-/// single [KeyStep]; a macro is any sequence of the three.
+/// single [KeyStep]; a macro is any sequence of steps.
 sealed class MacroStep {
   const MacroStep();
 
@@ -13,6 +13,7 @@ sealed class MacroStep {
     'text' => TextStep(j['v'] as String),
     'key' => KeyStep(j['k'] as String, mods: j['m'] as int? ?? 0),
     'wait' => WaitStep(Duration(milliseconds: j['ms'] as int)),
+    'media' => MediaKeyStep(j['k'] as String),
     final t => throw FormatException('unknown step type $t'),
   };
 
@@ -101,6 +102,58 @@ class WaitStep extends MacroStep {
 
   @override
   int get hashCode => duration.hashCode;
+}
+
+/// Taps a media key: one of the names in [MediaKeys.usages]. Needs a dongle on
+/// protocol 5 or later (`DongleVersion.canSendMediaKeys`).
+class MediaKeyStep extends MacroStep {
+  final String key;
+
+  const MediaKeyStep(this.key);
+
+  @override
+  Map<String, Object> toJson() => {'t': 'media', 'k': key};
+
+  @override
+  String get label => MediaKeys.label(key);
+
+  /// Adds this tap to [batch].
+  void addTo(InputBatch batch) {
+    final usage = MediaKeys.usages[key];
+    if (usage == null) throw StateError('unknown media key $key');
+    batch.consumer(usage);
+  }
+
+  @override
+  bool operator ==(Object other) => other is MediaKeyStep && other.key == key;
+
+  @override
+  int get hashCode => key.hashCode;
+}
+
+/// Media key names, labels and HID Consumer usages.
+class MediaKeys {
+  static const usages = {
+    'play-pause': HidConsumer.playPause,
+    'next': HidConsumer.next,
+    'previous': HidConsumer.previous,
+    'volume-up': HidConsumer.volumeUp,
+    'volume-down': HidConsumer.volumeDown,
+    'mute': HidConsumer.mute,
+  };
+
+  static const _labels = {
+    'play-pause': '⏯',
+    'next': '⏭',
+    'previous': '⏮',
+    'volume-up': 'vol +',
+    'volume-down': 'vol −',
+    'mute': 'mute',
+  };
+
+  static String label(String key) => _labels[key] ?? key;
+
+  static bool isValid(String key) => usages.containsKey(key);
 }
 
 /// Key names, labels and HID codes for keys without a character.

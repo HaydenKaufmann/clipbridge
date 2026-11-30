@@ -132,6 +132,24 @@ void main() {
       ]);
     });
 
+    test('media keys, by MEDIA_* or Hak5 MK_* names', () {
+      expect(
+        DuckyScript.parse(
+          'MEDIA_PLAYPAUSE\nMK_NEXT\nMEDIA_PREV\nMK_VOLUP\n'
+          'MEDIA_VOLUMEDOWN\nMK_MUTE\nREPEAT 1',
+        ),
+        const [
+          MediaKeyStep('play-pause'),
+          MediaKeyStep('next'),
+          MediaKeyStep('previous'),
+          MediaKeyStep('volume-up'),
+          MediaKeyStep('volume-down'),
+          MediaKeyStep('mute'),
+          MediaKeyStep('mute'),
+        ],
+      );
+    });
+
     test('a full payload', () {
       const script = '''
 REM Open a terminal and list files
@@ -188,6 +206,17 @@ ENTER
       expect(_error('CTRL é'), (1, 'é isn\'t a key ClipBridge can press'));
     });
 
+    test('media keys with modifiers or extra words', () {
+      expect(
+        () => DuckyScript.parse('CTRL MEDIA_MUTE'),
+        throwsA(isA<DuckyScriptException>().having((e) => e.reason, 'reason', contains('media'))),
+      );
+      expect(
+        () => DuckyScript.parse('MEDIA_MUTE x'),
+        throwsA(isA<DuckyScriptException>().having((e) => e.line, 'line', 1)),
+      );
+    });
+
     test('bad numbers', () {
       expect(_error('DELAY'), (1, 'DELAY needs a whole number of milliseconds'));
       expect(_error('DELAY 1.5'), (1, 'DELAY needs a whole number of milliseconds'));
@@ -242,6 +271,10 @@ ENTER
         'STRINGLN\n'
         'STRING two\n',
       );
+      expect(
+        DuckyScript.export([for (final k in MediaKeys.usages.keys) MediaKeyStep(k)]),
+        'MEDIA_PLAYPAUSE\nMEDIA_NEXT\nMEDIA_PREV\nMEDIA_VOLUMEUP\nMEDIA_VOLUMEDOWN\nMEDIA_MUTE\n',
+      );
     });
 
     test('round-trips through parse', () {
@@ -259,6 +292,7 @@ ENTER
         const KeyStep('-', mods: HidMod.gui),
         for (final k in Keys.special.keys) KeyStep(k, mods: HidMod.alt),
         for (final k in Keys.special.keys) KeyStep(k),
+        for (final k in MediaKeys.usages.keys) MediaKeyStep(k),
         const TextStep('end'),
       ];
       expect(DuckyScript.parse(DuckyScript.export(macro, name: 'demo')), macro);

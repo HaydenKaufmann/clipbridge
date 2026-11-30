@@ -74,6 +74,10 @@ class ExtensionScriptHost implements ScriptHost {
   final AgentProbe? agent;
   final CommandHost? commands;
 
+  /// Whether the dongle understands media keys (protocol 5); older firmware
+  /// rejects a whole batch that has one. Unknown (null) counts as yes.
+  final bool Function()? canSendMediaKeys;
+
   Map<String, Object?>? _values;
 
   ExtensionScriptHost({
@@ -83,6 +87,7 @@ class ExtensionScriptHost implements ScriptHost {
     required this.storage,
     this.agent,
     this.commands,
+    this.canSendMediaKeys,
     Future<void> Function(Duration)? pause,
   }) : pause = pause ?? Future<void>.delayed;
 
@@ -115,6 +120,11 @@ class ExtensionScriptHost implements ScriptHost {
           steps = DuckyScript.parse(_text(args, 0, 'cb.ducky', max: 20000));
         } on DuckyScriptException catch (e) {
           throw ScriptDenied('DuckyScript: ${e.message}');
+        }
+        if (MacroRunner.usesMediaKeys(steps) && !(canSendMediaKeys?.call() ?? true)) {
+          throw const ScriptDenied(
+            'This DuckyScript presses media keys, which need newer dongle firmware. Update it from Dongles.',
+          );
         }
         for (final segment in MacroRunner.compile(steps)) {
           switch (segment) {

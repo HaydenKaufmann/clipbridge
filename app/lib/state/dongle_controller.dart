@@ -494,6 +494,9 @@ class DongleController extends Notifier<DongleState> {
   /// Whether the connected dongle's firmware can send the computer's clipboard.
   bool get canFetch => state.device?.canReadClipboard ?? false;
 
+  /// Whether the connected dongle's firmware can press media keys.
+  bool get canSendMediaKeys => state.canSendMediaKeys;
+
   /// Fetches the computer's clipboard through the dongle and the desktop agent.
   Future<ComputerClipboard> fetchFromComputer() async {
     final cb = state.device;
