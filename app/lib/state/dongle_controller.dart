@@ -353,7 +353,9 @@ class DongleController extends Notifier<DongleState> {
   // ---------- Pairing (the UI drives the dialogs between these steps) ----------
 
   /// Exchanges keys with the dongle; returns the session and the code to show.
-  Future<(PairingSession, String)> beginPairing() async {
+  /// [host] says where the dongle should show its code (CB_HOST_*); dongles too
+  /// old to take it type the code wherever the cursor is.
+  Future<(PairingSession, String)> beginPairing({int? host}) async {
     final cb = state.device;
     if (cb == null) throw PairingException('Not connected to the dongle.');
     switch (state.mismatch) {
@@ -365,7 +367,8 @@ class DongleController extends Notifier<DongleState> {
         break;
     }
     final session = PairingSession(cb, _keys);
-    final code = await session.exchange();
+    final easy = (state.version?.protocol ?? 0) >= DongleVersion.easyPairingProtocol;
+    final code = await session.exchange(host: easy ? host : null);
     _log('Pairing code $code');
     return (session, code);
   }

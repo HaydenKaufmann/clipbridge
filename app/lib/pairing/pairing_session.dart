@@ -27,8 +27,10 @@ class PairingSession {
   PairingSession(this.device, this.keyStore);
 
   /// Runs the key and nonce exchange and returns the 6-digit code to show.
-  /// The dongle's pairing window must already be open.
-  Future<String> exchange() async {
+  /// The dongle's pairing window must already be open. [host] (CB_HOST_*, from
+  /// [ComputerType]) tells protocol-4 dongles where to show the code; leave it
+  /// null for older ones, which refuse the extra byte.
+  Future<String> exchange({int? host}) async {
     final appPub = await keyStore.appPublicKey();
     _appFingerprint = await ClipBridgeCrypto.fingerprint(appPub);
 
@@ -42,7 +44,7 @@ class PairingSession {
 
     // Na goes out only after the dongle has committed to Nd.
     final na = ClipBridgeCrypto.randomBytes(ClipBridgeCrypto.nonceLength);
-    await device.writeKeyExchange([_kxNonce, ...na]);
+    await device.writeKeyExchange([_kxNonce, ...na, ?host]);
     final r2 = await device.readKeyExchange();
     if (r2.length != 1 + 16 || r2[0] != _kxNonce) {
       throw PairingException('Unexpected reply from the dongle. Start pairing again.');

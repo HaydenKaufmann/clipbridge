@@ -45,8 +45,9 @@ void main() {
   });
 
   group('compatibility', () {
-    test('this app speaks protocol 3 and needs a dongle on 2 or later', () {
-      expect(DongleVersion.appProtocol, 3);
+    test('this app speaks protocol 4 and needs a dongle on 2 or later', () {
+      expect(DongleVersion.appProtocol, 4);
+      expect(DongleVersion.easyPairingProtocol, 4);
       expect(DongleVersion.minDongleProtocol, 2);
     });
 
@@ -75,7 +76,7 @@ void main() {
     });
 
     test('a dongle that needs a newer app says so', () {
-      expect(DongleVersion.fromBytes(_encode(5, 4, 'v4.0.0')).check, VersionCheck.updateApp);
+      expect(DongleVersion.fromBytes(_encode(6, 5, 'v5.0.0')).check, VersionCheck.updateApp);
     });
 
     test('an old dongle is reported before anything else', () {

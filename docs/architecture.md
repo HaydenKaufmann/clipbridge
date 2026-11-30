@@ -111,13 +111,14 @@ sequenceDiagram
     participant A as App
     participant D as Dongle
     participant C as Computer
-    U->>D: hold BOOT 2 s (LED blinks slowly)
-    U->>A: Pair → Continue
+    Note over D: unpaired: window open by itself<br/>paired: user holds BOOT 2 s
+    D-->>A: Pairing Status: window open
+    U->>A: Pair (pick Mac / Windows once)
     A->>D: KX write [0x01][app_pub]
     D->>D: pick Nd, Cd = SHA-256(… ‖ Nd)
     A->>D: KX read → [0x01][dev_pub][Cd]
-    A->>D: KX write [0x02][Na]
-    D->>C: types "ClipBridge pairing code: 123456"
+    A->>D: KX write [0x02][Na][host]
+    D->>C: agent window, else opens Spotlight / Start and types the code
     A->>D: KX read → [0x02][Nd]
     A->>A: check Cd, compute code
     A->>U: shows 123 456
@@ -125,7 +126,6 @@ sequenceDiagram
     U->>D: short-press BOOT (LED solid → off)
     D->>D: store app_pub, Nd, Na; derive session key
     D-->>A: Pairing Status: paired, fingerprint(app_pub), pairing id
-    U->>A: Codes match
     A->>A: store dev_pub, Nd, Na in Keychain, derive session key
 ```
 

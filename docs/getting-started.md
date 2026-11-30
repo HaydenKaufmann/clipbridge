@@ -344,7 +344,7 @@ which flashing doesn't touch).
 
 One exception: the update that gave each pairing its own session key (protocol "session v2")
 can't use pairings made before it. After updating both the firmware and the app past it,
-pair once more (hold BOOT for 2 s, then **Pair** in the app).
+pair once more (tap **Pair** in the app and hold BOOT for 2 s when it asks).
 
 **Forget a pairing on the phone**: on the dongle list, **⋯** next to the dongle → **Forget**.
 

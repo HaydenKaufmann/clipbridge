@@ -79,6 +79,12 @@ typedef struct {
     uint8_t na[CBC_NONCE_LEN];
     uint8_t commit[CBC_HASH_LEN];
 
+    /*
+     * Config: while unpaired, keep the pairing window open by itself (no BOOT hold,
+     * no deadline), so a new dongle pairs with one BOOT press. Off in a zeroed core.
+     */
+    bool open_when_unpaired;
+
     /* BOOT button edge tracking */
     bool btn_down;
     bool long_fired;
@@ -103,10 +109,12 @@ size_t pairing_core_kx_read(const pairing_core_t *p, uint8_t out[CB_KX_MAX_LEN])
 
 /*
  * Returns 0 or a CB_ATT_ERR_* code. When the exchange produces the code to show
- * the user, sets *have_code and *code.
+ * the user, sets *have_code and *code, and *host to the computer the app says the
+ * dongle is in (CB_HOST_*, CB_HOST_UNKNOWN if it didn't say).
  */
 int pairing_core_kx_write(pairing_core_t *p, const pairing_store_t *store, const uint8_t *data,
-                          size_t len, uint32_t now_ms, bool *have_code, uint32_t *code);
+                          size_t len, uint32_t now_ms, bool *have_code, uint32_t *code,
+                          uint8_t *host);
 
 /*
  * Authenticate, replay-check and decrypt a message. `out` must hold len bytes.
@@ -125,7 +133,8 @@ int pairing_core_encrypt(pairing_core_t *p, const pairing_store_t *store, const 
 
 /*
  * Feed the BOOT button state (sampled periodically) and the time. Handles long
- * press (open window), short press (confirm) and timeouts. Returns true if the
+ * press (open window), short press (confirm), timeouts and, with
+ * open_when_unpaired, opening the window by itself. Returns true if the
  * pairing status changed.
  */
 bool pairing_core_tick(pairing_core_t *p, const pairing_store_t *store, bool button_down,

@@ -27,6 +27,7 @@ static StreamBufferHandle_t s_rx;
 static agent_presence_cb_t s_on_presence;
 static volatile TickType_t s_last_hello;
 static volatile bool s_present;
+static volatile bool s_shows_pair_code; /* the agent's HELLO listed "paircode" */
 static uint32_t s_next_id = 1;
 static SemaphoreHandle_t s_send_lock;
 static agent_clip_reply_cb_t s_on_reply;
@@ -38,6 +39,31 @@ static uint8_t s_pending_id[CB_REQ_ID_LEN];
 static TickType_t s_pending_since;
 
 bool agent_link_present(void) { return s_present; }
+
+static void write_line(const char *line, size_t len);
+
+bool agent_link_show_pair_code(uint32_t code)
+{
+    if (!s_present || !s_shows_pair_code) {
+        return false;
+    }
+    char line[32];
+    int n = snprintf(line, sizeof(line), PREFIX "PAIRCODE %06lu\n", (unsigned long)code);
+    xSemaphoreTake(s_send_lock, portMAX_DELAY);
+    write_line(line, n);
+    xSemaphoreGive(s_send_lock);
+    return true;
+}
+
+void agent_link_pair_done(void)
+{
+    if (!s_present || !s_shows_pair_code) {
+        return;
+    }
+    xSemaphoreTake(s_send_lock, portMAX_DELAY);
+    write_line(PREFIX "PAIRDONE\n", strlen(PREFIX "PAIRDONE\n"));
+    xSemaphoreGive(s_send_lock);
+}
 
 void agent_link_rx(const uint8_t *data, size_t len)
 {
@@ -285,6 +311,14 @@ static void handle_line(char *line)
 
     if (strncmp(cmd, "HELLO", 5) == 0) {
         s_last_hello = xTaskGetTickCount();
+        /* HELLO <version> [capability ...]; older agents send just the version. */
+        bool shows = false;
+        for (char *w = strchr(cmd, ' '); w; w = strchr(w + 1, ' ')) {
+            if (strncmp(w + 1, "paircode", 8) == 0 && (w[9] == ' ' || w[9] == '\0')) {
+                shows = true;
+            }
+        }
+        s_shows_pair_code = shows;
         if (!s_present) {
             ESP_LOGI(TAG, "agent connected (%s)", cmd[5] == ' ' ? cmd + 6 : "unknown version");
         }
